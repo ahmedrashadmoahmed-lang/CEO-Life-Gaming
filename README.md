@@ -1,6 +1,8 @@
 # عشر سنين CEO — Ten Years CEO
 
-لعبة محاكاة إدارة الأعمال الحية (الموسم الأول: شركة المقاولات) — مبنية بعالم ثلاثي الأبعاد عبر **Three.js WebGL** ومغلفة عبر **Capacitor 7** للنشر على **Google Play (API 36)** و**Apple App Store**، مع نسخة ويب أوفلاين مستقلة بملف واحد.
+لعبة محاكاة إدارة الأعمال الحية (الموسم الأول: شركة المقاولات — بنية مواسم سنوية ممتدة حيث تمثل «عشر سنين CEO» الاسم والعلامة والقوس القصصي الأول) — مبنية بعالم ثلاثي الأبعاد عبر **Three.js WebGL** ومغلفة عبر **Capacitor 7** للنشر لاحقًا على **Google Play (API 36)** و**Apple App Store**، مع نسخة ويب أوفلاين مستقلة بملف واحد.
+
+> راجع [`docs/ROADMAP.md`](docs/ROADMAP.md) (الإصدار 2.0) لخطة الشرائح السبع وبوابات القبول وقرارات التصميم الملزمة.
 
 ## هيكل المشروع
 
@@ -20,8 +22,9 @@ docs/           وثائق تصميم اللعبة
 ```bash
 npm ci               # تثبيت الاعتماديات
 npm run build        # بناء dist/ (Web/Capacitor) + النسخة المستقلة dist/ten-years-ceo-standalone.html
-npm run test:ui      # فحص الواجهة والـ 3D WebGL والأبعاد عبر Chrome headless (يُشغَّل على CI)
-npm test             # البوابة الكاملة (الواجهة + 1,080 جولة محاكاة توازن)
+npm test             # البوابة الكاملة (الواجهة 3D + 2,700 جولة توازن = 300 جولة × 9 استراتيجيات)
+npm run test:ui      # فحص الواجهة والـ 3D WebGL والأبعاد فقط عبر Chrome headless
+npm run test:balance # بوابة التوازن فقط (2,700 جولة محاكاة = 300 × 9 استراتيجيات)
 npm run cap:sync     # مزامنة dist/ مع مشروعي Android و iOS
 npm run assets:store # إعادة توليد أيقونات المتجر وصورة Google Play Feature Graphic
 ```
@@ -31,7 +34,7 @@ npm run assets:store # إعادة توليد أيقونات المتجر وصو�
 ## البناء السحابي (CI/CD)
 
 - **GitHub Actions** (`.github/workflows/release-builds.yml`):
-  1. `verify-web-and-ui` (`ubuntu-latest`): بناء المشروع + تشغيل `npm run test:ui` ورفع النسخة المستقلة ولقطات الاختبار.
+  1. `verify-web-and-ui` (`ubuntu-latest`): بناء المشروع + تشغيل `npm test` الكاملة (بوابة الواجهة 3D + 2,700 جولة توازن) ورفع النسخة المستقلة ولقطات الاختبار.
   2. `build-android` (`ubuntu-latest`): بناء `Debug APK` و`Release AAB` (API 36).
   3. `build-ios` (`macos-latest`): التحقق من بناء `App.xcworkspace` عبر `xcodebuild`.
 - **Codemagic** (`codemagic.yaml`): بناء IPA وتوقيعه ورفعه إلى TestFlight عبر `App.xcworkspace`.
