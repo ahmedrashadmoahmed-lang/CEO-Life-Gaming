@@ -1,0 +1,29 @@
+{
+  "appId": "com.tenyearsceo.game",
+  "appName": "عشر سنين CEO",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "backgroundColor": "#161310",
+  "android": {
+    "backgroundColor": "#161310",
+    "allowMixedContent": false
+  },
+  "ios": {
+    "backgroundColor": "#161310",
+    "contentInset": "automatic",
+    "preferredContentMode": "mobile"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 900,
+      "launchAutoHide": true,
+      "backgroundColor": "#161310",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#161310",
+      "overlaysWebView": false
+    }
+  }
+}

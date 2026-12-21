@@ -1,0 +1,408 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { pathToFileURL } from 'node:url';
+
+const ROOT = 'D:/Busniss game';
+const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const TARGET_URL = pathToFileURL(path.join(ROOT, 'ten-years-ceo-v3.0-store.html')).href;
+const SHOT_DIR = 'C:/Users/Data Center/.gemini/antigravity/brain/d3edd64b-3eb7-47aa-b0a3-b6b57c481d91/scratch/shots-3d';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function launchBrowser(port, opts = {}) {
+  const udd = fs.mkdtempSync(path.join(os.tmpdir(), 'tyceo-3d-'));
+  const proc = spawn(CHROME, [
+    '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${udd}`,
+    '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+    '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
+    '--use-gl=angle', '--use-angle=swiftshader',
+    '--autoplay-policy=no-user-gesture-required', 'about:blank'
+  ], { stdio: 'ignore' });
+
+  let list;
+  for (let i = 0; i < 50; i++) {
+    try {
+      list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      if (list.find(t => t.type === 'page')) break;
+    } catch (_) {}
+    await sleep(200);
+  }
+  const page = list.find(t => t.type === 'page');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+
+  let id = 0;
+  const pending = new Map();
+  const events = [];
+  ws.onmessage = m => {
+    const msg = JSON.parse(m.data);
+    if (msg.id && pending.has(msg.id)) {
+      const { res, rej } = pending.get(msg.id);
+      pending.delete(msg.id);
+      msg.error ? rej(new Error(JSON.stringify(msg.error))) : res(msg.result);
+    } else if (msg.method) {
+      events.push(msg);
+    }
+  };
+  const send = (method, params = {}) => new Promise((res, rej) => {
+    const i = ++id;
+    pending.set(i, { res, rej });
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
+
+  await send('Runtime.enable');
+  await send('Log.enable');
+  await send('Page.enable');
+  await send('Network.enable');
+
+  if (opts.mobile) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: opts.width || 390, height: opts.height || 844, deviceScaleFactor: 2, mobile: true
+    });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  } else {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: opts.width || 1280, height: opts.height || 900, deviceScaleFactor: 1, mobile: false
+    });
+  }
+  if (opts.reducedMotion) {
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  }
+
+  const evaluate = async expr => {
+    const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true, timeout: 3600000 });
+    if (r.exceptionDetails) throw new Error('EVAL: ' + JSON.stringify(r.exceptionDetails).slice(0, 600));
+    return r.result.value;
+  };
+  const shot = async file => {
+    const r = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
+  };
+  const errors = () => events.filter(e =>
+    e.method === 'Runtime.exceptionThrown' ||
+    (e.method === 'Log.entryAdded' && e.params.entry.level === 'error') ||
+    (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error')
+  );
+  const externalReqs = () => events
+    .filter(e => e.method === 'Network.requestWillBeSent')
+    .map(e => e.params.request.url)
+    .filter(u => !u.startsWith('file:') && !u.startsWith('data:') && !u.startsWith('blob:'));
+  const close = async () => { try { ws.close(); } catch (_) {} proc.kill(); };
+
+  await send('Page.navigate', { url: TARGET_URL });
+  await sleep(1300);
+  return { send, evaluate, shot, errors, externalReqs, close };
+}
+
+const BOT_CODE = `
+window.__v3bot = (function(){
+  var ORIG = {};
+  var STUBS = ['renderAll','renderLife','renderInbox','renderCausalLedger','persistSave','toast','celebrate','sayBubble','renderPersonalWallet','renderTheories','renderLog','renderKpis','renderMap','renderProjects','renderCalendar','drawChart','renderChars','renderStage','renderRoadmap','renderLevers','renderSectorMeeting'];
+  function setFast(on){
+    STUBS.forEach(function(n){
+      if(typeof window[n] !== 'function') return;
+      if(on){ if(!ORIG[n]) ORIG[n]=window[n]; window[n]=function(){}; }
+      else if(ORIG[n]){ window[n]=ORIG[n]; }
+    });
+    if(on){ if(!ORIG.reducedMotion) ORIG.reducedMotion=window.reducedMotion; window.reducedMotion=function(){return true;}; }
+    else if(ORIG.reducedMotion) window.reducedMotion=ORIG.reducedMotion;
+  }
+  var brs = 1;
+  function brand(){ brs = (brs*1103515245 + 12345) & 0x7fffffff; return brs/0x7fffffff; }
+  function cashOf(o){
+    var c=(o.fx&&o.fx.cash)||0;
+    if(o.later&&o.later.fx&&o.later.fx.cash) c+=o.later.fx.cash;
+    (o.laterList||[]).forEach(function(l){ if(l.fx&&l.fx.cash) c+=l.fx.cash; });
+    if(o.chance!=null && o.failFx && o.failFx.cash) c+=(1-o.chance)*o.failFx.cash;
+    if(o.chance!=null && o.okFx && o.okFx.cash) c+=o.chance*o.okFx.cash;
+    if(o.conditionalLater){ var a=o.conditionalLater.strong.fx.cash||0, b=o.conditionalLater.weak.fx.cash||0; c+=(a+b)/2; }
+    return c;
+  }
+  function debtOf(o){ return (o.fx&&o.fx.debt)||0; }
+  function softOf(o){
+    function s(fx){ if(!fx) return 0; return (fx.morale||0)+(fx.rep||0)+(fx.quality||0)+(fx.sat||0)+(fx.trust||0)+2*(fx.share||0); }
+    var v=s(o.fx); if(o.later) v+=s(o.later.fx); (o.laterList||[]).forEach(function(l){ v+=s(l.fx); });
+    if(o.chance!=null && o.failFx) v+=(1-o.chance)*s(o.failFx);
+    if(o.chance!=null && o.okFx) v+=o.chance*s(o.okFx);
+    return v;
+  }
+  function pickDecision(d, strat){
+    var n=d.opts.length;
+    if(strat==='first') return 0;
+    if(strat==='last') return n-1;
+    if(strat==='random') return Math.floor(brand()*n);
+    var best=0, bv=-1e18;
+    d.opts.forEach(function(o,i){
+      var v;
+      if(strat==='cash') v = cashOf(o);
+      else if(strat==='soft') v = softOf(o);
+      else if(strat==='disciplined') v = cashOf(o)/16000 + softOf(o)*1.1 - debtOf(o)/8000;
+      else if(strat==='workaholic') v = cashOf(o)/14000 + ((o.fx&&o.fx.share)||0)*6;
+      else v = cashOf(o)/14000 + softOf(o); // balanced
+      if(v>bv){ bv=v; best=i; }
+    });
+    return best;
+  }
+  function pickStoryChoice(st, strat){
+    if(!st || !st.choices.length) return 0;
+    if(strat==='first' || strat==='ignore') return 0;
+    if(strat==='random') return Math.floor(brand()*st.choices.length);
+    for(var i=0;i<st.choices.length;i++){
+      var c = storyChoiceAt(st, i);
+      if(strat==='workaholic' && (c.overtime || /شغل|انزل|اعتذر|موبايل|سيولة/.test(c.title))) return i;
+      if((strat==='balanced' || strat==='disciplined') && !c.overtime && /عائلة|فطار|نوم|راحة|عشاء|أطفال/.test(c.title) && (S.life.energy<72 || S.life.stress>55 || S.life.family<60)) return i;
+    }
+    return Math.floor(brand()*st.choices.length);
+  }
+  function handleModal(strat, stats){
+    var box=document.getElementById('modalBox');
+    for(var guard=0; guard<10 && modalOpen && !S.over; guard++){
+      var ids=['scenarioDone','boardNext','boardFinish','modalOk','goalEventCancel','dividendCancel','drawingCancel','valveCancel','clearSaveNo'];
+      var clicked=false;
+      for(var i=0;i<ids.length;i++){ var b=document.getElementById(ids[i]); if(b){ b.click(); clicked=true; stats.clicks++; break; } }
+      if(!clicked){
+        var fb=box.querySelectorAll('.focus-btn');
+        if(fb.length){
+          var k = 0;
+          if(strat==='disciplined'){
+            for(var fi=0;fi<fb.length;fi++) if(fb[fi].getAttribute('data-focus')===(S.cash<payroll()?'liquidity':'quality')) k=fi;
+          } else if(strat!=='first') k = Math.floor(brand()*fb.length);
+          fb[k].click(); stats.clicks++; clicked=true;
+        }
+      }
+      if(!clicked){ var any=box.querySelector('button:not(#modalRestart)'); if(any){ any.click(); stats.clicks++; } else { hideModal(); } }
+    }
+  }
+  function run(seed, strat){
+    brs=(seed*7919)|0 || 1;
+    var stats={seed:seed, strat:strat, clicks:0, decisions:0, energyHigh:0, days:0, errors:[]};
+    try{
+      clearSave(true);
+      selectedDiff = DIFFS[1]; // manager
+      document.getElementById('companyName').value='Bot Co';
+      newGame();
+      S.seed=seed>>>0; S.rngState=seed|0;
+      handleModal(strat, stats);
+      var guard=0;
+      while(S.scenario && guard++<20){ doScenarioChoice(strat==='first'?0:Math.floor(brand()*3)); stats.clicks++; handleModal(strat, stats); }
+      handleModal(strat, stats);
+      var loops=0;
+      while(!S.over && loops++<20000){
+        if(modalOpen){ handleModal(strat, stats); continue; }
+        var ph=S.life.phase;
+        if(ph==='morning'||ph==='weekend'||ph==='evening'){
+          var st=currentStory();
+          doStoryChoice(pickStoryChoice(st, strat)); stats.clicks++;
+        } else if(ph==='work'){
+          if(strat==='disciplined' && S.debt>200000 && S.cash>payroll()*1.35){
+            var repAmt=Math.min(200000, S.debt, S.cash-payroll());
+            if(repAmt>=100000){ S.cash-=repAmt; S.debt-=repAmt; S.trust=clamp(S.trust+2,0,100); }
+          }
+          if(strat!=='ignore'){
+            if(strat==='balanced' || strat==='disciplined' || strat==='soft'){
+              var tg=S.telegraphs.slice(0,2);
+              for(var t=0;t<tg.length && S.life.phase==='work';t++){
+                var sid=sectorOfDept(tg[t].dept);
+                if(goSector(sid,true)){ stats.clicks++; doEarlyIntervention(tg[t].id); stats.clicks++; }
+              }
+            }
+            var safety=0;
+            while(S.inbox.length && S.life.phase==='work' && !S.over && !modalOpen && safety++<8){
+              var d=S.inbox[0]; var sid2=sectorOfDept(d.dept);
+              if(!presentInSector(sid2)){ if(!goSector(sid2,true)) break; stats.clicks++; }
+              var before=S.inbox.length;
+              doMeetingChoice(d.id, pickDecision(d, strat)); stats.clicks++;
+              if(S.inbox.length<before) stats.decisions++; else break;
+            }
+            if(strat==='workaholic' && S.life.phase==='work' && !S.over && !modalOpen){
+              // Push extra hours into overtime every workday
+              advanceTime(Math.max(0.5, 21.5 - S.life.hour));
+              if(S.life.phase==='work') enterPhase('evening');
+              stats.clicks++;
+            }
+          }
+          if(S.over) break;
+          if(!modalOpen && S.life.phase==='work'){ advanceTime(Math.max(0.1, 18-S.life.hour)); stats.clicks++; }
+        } else if(ph==='night'){
+          sleepToNextDay(); stats.clicks++;
+          stats.days++;
+          if(S.life.energy>=97) stats.energyHigh++;
+        } else { stats.errors.push('unknown phase '+ph); break; }
+      }
+      if(modalOpen && !S.over) handleModal(strat, stats);
+    }catch(e){ stats.errors.push(String(e && e.stack || e).slice(0,400)); }
+    stats.endingId=S.endingId; stats.finalDay=S.day; stats.cash=Math.round(S.cash); stats.debt=Math.round(S.debt);
+    stats.val=Math.round(valuation()); stats.life=lifeScoreOf(); stats.burnouts=S.burnoutCount;
+    return stats;
+  }
+  return {run:run, setFast:setFast};
+})();
+true;
+`;
+
+(async () => {
+  fs.mkdirSync(SHOT_DIR, { recursive: true });
+  let failures = 0;
+  const assert = (cond, msg) => {
+    if (!cond) { console.error('FAIL:', msg); failures++; }
+    else console.log('PASS:', msg);
+  };
+
+  // PART 1: Mobile Portrait & Landscape UX + Functional Acceptance Suite
+  console.log('\n=== PART 1: Mobile UI, Native Dialogs, Back-Button & Save/Board Gate ===');
+  const mob = await launchBrowser(9610 + Math.floor(Math.random() * 100), { mobile: true, width: 390, height: 844 });
+  await mob.shot(path.join(SHOT_DIR, '01-start-v3.png'));
+
+  const startMetrics = await mob.evaluate(`JSON.stringify({
+    sw: document.documentElement.scrollWidth,
+    cw: document.documentElement.clientWidth,
+    sh: document.documentElement.scrollHeight,
+    btnBottom: document.getElementById('startBtn').getBoundingClientRect().bottom
+  })`);
+  const sm = JSON.parse(startMetrics);
+  console.log('Start Screen metrics:', sm);
+  assert(sm.sw <= sm.cw, `Portrait start screen has zero horizontal overflow (${sm.sw} <= ${sm.cw})`);
+  assert(sm.btnBottom <= 844, `Start button is visible above the fold on 390x844 (${Math.round(sm.btnBottom)}px <= 844px)`);
+
+  await mob.evaluate(`document.getElementById('heroName').value='أحمد'; document.getElementById('companyName').value='مجموعة النيل'; document.getElementById('startBtn').click(); true`);
+  await sleep(600);
+  const modalState = JSON.parse(await mob.evaluate(`JSON.stringify({
+    tag: document.getElementById('modalBox').tagName,
+    open: document.getElementById('modalBox').open,
+    backBlocked: window.__handleAppBack() && modalOpen
+  })`));
+  assert(modalState.tag === 'DIALOG' && modalState.open, 'Game modals use native <dialog>.showModal()');
+  assert(modalState.backBlocked, 'Mandatory Focus/Board dialog cannot be bypassed via back button');
+
+  await mob.evaluate(`document.querySelector('#modalBox .focus-btn').click(); true`);
+  await sleep(1100);
+  await mob.shot(path.join(SHOT_DIR, '02-home-3d-mobile.png'));
+
+  const gameMetrics = JSON.parse(await mob.evaluate(`JSON.stringify({
+    topbarH: document.querySelector('.topbar').getBoundingClientRect().height,
+    hudBottom: document.getElementById('hudDock').getBoundingClientRect().bottom,
+    canvasTop: document.getElementById('world').getBoundingClientRect().top,
+    hudInsideCanvas: !!document.getElementById('worldWrap').querySelector('#worldHud, #worldClock, #companyStrip'),
+    hasThree: typeof window.THREE !== 'undefined',
+    hasWebGL: !!(WORLD && WORLD.three && WORLD.three.renderer),
+    actionsTop: document.getElementById('lifeActions').getBoundingClientRect().top,
+    firstChoiceBottom: document.querySelector('#lifeActions button').getBoundingClientRect().bottom
+  })`));
+  console.log('Gameplay portrait metrics:', gameMetrics);
+  assert(gameMetrics.hasThree, 'Three.js library bundled and loaded offline');
+  assert(gameMetrics.hasWebGL, 'WebGL 3D renderer initialized cleanly');
+  assert(!gameMetrics.hudInsideCanvas, 'Zero HUD/clock/telemetry panels inside 3D .world-wrap');
+  assert(gameMetrics.hudBottom <= gameMetrics.canvasTop + 2, `HUD dock strictly ABOVE 3D canvas (hudBottom=${Math.round(gameMetrics.hudBottom)} <= canvasTop=${Math.round(gameMetrics.canvasTop)})`);
+  assert(gameMetrics.topbarH <= 96, `Single-row topbar stays compact (${Math.round(gameMetrics.topbarH)}px <= 96px)`);
+  assert(gameMetrics.actionsTop < 844, `Story/Decision choices appear above the fold on 390x844 (top=${Math.round(gameMetrics.actionsTop)}px)`);
+
+  // Complete Day-14 scenario -> Day 15 Work & Office 3D
+  await mob.evaluate(`while(S.scenario){ doScenarioChoice(0); } var b=document.getElementById('scenarioDone'); if(b) b.click(); true`);
+  await sleep(600);
+  await mob.evaluate(`doStoryChoice(0); true`);
+  await sleep(1100);
+  await mob.shot(path.join(SHOT_DIR, '04-office-3d-mobile.png'));
+
+  // Back button from interior -> City 3D view
+  const backToCityOk = await mob.evaluate(`(function(){
+    var before = S.life.view;
+    var handled = window.__handleAppBack();
+    return before !== 'city' && handled && S.life.view === 'city';
+  })()`);
+  assert(backToCityOk, 'Android back handler exits interior view to SimCity district');
+  await sleep(900);
+  await mob.shot(path.join(SHOT_DIR, '05-city-3d-mobile.png'));
+
+  // Site 3D close-up shot
+  await mob.evaluate(`setView('site1'); true`);
+  await sleep(900);
+  await mob.shot(path.join(SHOT_DIR, '06-site-3d-mobile.png'));
+
+  // Desktop 1280x800 side-by-side 3D screenshots (City + Office + Home)
+  await mob.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await mob.evaluate(`setView('company'); true`);
+  await sleep(1000);
+  const deskMetrics = JSON.parse(await mob.evaluate(`JSON.stringify({
+    hudBottom: document.getElementById('hudDock').getBoundingClientRect().bottom,
+    canvasTop: document.getElementById('world').getBoundingClientRect().top,
+    sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth
+  })`));
+  assert(deskMetrics.hudBottom <= deskMetrics.canvasTop + 2, `Desktop HUD strictly above 3D canvas (${Math.round(deskMetrics.hudBottom)} <= ${Math.round(deskMetrics.canvasTop)})`);
+  assert(deskMetrics.sw <= deskMetrics.cw, `Desktop 1280x800 zero horizontal overflow (${deskMetrics.sw} <= ${deskMetrics.cw})`);
+  await mob.shot(path.join(SHOT_DIR, '07-office-3d-desktop.png'));
+  await mob.evaluate(`setView('city'); true`);
+  await sleep(900);
+  await mob.shot(path.join(SHOT_DIR, '08-city-3d-desktop.png'));
+  await mob.evaluate(`setView('home'); true`);
+  await sleep(900);
+  await mob.shot(path.join(SHOT_DIR, '09-home-3d-desktop.png'));
+
+  // Save & Restore + Board Queue Jump (85 -> 185)
+  const boardJumpOk = await mob.evaluate(`(function(){
+    S.day = 85; S.cash = 500000;
+    var env = buildSaveEnvelope();
+    var mig = migrateSaveEnvelope(env);
+    S.day = 186;
+    var due = syncBoardReviewQueue();
+    return mig && mig.state.day === 85 && due.length === 2 && due[0] === 90 && due[1] === 180;
+  })()`);
+  assert(boardJumpOk, 'Save migration + Board review queue jump (85 -> 186 queues [90, 180]) pass');
+
+  // Landscape check (844x390)
+  await mob.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
+  await mob.evaluate(`setView('company'); true`);
+  await sleep(800);
+  await mob.shot(path.join(SHOT_DIR, '10-landscape-3d.png'));
+  const landMetrics = JSON.parse(await mob.evaluate(`JSON.stringify({
+    sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth
+  })`));
+  assert(landMetrics.sw <= landMetrics.cw, `Landscape 844x390 has zero horizontal overflow (${landMetrics.sw} <= ${landMetrics.cw})`);
+  assert(mob.errors().length === 0, `Zero console/runtime errors during UI tests (got ${mob.errors().length})`);
+  assert(mob.externalReqs().length === 0, `Zero external network requests (got ${mob.externalReqs().length})`);
+  await mob.close();
+
+  // PART 2: Automated Balance Gate (skip with --ui-only for fast visual checks)
+  if (!process.argv.includes('--ui-only')) {
+  console.log('\n=== PART 2: Automated Balance Gate ===');
+  const sim = await launchBrowser(9720 + Math.floor(Math.random() * 100), { width: 1280, height: 900, reducedMotion: true });
+  await sim.evaluate(BOT_CODE);
+  await sim.evaluate('__v3bot.setFast(true)');
+
+  const strats = ['balanced', 'disciplined', 'cash', 'soft', 'workaholic', 'random', 'first', 'last', 'ignore'];
+  const N = 120;
+  const summary = {};
+  for (const s of strats) {
+    const ends = {};
+    let completed = 0, burnoutsAny = 0, energyPinned = 0, errs = 0;
+    for (let i = 0; i < N; i++) {
+      const r = JSON.parse(await sim.evaluate(`JSON.stringify(__v3bot.run(${2000 + i * 7919}, '${s}'))`));
+      ends[r.endingId] = (ends[r.endingId] || 0) + 1;
+      if (r.finalDay > 360) completed++;
+      if (r.burnouts > 0) burnoutsAny++;
+      if (r.days > 0 && r.energyHigh / r.days > 0.35) energyPinned++;
+      if (r.errors.length) errs++;
+    }
+    summary[s] = { completedPct: Math.round(100 * completed / N), burnoutsAnyPct: Math.round(100 * burnoutsAny / N), energyPinnedPct: Math.round(100 * energyPinned / N), errs, ends };
+    console.log(s.padEnd(12), 'completed:', (summary[s].completedPct + '%').padEnd(5), 'burnout>=1:', (summary[s].burnoutsAnyPct + '%').padEnd(5), 'ends:', JSON.stringify(ends));
+  }
+  assert(sim.errors().length === 0, 'Zero console errors across 1,080 simulated years');
+  assert(summary.ignore.completedPct === 0, 'Ignoring all decisions leads to 0% completion');
+  assert(Math.abs(summary.first.completedPct - summary.last.completedPct) <= 12, `No option-position bias (first=${summary.first.completedPct}% vs last=${summary.last.completedPct}%)`);
+  assert((summary.disciplined.ends.disciplined_builder || 0) > 0, 'disciplined_builder ending is achievable');
+  assert(((summary.balanced.ends.legendary_ceo || 0) + (summary.disciplined.ends.legendary_ceo || 0)) > 0, 'legendary_ceo ending is achievable');
+  assert(summary.workaholic.burnoutsAnyPct > 10, `Chronic overwork triggers burnout episodes (${summary.workaholic.burnoutsAnyPct}%)`);
+  await sim.close();
+  }
+
+  if (failures > 0) {
+    console.error(`\nGATE FAILED with ${failures} issue(s).`);
+    process.exit(1);
+  }
+  console.log('\nALL ACCEPTANCE & BALANCE GATES PASSED!');
+  process.exit(0);
+})().catch(e => {
+  console.error(e);
+  process.exit(1);
+});

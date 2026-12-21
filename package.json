@@ -1,0 +1,27 @@
+{
+  "name": "ten-years-ceo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "عشر سنين CEO — لعبة محاكاة إدارة الأعمال الحية (الموسم الأول: شركة المقاولات)",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/build.mjs",
+    "preview": "vite preview",
+    "cap:sync": "npx cap sync",
+    "test": "node tests/run-gate.mjs"
+  },
+  "dependencies": {
+    "@capacitor/app": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/haptics": "^7.0.0",
+    "@capacitor/splash-screen": "^7.0.0",
+    "@capacitor/status-bar": "^7.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "vite": "^6.2.0"
+  }
+}

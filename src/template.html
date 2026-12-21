@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<title>عشر سنين CEO — الموسم الأول: شركة المقاولات</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#161310" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <!--__APP_STYLES__-->
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ================= START ================= -->
+  <section id="start">
+    <div class="hero hero-compact">
+      <span class="kicker">الموسم الأول: شركة المقاولات · ماجستير إدارة الأعمال بالممارسة</span>
+      <h1>عشر سنين <span class="hl"><bdi dir="ltr">CEO</bdi></span></h1>
+      <p>عيش يوم مدير تنفيذي حقيقي بين <b>بيتك وقطاعات شركتك ومواقع العمل</b>. السيولة ضيقة، المشاكل تتصادم في نفس الأسبوع، وكل قرار له أثر مؤجل في سجل السببية — لحد ما تبني شركة تعيش حتى من غيرك.</p>
+    </div>
+
+    <div class="continue-bar" id="continueBar" aria-live="polite"></div>
+
+    <div class="launch-card">
+      <div class="startbar">
+        <div class="field">
+          <label for="heroName">اسم شخصيتك</label>
+          <input id="heroName" type="text" maxlength="24" autocomplete="given-name" placeholder="مثال: أحمد" />
+        </div>
+        <div class="field">
+          <label for="companyName">اسم شركتك</label>
+          <input id="companyName" type="text" maxlength="40" autocomplete="organization" placeholder="مثال: مجموعة النيل" />
+        </div>
+        <div class="lookbar" id="lookBar" role="group" aria-label="شكل الشخصية"><span class="lab">شكلك</span></div>
+      </div>
+
+      <div class="diffbar diffbar-inline">
+        <div class="diff-head">
+          <h3>مستوى الصعوبة</h3>
+          <span>نفس القصة والنظريات؛ ضغط السيولة والمنافس والمهل يتغير.</span>
+        </div>
+        <div class="diffs" id="diffGrid"></div>
+      </div>
+
+      <div class="launch-cta-row">
+        <button type="button" class="btn primary launch-btn" id="startBtn">اصحى وابدأ أول يوم</button>
+      </div>
+    </div>
+
+    <details class="more-panels start-details">
+      <summary>كيف تعيش يومك في اللعبة؟ (4 أرباع · 12 نظرية · 7 نهايات)</summary>
+      <div class="howto">
+        <div><span class="n">01</span><h3>عيش يومك</h3><p>اصحى في بيتك، اختار صباحك، روح الشركة أو مواقع العمل، وبالليل وازن بين عائلتك وطاقتك وشغلك.</p></div>
+        <div><span class="n">02</span><h3>الشركة قطاعات وناس</h3><p>مكتبك والمالية والمشروعات والموارد البشرية والمبيعات والمخازن غرف مرسومة بناسها. بتمشي بينها بنفسك.</p></div>
+        <div><span class="n">03</span><h3>أزمات في قطاعاتها</h3><p>مشكلة المالية تتحسم في اجتماع المالية، ومشكلة الناس عند الموارد البشرية، وحضورك بدري يوفّر 20%.</p></div>
+        <div><span class="n">04</span><h3>مجلس إدارة و7 نهايات</h3><p>جلسة مجلس نهاية كل ربع (أيام 90 و180 و270 و360) وفصل ذمة مالية شخصية عن خزينة الشركة.</p></div>
+      </div>
+      <div class="journey">
+        <h3>رحلة الموسم الأول — 12 شهرًا</h3>
+        <p>شركة مقاولات واحدة، أربعة أرباع، و12 نظرية إدارة أعمال تعيشها من قراراتك.</p>
+        <div class="years" id="journeyYears"></div>
+      </div>
+    </details>
+
+    <details class="more-panels start-details">
+      <summary>قطاعات الشركات (المقاولات متاح الآن · 7 قطاعات في المواسم القادمة)</summary>
+      <p class="sectors-sub" style="margin-top:8px">المقاولات هي قطاع الموسم الأول: سيولة متقطعة ومستخلصات ومواقع عمل تتبني قدامك.</p>
+      <div class="sectors" id="sectorGrid" style="margin-bottom:12px"></div>
+    </details>
+  </section>
+
+  <!-- ================= GAME ================= -->
+  <section id="game">
+    <header class="topbar" aria-label="شريط الشركة والزمن">
+      <div class="company">
+        <h2 id="coName">—</h2>
+        <div class="sub"><span id="coSub">—</span> <span class="top-cash" id="topCashBadge"></span></div>
+      </div>
+      <div class="clock">
+        <div class="datebox">
+          <div class="d" id="dateMain">اليوم 1</div>
+          <div class="y" id="dateSub">السنة 1 · شهر 1</div>
+        </div>
+        <button type="button" class="btn small top-skip" id="skipWeek" title="تخطي أسبوع ذكي يتوقف عند أول أزمة أو جلسة مجلس">+ أسبوع</button>
+        <button type="button" class="btn small icon-btn" id="settingsBtn" aria-label="الإعدادات والحفظ والسرعة" title="الإعدادات والحفظ والسرعة">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.9 1.9M16.8 16.8l1.9 1.9M18.7 5.3l-1.9 1.9M7.2 16.8l-1.9 1.9"/></svg>
+          <span class="hide-xs">القائمة</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="yearbar" title="تقدمك في السنة الأولى"><i id="yearFill"></i></div>
+
+    <div class="alert-banner" id="alertBanner" role="status" aria-live="polite"></div>
+
+    <!-- Living 3D world: unobstructed stage + external collapsible HUD dock -->
+    <div class="world-card">
+      <!-- External HUD Dock: sits strictly OUTSIDE the 3D viewport so zero panels ever cover rooms or characters -->
+      <div class="hud-dock" id="hudDock" aria-label="شريط مؤشرات المدير والشركة">
+        <div class="hud-row">
+          <div class="world-clock" id="worldClock"></div>
+          <div class="world-hud" id="worldHud"></div>
+          <button type="button" class="btn small hud-toggle" id="toggleHudBtn" aria-expanded="true" aria-controls="companyStrip" title="إظهار أو إخفاء شريط مؤشرات الشركة">
+            <span>المؤشرات</span>
+            <span class="chev" aria-hidden="true">▾</span>
+          </button>
+        </div>
+        <div class="company-strip" id="companyStrip"></div>
+      </div>
+
+      <div class="world-stage-grid">
+        <div class="world-wrap" id="worldWrap">
+          <canvas id="world" width="1100" height="600" role="img" aria-label="العالم ثلاثي الأبعاد: المدينة والبيت والشركة ومواقع العمل"></canvas>
+          <div class="world-labels" id="worldLabels" aria-hidden="true"></div>
+          <div class="cam-controls" role="group" aria-label="تحكم الكاميرا ثلاثية الأبعاد">
+            <button type="button" class="cam-btn" id="camZoomIn" title="تكبير" aria-label="تكبير المشهد">+</button>
+            <button type="button" class="cam-btn" id="camZoomOut" title="تصغير" aria-label="تصغير المشهد">−</button>
+            <button type="button" class="cam-btn" id="camReset" title="إعادة ضبط زاوية الكاميرا" aria-label="إعادة ضبط زاوية الكاميرا">⟲</button>
+            <button type="button" class="city-back" id="cityBackBtn" style="display:none" aria-label="خروج للمدينة">خروج للمدينة</button>
+          </div>
+        </div>
+        <div class="world-panel">
+          <div class="scene">
+            <h3 id="lifeTitle">جاري تجهيز يومك…</h3>
+            <p id="lifeScene">استعد لبداية اليوم في بيتك وشركتك.</p>
+          </div>
+          <div class="day-steps" id="daySteps" aria-label="مراحل اليوم"></div>
+          <div class="travel" id="travelBar" role="group" aria-label="التنقل في المدينة"></div>
+          <div class="sector-bar" id="sectorBar" role="group" aria-label="قطاعات الشركة" style="display:none"></div>
+          <div id="meetingPanel"></div>
+          <div class="life-actions" id="lifeActions"></div>
+          <div class="night-panel" id="nightPanel"></div>
+          <div class="world-info" id="worldInfo">في الشركة ستة قطاعات بناسها: مكتبك، المالية، المشروعات، الموارد البشرية، المبيعات والعملاء، والمخازن. اسحب لتحريك زاوية الكاميرا ثلاثية الأبعاد، واضغط على أي غرفة أو معلم للدخول. علامة <b>!</b> تعني مشكلة تنتظرك هناك.</div>
+        </div>
+      </div>
+    </div>
+
+    <section class="card wallet-card" id="personalWallet" aria-label="المحفظة الشخصية وفصل الذمة المالية"></section>
+
+    <div class="stage-banner" id="stageBanner"></div>
+
+    <div class="card ledger-card" id="causalLedgerCard">
+      <h3>سجل السببية <span class="badge" id="ledgerBadge" style="display:none">0</span></h3>
+      <p class="hint">كل أثر مؤجل مكتوب بمبلغه ويوم استحقاقه ومصدره</p>
+      <div class="ledger-list" id="causalLedger"></div>
+    </div>
+
+    <details class="more-panels" id="companyPanels">
+      <summary>أجندة القطاعات ولوحات الشركة والتمويل</summary>
+    <div class="kpis" id="kpis" style="margin-top:12px"></div>
+
+    <div class="grid">
+      <!-- Inbox -->
+      <div class="col">
+        <div class="card">
+          <h3>أجندة اجتماعات القطاعات <span class="badge" id="inboxBadge" style="display:none">0</span></h3>
+          <p class="hint">كل مشكلة مستنياك في قطاعها وبين ناسها، مش في قائمة عامة. روح الاجتماع بنفسك واحسمها هناك؛ لو المهلة عدّت، الشركة هتتصرف من غيرك وبتمن أغلى.</p>
+          <div id="inbox"></div>
+        </div>
+        <div class="card">
+          <h3>سجل الشركة</h3>
+          <p class="hint">ليه حصل كده؟ كل نتيجة مربوطة بسببها.</p>
+          <div class="log" id="log"></div>
+        </div>
+      </div>
+
+      <!-- Center -->
+      <div class="col">
+        <div class="card">
+          <h3>قطاعات الشركة وناسها</h3>
+          <p class="hint">نفس القطاعات والناس اللي شايفهم فوق، بالأرقام. الأخضر سليم، والأصفر تحت ضغط، والأحمر أزمة محتاجة حضورك في اجتماع القطاع.</p>
+          <div class="map" id="map"></div>
+        </div>
+        <div class="card">
+          <h3 id="workTitle">الشغل الجاري</h3>
+          <p class="hint" id="workHint">مشاريع وعقود شغالة. التأخير بياكل السمعة، والتسليم بيجيب كاش… بعد ما العميل يدفع.</p>
+          <div id="projects"></div>
+        </div>
+        <div class="card">
+          <h3>الكاش والإيراد عبر الشهور</h3>
+          <canvas id="chart" width="900" height="300" role="img" aria-label="رسم بياني لتطور الكاش والإيراد والديون عبر الشهور"></canvas>
+          <div class="legend">
+            <span><i style="background:#e0a33e"></i>الكاش آخر الشهر</span>
+            <span><i style="background:#9dbb7a"></i>إيراد الشهر</span>
+            <span><i style="background:#dd8a76"></i>ديون</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Side -->
+      <div class="col col-side">
+        <div class="card">
+          <h3>روافع الإدارة</h3>
+          <p class="hint">قراراتك الدائمة. غيّرها في أي وقت، وأثرها بيتراكم يوم ورا يوم.</p>
+          <div id="levers"></div>
+        </div>
+        <div class="card">
+          <h3>تقويم الالتزامات</h3>
+          <p class="hint">فلوس هتطلع من الكاش في معادها، جاهز أو لا.</p>
+          <div id="calendar"></div>
+        </div>
+        <div class="card">
+          <h3>الشخصيات اللي بتدير معاهم وضدهم</h3>
+          <p class="hint">علاقاتك بتتحرك بقراراتك وبأرقام شركتك. اللي يقع تحت 24% ممكن تخسره.</p>
+          <div id="chars"></div>
+          <div id="styleProfile"></div>
+        </div>
+      </div>
+    </div>
+
+    </details>
+    <details class="more-panels">
+      <summary>خريطة السنة الأولى وبطاقات النظريات</summary>
+    <div class="card" style="margin-top:14px">
+      <h3>خريطة السنة الأولى</h3>
+      <p class="hint">أربعة أرباع في 12 شهرًا. الربع الحالي مظلل.</p>
+      <div class="roadmap" id="roadmap"></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>بطاقات نظريات إدارة الأعمال <span class="badge" id="theoryBadge">0</span></h3>
+      <p class="hint">12 نظرية، وكل واحدة تتفتح لما تعيشها في شركتك. اجمعها قبل نهاية السنة الأولى.</p>
+      <div class="theories" id="theories"></div>
+    </div>
+    </details>
+  </section>
+</div>
+
+<!-- Native accessible modal dialogs (Modern Web Guidance Rule 1) -->
+<dialog class="modal" id="modalBox" aria-label="نافذة قرار وحكم اللعبة"></dialog>
+
+<dialog class="modal settings-modal" id="settingsDialog" closedby="any" aria-labelledby="settingsTitle">
+  <div class="settings-head">
+    <h1 id="settingsTitle">القائمة والإعدادات</h1>
+    <button type="button" class="btn small" id="closeSettingsBtn" aria-label="إغلاق القائمة">إغلاق</button>
+  </div>
+  <div class="settings-section">
+    <span class="settings-lab">سرعة ساعات العمل والتخطي الذكي</span>
+    <div class="speeds" role="group" aria-label="سرعة الزمن">
+      <button type="button" data-speed="0" title="إيقاف">إيقاف</button>
+      <button type="button" data-speed="1" class="on" title="سرعة عادية">عادي</button>
+      <button type="button" data-speed="6" title="سريع">سريع</button>
+      <button type="button" data-speed="20" title="أسرع">أسرع</button>
+    </div>
+    <div class="settings-row" style="margin-top:8px">
+      <button type="button" class="btn small" id="skipMonth" title="تخطي شهر يتوقف عند الأزمات الحرجة أو جلسة المجلس">تخطي + شهر ذكي</button>
+    </div>
+  </div>
+  <div class="settings-section">
+    <span class="settings-lab">الصوت والاهتزاز</span>
+    <div class="settings-row">
+      <button type="button" class="btn small" id="soundBtn" aria-pressed="true">صوت: شغال</button>
+      <button type="button" class="btn small" id="hapticsBtn" aria-pressed="true">اهتزاز: شغال</button>
+    </div>
+  </div>
+  <div class="settings-section">
+    <span class="settings-lab">إدارة الحفظ والنسخ الاحتياطي (يعمل دون إنترنت)</span>
+    <div class="settings-row">
+      <button type="button" class="btn small" id="saveBtn">حفظ الآن</button>
+      <button type="button" class="btn small" id="exportSaveBtn">تصدير ملف حفظ</button>
+      <button type="button" class="btn small" id="importSaveBtn">استيراد ملف حفظ</button>
+      <input type="file" id="importSaveFile" accept="application/json,.json" hidden />
+    </div>
+    <div class="settings-row" style="margin-top:8px">
+      <button type="button" class="btn small danger" id="resetSaveBtn">حذف الحفظ المحلي</button>
+      <button type="button" class="btn small" id="privacyBtn">سياسة الخصوصية</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!--__APP_SCRIPTS__-->
+</body>
+</html>

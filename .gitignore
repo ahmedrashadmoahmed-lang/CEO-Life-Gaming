@@ -1,0 +1,28 @@
+# Secrets & API keys (NEVER commit)
+Tripo key.txt
+*key*.txt
+*.key
+*.pem
+*.keystore
+*.jks
+.env
+.env.*
+
+# Dependencies & generated build outputs
+node_modules/
+dist/
+.stitch/
+
+# Native build caches & local config
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+ios/App/Pods/
+ios/App/build/
+ios/DerivedData/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.log
