@@ -3,17 +3,41 @@ name: Build & Verify Store Packages
 on:
   push:
     branches: [ main ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
-  build-android:
-    name: Build Android App Bundle (API 36)
+  verify-web-and-ui:
+    name: Verify Web Build & 3D UI Gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:ui
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-standalone-and-screenshots
+          path: |
+            dist/ten-years-ceo-standalone.html
+            test-results/screenshots
+
+  build-android:
+    name: Build Android App Bundle (API 36)
+    runs-on: ubuntu-latest
+    needs: verify-web-and-ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -33,18 +57,20 @@ jobs:
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/bundle/release/*.aab
 
-  build-ios-simulator:
+  build-ios:
     name: Verify iOS Xcode Build (macOS Cloud)
     runs-on: macos-latest
+    needs: verify-web-and-ui
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm ci
       - run: npm run build
       - run: npx cap sync ios
       - name: Build iOS App (Unsigned Check)
         working-directory: ios/App
         run: |
-          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build

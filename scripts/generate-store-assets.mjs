@@ -2,9 +2,11 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { findChrome, getHeadlessChromeArgs } from './chrome-finder.mjs';
 
-const ROOT = 'D:/Busniss game';
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CHROME = findChrome();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const DRAW_FN = `
@@ -140,17 +142,20 @@ true;
 (async () => {
   const port = 9510 + Math.floor(Math.random() * 90);
   const udd = fs.mkdtempSync(path.join(os.tmpdir(), 'tyceo-assets-'));
-  const proc = spawn(CHROME, [
-    '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${udd}`,
-    '--no-first-run', 'about:blank'
-  ], { stdio: 'ignore' });
+  const proc = spawn(CHROME, getHeadlessChromeArgs(port, udd, ['about:blank']), { stdio: 'ignore' });
 
   let list;
   for (let i = 0; i < 40; i++) {
     try { list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); if (list.find(t => t.type === 'page')) break; } catch (_) {}
     await sleep(200);
   }
-  const ws = new WebSocket(list.find(t => t.type === 'page').webSocketDebuggerUrl);
+  const page = list && list.find(t => t.type === 'page');
+  if (!page) {
+    proc.kill();
+    try { fs.rmSync(udd, { recursive: true, force: true }); } catch (_) {}
+    throw new Error('Chrome DevTools target not ready');
+  }
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let id = 0; const pending = new Map();
   ws.onmessage = m => {
@@ -203,7 +208,9 @@ true;
     }
   }
 
-  ws.close();
+  try { ws.close(); } catch (_) {}
   proc.kill();
+  await sleep(200);
+  try { fs.rmSync(udd, { recursive: true, force: true }); } catch (_) {}
   console.log('Generated all store, PWA, iOS, and Android icons & feature graphic!');
 })().catch(e => { console.error(e); process.exit(1); });

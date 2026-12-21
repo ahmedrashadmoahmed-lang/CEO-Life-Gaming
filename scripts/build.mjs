@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { build as viteBuild } from 'vite';
 
-const ROOT = 'D:/Busniss game';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 
 async function main() {
@@ -82,16 +83,17 @@ async function main() {
     .replace('<!--__APP_SCRIPTS__-->', () => '<script src="./capacitor-bridge.js"></script>\n<script src="./three-vendor.js"></script>\n<script src="./app.js"></script>');
   fs.writeFileSync(path.join(DIST, 'index.html'), distHtml, 'utf8');
 
-  // 5. Produce standalone single-file HTML (ten-years-ceo-v3.0-store.html) for 1-click web sharing
+  // 5. Produce standalone single-file HTML (canonical CI artifact + local 1-click copy)
   // Always use function replacers so $-patterns inside minified Three.js never corrupt output.
   const singleHtml = tpl
     .replace(/^\s*<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\r?\n/gm, '')
     .replace('<!--__APP_STYLES__-->', () => `<link rel="icon" href="data:," />\n<style>\n${fullCss}\n</style>`)
     .replace('<!--__APP_SCRIPTS__-->', () => `<script>\n${threeVendorJs}\n</script>\n<script>\n${fullJs}\n</script>`);
+  fs.writeFileSync(path.join(DIST, 'ten-years-ceo-standalone.html'), singleHtml, 'utf8');
   fs.writeFileSync(path.join(ROOT, 'ten-years-ceo-v3.0-store.html'), singleHtml, 'utf8');
 
   const sizeMb = (Buffer.byteLength(singleHtml, 'utf8') / (1024 * 1024)).toFixed(2);
-  console.log(`Build complete: dist/ (Capacitor + PWA) & ten-years-ceo-v3.0-store.html (${sizeMb} MB)`);
+  console.log(`Build complete: dist/ (Capacitor + PWA + standalone) & ten-years-ceo-v3.0-store.html (${sizeMb} MB)`);
 }
 
 main().catch(err => {

@@ -22,7 +22,7 @@ workflows:
           xcode-project use-profiles
       - name: Build IPA for App Store
         script: |
-          xcode-project build-ipa --project "ios/App/App.xcodeproj" --scheme "App"
+          xcode-project build-ipa --workspace "ios/App/App.xcworkspace" --scheme "App"
     artifacts:
       - build/ios/ipa/*.ipa
     publishing:

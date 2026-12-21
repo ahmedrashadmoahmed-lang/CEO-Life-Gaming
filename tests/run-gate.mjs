@@ -2,24 +2,33 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { findChrome, getHeadlessChromeArgs } from '../scripts/chrome-finder.mjs';
 
-const ROOT = 'D:/Busniss game';
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const TARGET_URL = pathToFileURL(path.join(ROOT, 'ten-years-ceo-v3.0-store.html')).href;
-const SHOT_DIR = 'C:/Users/Data Center/.gemini/antigravity/brain/d3edd64b-3eb7-47aa-b0a3-b6b57c481d91/scratch/shots-3d';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CHROME = findChrome();
+const TARGET_FILE = path.join(ROOT, 'dist', 'ten-years-ceo-standalone.html');
+if (!fs.existsSync(TARGET_FILE)) {
+  throw new Error(`Build output missing at ${TARGET_FILE} — run "npm run build" first.`);
+}
+const TARGET_URL = pathToFileURL(TARGET_FILE).href;
+const SHOT_DIR = process.env.SHOT_DIR
+  ? path.resolve(process.env.SHOT_DIR)
+  : path.join(ROOT, 'test-results', 'screenshots');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function launchBrowser(port, opts = {}) {
   const udd = fs.mkdtempSync(path.join(os.tmpdir(), 'tyceo-3d-'));
-  const proc = spawn(CHROME, [
-    '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${udd}`,
-    '--no-first-run', '--no-default-browser-check', '--disable-extensions',
-    '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
-    '--use-gl=angle', '--use-angle=swiftshader',
-    '--autoplay-policy=no-user-gesture-required', 'about:blank'
-  ], { stdio: 'ignore' });
+  const proc = spawn(
+    CHROME,
+    getHeadlessChromeArgs(port, udd, [
+      '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
+      '--use-gl=angle', '--use-angle=swiftshader',
+      '--autoplay-policy=no-user-gesture-required', 'about:blank'
+    ]),
+    { stdio: 'ignore' }
+  );
 
   let list;
   for (let i = 0; i < 50; i++) {
@@ -29,7 +38,12 @@ async function launchBrowser(port, opts = {}) {
     } catch (_) {}
     await sleep(200);
   }
-  const page = list.find(t => t.type === 'page');
+  const page = list && list.find(t => t.type === 'page');
+  if (!page) {
+    proc.kill();
+    try { fs.rmSync(udd, { recursive: true, force: true }); } catch (_) {}
+    throw new Error('Chrome DevTools target not ready');
+  }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
 
@@ -89,7 +103,12 @@ async function launchBrowser(port, opts = {}) {
     .filter(e => e.method === 'Network.requestWillBeSent')
     .map(e => e.params.request.url)
     .filter(u => !u.startsWith('file:') && !u.startsWith('data:') && !u.startsWith('blob:'));
-  const close = async () => { try { ws.close(); } catch (_) {} proc.kill(); };
+  const close = async () => {
+    try { ws.close(); } catch (_) {}
+    proc.kill();
+    await sleep(200);
+    try { fs.rmSync(udd, { recursive: true, force: true }); } catch (_) {}
+  };
 
   await send('Page.navigate', { url: TARGET_URL });
   await sleep(1300);

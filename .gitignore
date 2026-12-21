@@ -26,3 +26,9 @@ ios/DerivedData/
 .DS_Store
 Thumbs.db
 *.log
+.vscode/
+
+# Local legacy backups, test artifacts & generated standalone copy
+_legacy_backup/
+test-results/
+ten-years-ceo-v3.0-store.html
