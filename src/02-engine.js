@@ -1333,8 +1333,11 @@ function endGame(reason){
       ?'كملت السنة الأولى كاملة وحضرت حكم مجلس يوم 360. الخطوة الجاية في الرحلة: سنة تانية بضغوط أكبر.'
       :'المسيرة وقفت قبل نهاية السنة الأولى. العب تاني وحاول توصل لجلسة مجلس يوم 360.')
     +'</div>'
+    +'<button type="button" class="btn" id="modalCopyReport" style="width:100%;margin-bottom:8px">نسخ ملخص مسيرتك للاختبار</button>'
     +'<button class="btn primary" id="modalRestart" style="width:100%">العب من جديد</button>'
   );
+  var copyRepBtn = document.getElementById('modalCopyReport');
+  if(copyRepBtn) copyRepBtn.addEventListener('click', function(){ copyPlaytestReport(); });
   document.getElementById('modalRestart').addEventListener('click',function(){
     hideModal();
     document.getElementById('game').style.display='none';
@@ -1344,6 +1347,52 @@ function endGame(reason){
   });
   renderAll();
 }
+
+function buildPlaytestReport(){
+  if(!S) return '';
+  var qp = ensureQuarterPlan();
+  var unlocked = Object.keys(S.theories||{}).filter(function(id){ return MVP_THEORIES.indexOf(id)>=0; });
+  var status = S.over ? ('منتهية — ' + (S.endingId||'completed')) : ('جارية — ' + (S.life?S.life.phase:'work'));
+  var comm = S.personal ? S.personal.comminglingCount : 0;
+  return [
+    'ملخص جلسة اختبار — عشر سنين CEO (v3.2-playtest)',
+    'البذرة: ' + S.seed + ' | الصعوبة: ' + (S.diff?S.diff.id:'manager') + ' | القطاع: ' + (S.sector?S.sector.id:'contracting'),
+    'اليوم: ' + Math.min(S.day,360) + '/360 | الربع: ' + currentStage() + '/4 | الحالة: ' + status,
+    'المالية: كاش ' + Math.round(S.cash) + ' | دين ' + Math.round(S.debt) + ' | مستحقات ' + Math.round(S.receivables) + ' | أدنى كاش ' + Math.round(S.minCash) + ' | قيمة ' + Math.round(valuation()),
+    'المؤشرات: سمعة ' + Math.round(S.rep) + ' | ثقة مجلس ' + Math.round(S.trust) + ' | معنويات ' + Math.round(S.morale) + ' | جودة ' + Math.round(S.quality) + ' | رضا ' + Math.round(S.sat) + ' | حصة ' + S.share.toFixed(1) + '%',
+    'الحياة والحوكمة: توازن حياة ' + lifeScoreOf() + '/100 | احتراق ×' + (S.burnoutCount||0) + ' | خلط ذمم ×' + comm,
+    'القرارات: قرارات محسومة ' + S.decisionsMade + ' | متجاهَلة ' + S.decisionsIgnored + ' | صمام طوارئ ' + (S.valveUses||0) + '/3 | جلسات مجلس ' + (qp?qp.boardReviewsCompleted:0) + '/4 | أهداف أرباع ' + S.goalsMet + '/4',
+    'النظريات المفتوحة (' + unlocked.length + '/12): ' + (unlocked.length ? unlocked.join(', ') : 'لا يوجد بعد')
+  ].join('\n');
+}
+function copyPlaytestReport(){
+  if(!S){ toast('ابدأ مسيرة الأول عشان تنسخ ملخصها.'); return false; }
+  var txt = buildPlaytestReport();
+  function fallbackCopy(){
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch(e){}
+    document.body.removeChild(ta);
+    if(ok) toast('تم نسخ ملخص الجلسة — ابعته في رسالة الاختبار!');
+    else toast('تعذر النسخ التلقائي — افتح تصدير ملف الحفظ من القائمة.');
+    return ok;
+  }
+  if(navigator.clipboard && typeof navigator.clipboard.writeText === 'function'){
+    navigator.clipboard.writeText(txt).then(function(){
+      toast('تم نسخ ملخص الجلسة — ابعته في رسالة الاختبار!');
+    }).catch(fallbackCopy);
+    return true;
+  }
+  return fallbackCopy();
+}
+window.buildPlaytestReport = buildPlaytestReport;
+window.copyPlaytestReport = copyPlaytestReport;
 
 
 /* ============================ STAGE ENGINE ============================ */

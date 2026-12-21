@@ -10,6 +10,7 @@
     "cap:sync": "npx cap sync",
     "test": "node tests/run-gate.mjs",
     "test:ui": "node tests/run-gate.mjs --ui-only",
+    "test:balance": "node tests/run-gate.mjs --sim-only",
     "assets:store": "node scripts/generate-store-assets.mjs"
   },
   "dependencies": {

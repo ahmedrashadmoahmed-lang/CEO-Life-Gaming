@@ -212,6 +212,12 @@ document.getElementById('saveBtn').addEventListener('click', function(){
   if(S.over){ toast('المسيرة خلصت؛ الحفظ اتمسح مع النهاية.'); return; }
   persistSave(false);
 });
+var copyReportBtn = document.getElementById('copyReportBtn');
+if(copyReportBtn) copyReportBtn.addEventListener('click', function(){
+  closeSettings();
+  if(!S){ toast('ابدأ مسيرة الأول عشان تنسخ ملخصها.'); return; }
+  copyPlaytestReport();
+});
 document.getElementById('resetSaveBtn').addEventListener('click', function(){
   closeSettings();
   if(!readSaveRaw()){ toast('مفيش حفظ محلي أصلًا.'); return; }

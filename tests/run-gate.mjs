@@ -286,6 +286,7 @@ true;
 `;
 
 (async () => {
+  const gateStartMs = Date.now();
   fs.mkdirSync(SHOT_DIR, { recursive: true });
   let failures = 0;
   const assert = (cond, msg) => {
@@ -295,6 +296,7 @@ true;
 
   // PART 1: Mobile Portrait & Landscape UX + Functional Acceptance Suite (skip with --sim-only)
   if (!process.argv.includes('--sim-only')) {
+  const uiStartMs = Date.now();
   console.log('\n=== PART 1: Mobile UI, Native Dialogs, Back-Button & Save/Board Gate ===');
   const mob = await launchBrowser(9610 + Math.floor(Math.random() * 100), { mobile: true, width: 390, height: 844 });
   await mob.shot(path.join(SHOT_DIR, '01-start-v3.png'));
@@ -394,6 +396,14 @@ true;
   })()`);
   assert(boardJumpOk, 'Save migration + Board review queue jump (85 -> 186 queues [90, 180]) pass');
 
+  // Offline Playtest Report Export Check (v3.2)
+  const reportOk = await mob.evaluate(`(function(){
+    if (typeof buildPlaytestReport !== 'function') return false;
+    var txt = buildPlaytestReport();
+    return txt.indexOf('v3.2-playtest') >= 0 && txt.indexOf(String(S.seed)) >= 0 && txt.indexOf('قرارات') >= 0;
+  })()`);
+  assert(reportOk, 'Offline playtest report generator returns v3.2-playtest summary with seed & metrics');
+
   // Landscape check (844x390)
   await mob.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
   await mob.evaluate(`setView('company'); true`);
@@ -406,10 +416,12 @@ true;
   assert(mob.errors().length === 0, `Zero console/runtime errors during UI tests (got ${mob.errors().length})`);
   assert(mob.externalReqs().length === 0, `Zero external network requests (got ${mob.externalReqs().length})`);
   await mob.close();
+  console.log(`UI_GATE_SECONDS=${((Date.now() - uiStartMs) / 1000).toFixed(1)}`);
   }
 
   // PART 2: Automated Balance Gate (skip with --ui-only for fast visual checks)
   if (!process.argv.includes('--ui-only')) {
+  const balStartMs = Date.now();
   console.log('\n=== PART 2: Automated Balance Gate (300 runs / strategy) ===');
   const sim = await launchBrowser(9720 + Math.floor(Math.random() * 100), { width: 1280, height: 900, reducedMotion: true });
   await sim.evaluate(BOT_CODE);
@@ -443,8 +455,10 @@ true;
   assert(((summary.balanced.ends.legendary_ceo || 0) + (summary.disciplined.ends.legendary_ceo || 0)) > 0, 'legendary_ceo ending is achievable');
   assert(summary.workaholic.burnoutsAnyPct > 10, `Chronic overwork triggers burnout episodes (${summary.workaholic.burnoutsAnyPct}%)`);
   await sim.close();
+  console.log(`BALANCE_GATE_SECONDS=${((Date.now() - balStartMs) / 1000).toFixed(1)}`);
   }
 
+  console.log(`TOTAL_GATE_SECONDS=${((Date.now() - gateStartMs) / 1000).toFixed(1)}`);
   if (failures > 0) {
     console.error(`\nGATE FAILED with ${failures} issue(s).`);
     process.exit(1);
