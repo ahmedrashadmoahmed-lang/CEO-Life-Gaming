@@ -457,7 +457,7 @@ function newGame(){
   var name = document.getElementById('companyName').value.trim() || ('شركة ' + s.name.replace('شركة ',''));
   var heroName = document.getElementById('heroName').value.trim() || 'أنت';
   var diff = selectedDiff;
-  var runSeed = (Date.now() ^ ((Math.random()*0x7fffffff)|0)) >>> 0;
+  var runSeed = (Date.now() ^ ((nextRand()*0x7fffffff)|0)) >>> 0;
   S = {
     seed:runSeed, rngState:runSeed,
     sector:s, name:name, diff:diff,
@@ -472,7 +472,7 @@ function newGame(){
     monthRev:0, monthCost:0, monthProfit:0,
     yearRev:0, yearProfit:0, totalRev:0, totalProfit:0,
     history:[], decisionsMade:0, decisionsIgnored:0,
-    projects:[], over:false, warnedCash:false,
+    projects:[], over:false, warnedCash:false, warnedBankruptcy:false, insolvencyDays:0,
     lastSpawnDay:0, spawnEvery: diff.spawn + ri(0,4),
     stage:1, stageRev:0, stageProfit:0, stageStartShare:s.share, focus:null,
     goalsMet:0, exitPath:null, minCash:s.cash, everNegative:false,
@@ -626,7 +626,7 @@ function interveneEarly(id){
     }
   }
 }
-function moneyScale(){ return 1 + (currentStage()-1)/13; }
+function moneyScale(){ return 0.22 * (1 + (currentStage()-1)/10); }
 function applyFx(fx, silent, negScale, exactMoney){
   if(!fx) return;
   var ms = exactMoney?1:moneyScale(), ns = negScale||1;
@@ -776,7 +776,7 @@ function snoozeDecision(decId){
 }
 function expireDecision(d){
   S.decisionsIgnored++;
-  var penalty = {morale:-2.5, rep:-2.5, trust:-4.5, cash:-35000};
+  var penalty = {morale:-3.5, rep:-3.5, trust:-7, cash:-80000};
   applyFx(penalty);
   bumpChar(d.dept, -6);
   addLog('<b>تجاهلت:</b> '+esc(d.title)+' — الشركة اتصرفت من غيرك بتمن أغلى، وثقة المجلس اهتزت.', 'bad');
@@ -959,7 +959,7 @@ function dateOf(day){
   return {y:y,m:m,d:d};
 }
 function payroll(){ return S.employees * S.sector.wage; }
-function monthlyInterest(){ return S.debt * 0.014; }
+function monthlyInterest(){ return S.debt * 0.042; }
 
 function tickDay(){
   if(!S || S.over || modalOpen) return null;
@@ -971,14 +971,15 @@ function tickDay(){
   /* --- demand & revenue --- */
   var season = 1 + s.season * Math.sin((dt.m-1)/12*Math.PI*2 - 1.2);
   var priceEffect = Math.pow(1/S.price, 1.35);               // elasticity
-  var repEffect = .6 + S.rep/100*.55;
+  var repEffect = .52 + S.rep/100*.72;
   var mktEffect = 1 + S.marketing*.09;
   var compEffect = 1 - (S.competitor-45)/100*.55;
   var shareEffect = .85 + S.share/90;
   var noise = 1 + rnd(-s.vol, s.vol)*.45;
   var mods = stageMods();
+  var qm = S.qMacro || {demand:1, cost:1, recv:1};
   var focusDemand = S.focus==='growth'?1.09 : S.focus==='liquidity'?.97 : 1;
-  var demand = s.baseRev/30 * season * priceEffect * repEffect * mktEffect * compEffect * shareEffect * noise * mods[0] * focusDemand;
+  var demand = s.baseRev/30 * season * priceEffect * repEffect * mktEffect * compEffect * shareEffect * noise * mods[0] * qm.demand * focusDemand;
   // capacity: employees & quality & morale cap how much demand you can serve
   var capacity = s.baseRev/30 * (S.employees/s.employees) * (.6 + S.quality/100*.45) * (.75 + S.morale/100*.35);
   var served = Math.min(demand, capacity*1.12);
@@ -986,13 +987,18 @@ function tickDay(){
   var overload = demand > capacity*1.45;
 
   /* --- costs --- */
-  var cogs = revenue * s.cogs * (1.18 - S.quality/100*.22);
+  // People/morale directly govern rework and site waste: motivated teams cut real COGS,
+  // while squeezed/low-morale teams bleed money through delays, waste, and rework.
+  var peopleEff = clamp((S.morale - 50) / 100, -0.30, 0.40);
+  var cogs = revenue * s.cogs * (1.24 - S.quality/100*.28 - peopleEff*.38);
   var mktCost = S.marketing * s.baseRev * .028 / 30;
   var trainCost = S.training * S.employees * 55 / 30 * 10;
-  var dailyCost = (cogs + mktCost + trainCost) * mods[1] * (S.focus==='quality'?1.04 : S.focus==='growth'?1.03 : S.focus==='people'?1.02 : 1);
+  var dailyCost = (cogs + mktCost + trainCost) * mods[1] * qm.cost * (S.focus==='quality'?1.04 : S.focus==='growth'?1.03 : S.focus==='people'?1.02 : 1);
 
   /* --- cash vs receivables: profit on paper != cash --- */
-  var collectRate = 33/Math.max(7,s.recvDays*mods[3]) * (S.focus==='liquidity'?1.35:1); // stage + focus move collection speed
+  // Satisfied clients, strong reputation, and motivated teams speed up certificate sign-off.
+  var trustCollectMul = clamp(0.76 + ((S.sat + S.rep + S.morale) / 300) * 0.56, 0.78, 1.32);
+  var collectRate = 33/Math.max(7,s.recvDays*mods[3]*qm.recv) * trustCollectMul * (S.focus==='liquidity'?1.35:1); // stage + macro + trust + focus move collection speed
   var collected = S.receivables * collectRate/30 * rnd(.8,1.2);
   var cashSalesShare = s.recvDays<=14 ? .75 : .25;
   S.cash += revenue*cashSalesShare + collected - dailyCost;
@@ -1007,13 +1013,13 @@ function tickDay(){
   S.monthCost += dailyCost;
 
   /* --- slow-moving state --- */
-  var satTarget = clamp(26 + S.quality*.5 + (overload?-10:6) - (S.price-1)*55 + (S.focus==='quality'?7:0), 5, 98);
+  var satTarget = clamp(22 + S.quality*.5 + (overload?-10:6) - (S.price-1)*55 + (S.focus==='quality'?7:0), 5, 98);
   S.sat += (satTarget - S.sat)*.03;
   var repTarget = clamp(S.sat*.8 + S.quality*.25 - 4, 3, 98);
   S.rep += (repTarget - S.rep)*.012;
-  var moraleTarget = clamp(49 + S.training*7 - (overload?9:0) - (S.cash<0?12:0) + (S.focus==='people'?10:0) - (S.focus==='growth'?6:0) + (S.life.energy>65?3:S.life.energy<30?-5:0), 8, 95);
+  var moraleTarget = clamp(47 + S.training*6 - (overload?9:0) - (S.cash<0?8:0) + (S.focus==='people'?10:0) - (S.focus==='growth'?6:0) + (S.life.energy>65?3:S.life.energy<30?-5:0), 8, 95);
   S.morale += (moraleTarget - S.morale)*.02;
-  var qualityTarget = clamp(44 + S.training*7 + S.morale*.22 - (overload?8:0) + (S.focus==='quality'?8:0) + (S.life.energy<28?-7:S.life.stress>82?-4:0), 15, 97);
+  var qualityTarget = clamp(36 + S.training*6 + S.morale*.20 - (overload?8:0) + (S.focus==='quality'?8:0) + (S.life.energy<28?-7:S.life.stress>82?-4:0), 15, 97);
   S.quality += (qualityTarget - S.quality)*.015;
   S.competitor = clamp(S.competitor + rnd(-.35,.38) + (S.share>20?(S.share-20)*.008:0) + mods[2]*.012 + (dominantStyle()==='price'?.03:0), 15, 92);
   S.share = clamp(S.share + (S.sat-58)*.0009 + S.marketing*.0007 - (S.competitor-50)*.0012, 1, 60);
@@ -1126,8 +1132,8 @@ function tickDay(){
   }
   processPersonalFinance(dt,tickSnapshot);
   if(dt.d===28 && dt.m%3===0){
-    var tax = Math.max(0, S.monthProfit*3*.15);
-    if(tax>5000){ S.cash-=tax; addLog('ضرائب ربع سنوية: <b>'+fmtK(tax)+'</b>.'); }
+    var tax = Math.max(0, S.stageProfit*.225);
+    if(tax>5000){ S.cash-=tax; addLog('ضرائب ربع سنوية (22.5%): <b>'+fmtK(tax)+'</b>.'); }
   }
 
   /* --- delayed consequences land --- */
@@ -1193,11 +1199,28 @@ function tickDay(){
      quarter. Explicit wins push it above the anchor; time pulls it
      back, so 95-100 has to be re-earned, never parked. */
   if(S.cash<0){
-    S.cash += S.cash*.0012; // overdraft interest (more negative)
-    S.trust = clamp(S.trust-.22,0,100);
+    S.cash += S.cash*.0010; // overdraft interest (more negative, softened slightly for recovery)
+    S.trust = clamp(S.trust-.20,0,100);
     if(!S.warnedCash){ S.warnedCash=true; unlockTheory('wc'); }
+    if(S.cash<-200000 && !S.warnedBankruptcy){
+      S.warnedBankruptcy=true;
+      addLog('<b>إنذار مبكر قبل الإفلاس:</b> الكاش وصل <b>'+fmtK(S.cash)+'</b> مع مستحقات قائمة <b>'+fmtK(S.receivables)+'</b> والتزام ثابت '+fmt(Math.round(dailyFixedCost()))+' ج.م/يوم. لسه تقدر تتعافى: فعّل حملة التحصيل، راجع صمام السيولة، أو خفّف الصرف المؤجل قبل ما تدخل مهلة التعثر.','bad');
+      toast('إنذار سيولة مبكر: راجع حملة التحصيل أو صمام الطوارئ قبل الإفلاس.');
+      unlockTheory('wc');
+    }
   } else {
     S.warnedCash=false;
+    S.warnedBankruptcy=false;
+  }
+  if(S.cash<-520000){
+    S.insolvencyDays=(S.insolvencyDays||0)+1;
+    var leftDays=Math.max(0, 12-S.insolvencyDays);
+    if(S.insolvencyDays===1 || S.insolvencyDays===6 || S.insolvencyDays===9){
+      addLog('<b>مهلة تعافٍ من التعثر:</b> متبقٍ <b>'+leftDays+'</b> يومًا لرفع الكاش فوق −420 ألف قبل إعلان الإفلاس (الحالي '+fmtK(S.cash)+').','bad');
+    }
+  } else if((S.insolvencyDays||0)>0 && S.cash>=-420000){
+    S.insolvencyDays=0;
+    addLog('<b>تعافي سيولة:</b> رجعت الكاش فوق منطقة التعثر وتصفّر عداد الإفلاس. انضباط التحصيل أنقذ الشركة.','good');
   }
   var trustAnchor = clamp(40 + S.rep*.32
     + (S.cash>=payroll()?10 : S.cash>=0?3 : -16)
@@ -1370,10 +1393,19 @@ function beginStage(n){
   S.stageRev = 0; S.stageProfit = 0;
   S.stageStartShare = S.share;
   S.focus = null;
+  // Seeded quarterly market regime: contracting cycles swing demand, costs, and collections.
+  var amp = n === 1 ? 0.45 : (n === 2 ? 0.85 : 1.15);
+  var cyc = rnd(-1, 1) * amp;
+  S.qMacro = {
+    demand: clamp(1 + cyc * 0.14, 0.80, 1.18),
+    cost: clamp(1 - cyc * 0.14, 0.84, 1.22),
+    recv: clamp(1 - cyc * 0.18, 0.78, 1.28)
+  };
+  var mktLabel = cyc > 0.25 ? 'سوق نشط' : (cyc < -0.25 ? 'سوق منكمش وخامات أغلى' : 'سوق مستقر');
   var qp=ensureQuarterPlan();
   if(qp){ qp.currentQuarter=clamp(n,1,4); qp.focus=null; }
   var st = stageData(n);
-  addLog('<b>الربع '+n+' من 4 — '+esc(st[1])+'</b> ('+YEAR_THEMES[Math.floor((n-1)/4)]+'). هدف الربع: '+esc(GOAL_LABELS[st[3]](st[4]))+'.','');
+  addLog('<b>الربع '+n+' من 4 — '+esc(st[1])+'</b> ('+YEAR_THEMES[Math.floor((n-1)/4)]+' · '+mktLabel+'). هدف الربع: '+esc(GOAL_LABELS[st[3]](st[4]))+'.','');
 }
 function focusName(id){
   for(var i=0;i<FOCUSES.length;i++) if(FOCUSES[i].id===id) return FOCUSES[i].name.replace('تركيز: ','');
@@ -1697,7 +1729,7 @@ function isBurnoutTerminal(){
 }
 function terminalReason(){
   if(!S) return null;
-  if(S.bankrupt || S.cash<-600000) return 'bankrupt';
+  if(S.bankrupt || S.cash<-880000 || (S.cash<-520000 && (S.insolvencyDays||0)>=12)) return 'bankrupt';
   if(isNoConfidenceTerminal() || S.rep<=4) return S.rep<=4 && !isNoConfidenceTerminal() ? 'reputation' : 'fired';
   if(isBurnoutTerminal()) return 'burnout';
   return null;
@@ -1719,7 +1751,7 @@ function classifyEndingProfile(reason){
   var familyNote=lifeScore<38?' بس دفعت التمن من صحتك وعائلتك؛ على الورق الشركة واقفة، وفي البيت انت غايب.'
     :lifeScore>=65?' وعملت ده من غير ما تخسر بيتك وصحتك.':'';
   var commingleNote=commingling>0?' وخلط الذمم ×'+commingling+' فضل علامة في ملف الحوكمة لآخر يوم.':'';
-  if(reason==='bankrupt' || S.bankrupt || S.cash<-600000)
+  if(reason==='bankrupt' || S.bankrupt || S.cash<-880000 || (S.cash<-520000 && (S.insolvencyDays||0)>=12))
     return {id:'bankruptcy_cash', title:'تعثر سيولة وإفلاس', tier:'bad',
       narrative:'توقفت دورة التشغيل تحت ضغط الالتزامات وفجوة التحصيل. الدرس الأقسى في إدارة الأعمال: الربح رأي، لكن الكاش حقيقة.'};
   if(reason==='fired' || reason==='reputation' || isNoConfidenceTerminal() || S.rep<=4)
@@ -1733,8 +1765,8 @@ function classifyEndingProfile(reason){
   /* Bot runs: the old bar (baseRev*12) was already passed on day 14, so
      every survivor was "legendary". The bar now sits above a merely
      good year; disciplined/maverick/survivor carry the rest. */
-  if(val>=S.sector.baseRev*24.5 && S.rep>=72 && S.trust>=70 && S.morale>=68
-      && commingling===0 && lifeScore>=62 && S.goalsMet>=3 && S.debt<=S.sector.baseRev*.60)
+  if(val>=S.sector.baseRev*21.0 && S.rep>=72 && S.trust>=70 && S.morale>=68 && S.quality>=68
+      && commingling===0 && lifeScore>=60 && S.goalsMet>=3 && S.debt<=S.sector.baseRev*.58)
     return {id:'legendary_ceo', title:'رئيس تنفيذي أسطوري', tier:'legendary',
       narrative:'جمعت بين قيمة شركة كبيرة وسمعة وثقة مجلس وفريق واقف وفصل ذمة كامل وتحقيق أهداف الأرباع.'+familyNote};
   /* Discipline + growth: low debt, clean separation, healthy trust/reputation, and real growth. */
@@ -1824,15 +1856,24 @@ function sanitizeState(st){
   st.training=saveNum(st.training,1,0,2); st.receivables=saveNum(st.receivables,0,0);
   st.competitor=saveNum(st.competitor,45,15,92); st.demandBoost=saveNum(st.demandBoost,0);
   st.materialsLevel=saveNum(st.materialsLevel,50,0,100);
+  if(!st.qMacro || typeof st.qMacro!=='object'){
+    st.qMacro={demand:1,cost:1,recv:1};
+  } else {
+    st.qMacro={
+      demand:saveNum(st.qMacro.demand,1,0.80,1.18),
+      cost:saveNum(st.qMacro.cost,1,0.84,1.22),
+      recv:saveNum(st.qMacro.recv,1,0.78,1.28)
+    };
+  }
   ['monthRev','monthCost','monthProfit','yearRev','yearProfit','totalRev','totalProfit',
    'stageRev','stageProfit','stageStartShare','minCash'].forEach(function(k){ st[k]=saveNum(st[k],0); });
   ['decisionsMade','decisionsIgnored','goalsMet','collectCooldown','qualityCooldown','loanCooldown',
-   'valveUses','burnoutDays','burnoutCount','materialsCooldown','lastSpawnDay'].forEach(function(k){
+   'valveUses','burnoutDays','burnoutCount','materialsCooldown','lastSpawnDay','insolvencyDays'].forEach(function(k){
      st[k]=Math.max(0,Math.floor(saveNum(st[k],0))); });
   if(!st.onceUsed||typeof st.onceUsed!=='object'||Array.isArray(st.onceUsed)) st.onceUsed={};
   st.spawnEvery=Math.max(4,Math.floor(saveNum(st.spawnEvery,16)));
   st.stage=clamp(Math.floor(saveNum(st.stage,clamp(Math.floor((Math.min(st.day,360)-1)/90)+1,1,4))),1,4);
-  st.over=!!st.over; st.warnedCash=!!st.warnedCash; st.everNegative=!!st.everNegative;
+  st.over=!!st.over; st.warnedCash=!!st.warnedCash; st.warnedBankruptcy=!!st.warnedBankruptcy; st.everNegative=!!st.everNegative;
   st.bankrupt=!!st.bankrupt;
   st.terminalReason=['bankrupt','fired','reputation','burnout'].indexOf(st.terminalReason)>=0?st.terminalReason:null;
   st.endingId=typeof st.endingId==='string'?st.endingId:null;

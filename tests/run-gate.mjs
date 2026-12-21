@@ -256,7 +256,31 @@ window.__v3bot = (function(){
     stats.val=Math.round(valuation()); stats.life=lifeScoreOf(); stats.burnouts=S.burnoutCount;
     return stats;
   }
-  return {run:run, setFast:setFast};
+  function runBatch(strat, count){
+    var ends={}, completed=0, burnoutsAny=0, energyPinned=0, errs=0, sumCash=0, sumVal=0, sumDays=0, sumLife=0;
+    for(var i=0;i<count;i++){
+      var r=run(2000 + i*7919, strat);
+      ends[r.endingId]=(ends[r.endingId]||0)+1;
+      if(r.finalDay>360) completed++;
+      if(r.burnouts>0) burnoutsAny++;
+      if(r.days>0 && r.energyHigh/r.days>0.35) energyPinned++;
+      if(r.errors.length) errs++;
+      sumCash+=r.cash; sumVal+=r.val; sumDays+=r.finalDay; sumLife+=r.life;
+    }
+    return {
+      completedPct: Math.round(100*completed/count),
+      legendaryPct: Math.round(100*(ends.legendary_ceo||0)/count),
+      burnoutsAnyPct: Math.round(100*burnoutsAny/count),
+      energyPinnedPct: Math.round(100*energyPinned/count),
+      avgCash: Math.round(sumCash/count),
+      avgVal: Math.round(sumVal/count),
+      avgDay: Math.round(sumDays/count),
+      avgLife: Math.round(sumLife/count),
+      errs: errs,
+      ends: ends
+    };
+  }
+  return {run:run, runBatch:runBatch, setFast:setFast};
 })();
 true;
 `;
@@ -269,7 +293,8 @@ true;
     else console.log('PASS:', msg);
   };
 
-  // PART 1: Mobile Portrait & Landscape UX + Functional Acceptance Suite
+  // PART 1: Mobile Portrait & Landscape UX + Functional Acceptance Suite (skip with --sim-only)
+  if (!process.argv.includes('--sim-only')) {
   console.log('\n=== PART 1: Mobile UI, Native Dialogs, Back-Button & Save/Board Gate ===');
   const mob = await launchBrowser(9610 + Math.floor(Math.random() * 100), { mobile: true, width: 390, height: 844 });
   await mob.shot(path.join(SHOT_DIR, '01-start-v3.png'));
@@ -381,34 +406,39 @@ true;
   assert(mob.errors().length === 0, `Zero console/runtime errors during UI tests (got ${mob.errors().length})`);
   assert(mob.externalReqs().length === 0, `Zero external network requests (got ${mob.externalReqs().length})`);
   await mob.close();
+  }
 
   // PART 2: Automated Balance Gate (skip with --ui-only for fast visual checks)
   if (!process.argv.includes('--ui-only')) {
-  console.log('\n=== PART 2: Automated Balance Gate ===');
+  console.log('\n=== PART 2: Automated Balance Gate (300 runs / strategy) ===');
   const sim = await launchBrowser(9720 + Math.floor(Math.random() * 100), { width: 1280, height: 900, reducedMotion: true });
   await sim.evaluate(BOT_CODE);
   await sim.evaluate('__v3bot.setFast(true)');
 
   const strats = ['balanced', 'disciplined', 'cash', 'soft', 'workaholic', 'random', 'first', 'last', 'ignore'];
-  const N = 120;
+  const N = 300;
   const summary = {};
   for (const s of strats) {
-    const ends = {};
-    let completed = 0, burnoutsAny = 0, energyPinned = 0, errs = 0;
-    for (let i = 0; i < N; i++) {
-      const r = JSON.parse(await sim.evaluate(`JSON.stringify(__v3bot.run(${2000 + i * 7919}, '${s}'))`));
-      ends[r.endingId] = (ends[r.endingId] || 0) + 1;
-      if (r.finalDay > 360) completed++;
-      if (r.burnouts > 0) burnoutsAny++;
-      if (r.days > 0 && r.energyHigh / r.days > 0.35) energyPinned++;
-      if (r.errors.length) errs++;
-    }
-    summary[s] = { completedPct: Math.round(100 * completed / N), burnoutsAnyPct: Math.round(100 * burnoutsAny / N), energyPinnedPct: Math.round(100 * energyPinned / N), errs, ends };
-    console.log(s.padEnd(12), 'completed:', (summary[s].completedPct + '%').padEnd(5), 'burnout>=1:', (summary[s].burnoutsAnyPct + '%').padEnd(5), 'ends:', JSON.stringify(ends));
+    const r = JSON.parse(await sim.evaluate(`JSON.stringify(__v3bot.runBatch('${s}', ${N}))`));
+    summary[s] = r;
+    console.log(
+      s.padEnd(12),
+      'completed:', (r.completedPct + '%').padEnd(5),
+      'legendary:', (r.legendaryPct + '%').padEnd(5),
+      'burnout>=1:', (r.burnoutsAnyPct + '%').padEnd(5),
+      'avgDay:', String(r.avgDay).padEnd(4),
+      'ends:', JSON.stringify(r.ends)
+    );
   }
-  assert(sim.errors().length === 0, 'Zero console errors across 1,080 simulated years');
-  assert(summary.ignore.completedPct === 0, 'Ignoring all decisions leads to 0% completion');
-  assert(Math.abs(summary.first.completedPct - summary.last.completedPct) <= 12, `No option-position bias (first=${summary.first.completedPct}% vs last=${summary.last.completedPct}%)`);
+  const totalSimErrs = strats.reduce((a, s) => a + summary[s].errs, 0);
+  assert(sim.errors().length === 0 && totalSimErrs === 0, `Zero console/runtime errors across ${strats.length * N} simulated years (console=${sim.errors().length}, sim=${totalSimErrs})`);
+  assert(summary.random.completedPct >= 15 && summary.random.completedPct <= 40, `random completion in 15-40% (got ${summary.random.completedPct}%)`);
+  assert(summary.soft.completedPct >= 35, `soft completion >= 35% (got ${summary.soft.completedPct}%)`);
+  assert(summary.disciplined.completedPct >= 65 && summary.disciplined.completedPct <= 85, `disciplined completion in 65-85% (got ${summary.disciplined.completedPct}%)`);
+  assert(summary.disciplined.legendaryPct <= 25, `disciplined legendary <= 25% (got ${summary.disciplined.legendaryPct}%)`);
+  assert(summary.balanced.completedPct >= 45 && summary.balanced.completedPct <= 70, `balanced completion in 45-70% (got ${summary.balanced.completedPct}%)`);
+  assert(summary.ignore.completedPct === 0, `ignore completion === 0% (got ${summary.ignore.completedPct}%)`);
+  assert(Math.abs(summary.first.completedPct - summary.last.completedPct) <= 10, `first/last position bias <= 10 pts (first=${summary.first.completedPct}% vs last=${summary.last.completedPct}%)`);
   assert((summary.disciplined.ends.disciplined_builder || 0) > 0, 'disciplined_builder ending is achievable');
   assert(((summary.balanced.ends.legendary_ceo || 0) + (summary.disciplined.ends.legendary_ceo || 0)) > 0, 'legendary_ceo ending is achievable');
   assert(summary.workaholic.burnoutsAnyPct > 10, `Chronic overwork triggers burnout episodes (${summary.workaholic.burnoutsAnyPct}%)`);

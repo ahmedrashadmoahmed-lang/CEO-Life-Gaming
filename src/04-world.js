@@ -1061,8 +1061,20 @@ function initWorld() {
     avatar: { gx: 2.65, gy: 3.72, route: [], walk: 0, face: 1, moving: false }, cars: []
   };
   worldInfoHtml = ''; lastLifePhase = ''; lastTravelKey = '';
+  visualRngState = (S && S.seed ? S.seed : 20261221) | 0;
   if (!WORLD.three) WORLD.three = buildThreeWorld();
   sayBubble('ما تتأخرش النهاردة، العشاء 7:30', 'avatar');
+}
+
+/* Dedicated deterministic PRNG for visual-only confetti/particles so frame
+   timing never perturbs the simulation stream S.rngState. */
+var visualRngState = 20261221;
+function nextVisualRand() {
+  visualRngState = (visualRngState + 0x6D2B79F5) | 0;
+  var t = visualRngState;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
 function celebrate(x, y, text) {
@@ -1073,12 +1085,12 @@ function celebrate(x, y, text) {
     if (S.life.view === 'city' && WORLD.three.refs.cityCeo) origin.copy(WORLD.three.refs.cityCeo.position).add(new THREE.Vector3(0, 1.4, 0));
     else if ((S.life.view === 'company' || S.life.view === 'office') && WORLD.three.refs.officeCeo) origin.copy(WORLD.three.refs.officeCeo.position).add(new THREE.Vector3(0, 1.4, 0));
     WORLD.three.refs.confettiMeshes.forEach(function (c) {
-      c.active = true; c.life = 1.4 + Math.random() * 0.9;
+      c.active = true; c.life = 1.4 + nextVisualRand() * 0.9;
       c.mesh.visible = true;
       c.mesh.position.copy(origin);
-      c.vx = (Math.random() - 0.5) * 4.5;
-      c.vy = 2.5 + Math.random() * 3.8;
-      c.vz = (Math.random() - 0.5) * 4.5;
+      c.vx = (nextVisualRand() - 0.5) * 4.5;
+      c.vy = 2.5 + nextVisualRand() * 3.8;
+      c.vz = (nextVisualRand() - 0.5) * 4.5;
     });
   }
   if (text) sayBubble(text, 'avatar');
