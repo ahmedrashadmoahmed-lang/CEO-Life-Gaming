@@ -284,7 +284,7 @@ if(hapticsBtn) hapticsBtn.addEventListener('click', function(){
 /* Smart Skip (Week / Month): blocked during Day-14 scenario, stops on urgent crisis / board / critical liquidity */
 function runSmartSkip(days, label){
   closeSettings();
-  if(!S || S.over || modalOpen) return;
+  if(!S || S.over || S.awaitingSeasonTransition || modalOpen) return;
   if(S.scenario){
     SFX.warn();
     toast('كمّل خطوات اليوم 14 الأول ('+(S.scenario.step+1)+' من '+SCENARIO_STEPS.length+') قبل التخطي بالأيام.');
@@ -301,7 +301,7 @@ function runSmartSkip(days, label){
     if(newUrgent){ stopReason = 'توقف تلقائي: وصلت أزمة عاجلة مستنية قرارك.'; SFX.warn(); break; }
     if(liquiditySnapshot().needsEmergencyValve){ stopReason = 'توقف تلقائي: السيولة دخلت المنطقة الحرجة!'; SFX.warn(); break; }
   }
-  if(!S.over && S.day <= 360){ S.life.daysLived = S.day; snapshotDayStart(); enterPhase('morning'); }
+  if(!S.over && !S.awaitingSeasonTransition && !modalOpen){ S.life.daysLived = S.day; snapshotDayStart(); enterPhase('morning'); }
   renderAll();
   persistSave(true);
   if(stopReason) toast(stopReason + ' (عدّى '+ran+' يوم)');

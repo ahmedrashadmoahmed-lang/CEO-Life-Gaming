@@ -86,12 +86,14 @@ function renderChars(){
 function renderStage(){
   var el=document.getElementById('stageBanner');
   if(!el || !S) return;
-  var n=currentStage(), st=stageData(n), g=goalProgress(n);
-  var year=Math.floor((n-1)/4)+1;
-  var dayInStage = ((S.day-1)%90)+1;
+  var year=seasonNumber();
+  var atSeasonEnd = !!(S.awaitingSeasonTransition || S.day === (year*360+1));
+  var n=atSeasonEnd ? (year*4) : currentStage(), st=stageData(n), g=goalProgress(n);
+  var q=atSeasonEnd ? 4 : quarterInSeason();
+  var dayInStage = atSeasonEnd ? 90 : (((S.day-1)%90)+1);
   el.innerHTML =
-    '<div class="stage-head"><span class="stage-no">الربع '+n+' من 4</span>'
-    + '<h3>'+esc(st[1])+'</h3><span class="theme">الموسم الأول: '+YEAR_THEMES[year-1]+' · يوم '+dayInStage+' من الربع</span>'
+    '<div class="stage-head"><span class="stage-no">الربع '+q+' من 4</span>'
+    + '<h3>'+esc(st[1])+'</h3><span class="theme">الموسم '+year+': '+esc(yearTheme(year))+' · يوم '+dayInStage+' من الربع</span>'
     + '<span class="focus-tag">التركيز: '+esc(focusName(S.focus))+'</span></div>'
     + '<p class="stage-scene">'+esc(st[2])+'</p>'
     + '<div class="stage-cols"><div class="stage-goal"><span class="lab">هدف الربع</span>'
@@ -110,23 +112,24 @@ function renderStage(){
     + '<div class="stage-board"><b>مجلس الإدارة:</b> '+esc(boardStatusText())
     +' الحكم ثقة وحرية إدارة بس، من غير مكافأة نقدية من الخزينة.</div>';
 }
-var roadmapRenderedStage = -1;
+var roadmapRenderedKey = '';
 function renderRoadmap(force){
   var el=document.getElementById('roadmap');
   if(!el) return;
-  var cur = S? currentStage() : 0;
-  if(!force && roadmapRenderedStage===cur) return;
-  roadmapRenderedStage=cur;
+  var sn = S? seasonNumber() : 1;
+  var atSeasonEnd = !!(S && (S.awaitingSeasonTransition || S.day === (sn*360+1)));
+  var cur = S? (atSeasonEnd ? (sn*4) : currentStage()) : 0;
+  var key = sn + ':' + cur;
+  if(!force && roadmapRenderedKey===key) return;
+  roadmapRenderedKey=key;
   var html='';
-  for(var y=0;y<1;y++){
-    html+='<div class="rm-year"><h4><span>السنة '+(y+1)+'</span>'+YEAR_THEMES[y]+'</h4>';
-    for(var q=0;q<4;q++){
-      var n=y*4+q+1, st=stageData(n);
-      var cls = n<cur?'done':n===cur?'now':'';
-      html+='<div class="rm-stage '+cls+'"><span class="n">'+n+'</span><span>'+esc(st[1])+'</span></div>';
-    }
-    html+='</div>';
+  html+='<div class="rm-year"><h4><span>الموسم '+sn+'</span>'+esc(yearTheme(sn))+'</h4>';
+  for(var q=0;q<4;q++){
+    var absQ=(sn-1)*4+q+1, st=stageData(absQ);
+    var cls = absQ<cur?'done':absQ===cur?'now':'';
+    html+='<div class="rm-stage '+cls+'"><span class="n">'+(q+1)+'</span><span>'+esc(st[1])+'</span></div>';
   }
+  html+='</div>';
   el.innerHTML=html;
 }
 function renderJourney(){
@@ -356,7 +359,7 @@ function renderCalendar(){
   }
   var qp=ensureQuarterPlan(), dueBoard=syncBoardReviewQueue();
   if(dueBoard.length) items.push({in:0,label:'جلسة مجلس مستحقة (يوم '+dueBoard[0]+')',amt:null});
-  else if(qp.nextBoardDay<=360) items.push({in:Math.max(0,qp.nextBoardDay-S.day+1),label:'جلسة مجلس الإدارة يوم '+qp.nextBoardDay,amt:null});
+  else items.push({in:Math.max(0,qp.nextBoardDay-S.day+1),label:'جلسة مجلس الإدارة يوم '+qp.nextBoardDay,amt:null});
   items.push({in:nextDayOfMonth(25), label:'مرتبات الفريق ('+S.employees+' موظف — بدون مرتبك)', amt:-Math.max(0,payroll()-S.personal.monthlySalary)});
   items.push({in:nextDayOfMonth(1), label:'إيجار ومصروفات ثابتة', amt:-s.rent});
   if(S.debt>0) items.push({in:nextDayOfMonth(15), label:'قسط بنك (فائدة + أصل)', amt:-(monthlyInterest()+Math.min(S.debt,S.debt*.012+8000))});
@@ -427,10 +430,12 @@ function drawChart(){
   ctx.fillText(fmtK(max), W-pad, pad-6);
 }
 function renderDate(){
-  var dt = dateOf(Math.min(S.day,360));
+  var sn = seasonNumber();
+  var dayInS = (S.awaitingSeasonTransition || S.day === (sn*360+1)) ? 360 : dayInSeasonOf(S.day);
+  var dt = dateOf(dayInS);
   document.getElementById('dateMain').textContent = 'اليوم '+dt.d+' · شهر '+dt.m;
-  document.getElementById('dateSub').textContent = 'السنة الأولى · شهر '+dt.m+' من 12';
-  document.getElementById('yearFill').style.width = clamp(S.day/360*100,0,100)+'%';
+  document.getElementById('dateSub').textContent = 'الموسم '+sn+' · شهر '+dt.m+' من 12';
+  document.getElementById('yearFill').style.width = clamp(dayInS/360*100,0,100)+'%';
 }
 function renderAll(){
   if(!S) return;
@@ -811,9 +816,9 @@ function sleepToNextDay(){
   if(!modalOpen) tick=tickDay();
   L.sleeping=false;
   if(S.over){ renderAll(); return; }
-  if(S.day>360){ renderAll(); return; } /* day-360 board modal is open */
+  if(S.over || S.awaitingSeasonTransition || modalOpen){ renderAll(); return; } /* season-end or board modal is open */
   L.daysLived=S.day; L.coffeeToday=false; L.dinnerToday=false; L.sleptToday=false;
-  L.inspectedSiteToday=false; L.overtimeToday=false; L.storyKey=''; L.storyId='';
+  L.inspectedSiteToday=false; L.workedOvertimeToday=false; L.storyKey=''; L.storyId='';
   snapshotDayStart();
   enterPhase('morning');
   var trig=tick&&tick.delayedTriggered.length
