@@ -175,9 +175,17 @@ window.__v3bot = (function(){
     }
     return Math.floor(brand()*st.choices.length);
   }
-  function handleModal(strat, stats){
+  function handleModal(strat, stats, targetSeasons){
     var box=document.getElementById('modalBox');
-    for(var guard=0; guard<10 && modalOpen && !S.over; guard++){
+    for(var guard=0; guard<12 && modalOpen && !S.over; guard++){
+      if(S.awaitingSeasonTransition){
+        if((S.seasonCompleted||0) < targetSeasons){
+          var nb=document.getElementById('continueNextSeason');
+          if(nb){ nb.click(); stats.clicks++; continue; }
+          hideModal(); transitionToNextSeason(); stats.clicks++; continue;
+        }
+        return true; // target season completed cleanly
+      }
       var ids=['scenarioDone','boardNext','boardFinish','modalOk','goalEventCancel','dividendCancel','drawingCancel','valveCancel','clearSaveNo'];
       var clicked=false;
       for(var i=0;i<ids.length;i++){ var b=document.getElementById(ids[i]); if(b){ b.click(); clicked=true; stats.clicks++; break; } }
@@ -191,25 +199,34 @@ window.__v3bot = (function(){
           fb[k].click(); stats.clicks++; clicked=true;
         }
       }
-      if(!clicked){ var any=box.querySelector('button:not(#modalRestart)'); if(any){ any.click(); stats.clicks++; } else { hideModal(); } }
+      if(!clicked){ var any=box.querySelector('button:not(#modalRestart):not(#modalCopyReport)'); if(any){ any.click(); stats.clicks++; } else { hideModal(); } }
     }
+    return !!S.awaitingSeasonTransition && (S.seasonCompleted||0) >= targetSeasons;
   }
-  function run(seed, strat){
+  function run(seed, strat, targetSeasons){
+    targetSeasons = targetSeasons || 1;
     brs=(seed*7919)|0 || 1;
-    var stats={seed:seed, strat:strat, clicks:0, decisions:0, energyHigh:0, days:0, errors:[]};
+    var stats={seed:seed, strat:strat, targetSeasons:targetSeasons, clicks:0, decisions:0, energyHigh:0, days:0, errors:[]};
     try{
       clearSave(true);
       selectedDiff = DIFFS[1]; // manager
       document.getElementById('companyName').value='Bot Co';
-      newGame();
-      S.seed=seed>>>0; S.rngState=seed|0;
-      handleModal(strat, stats);
+      newGame(seed);
+      handleModal(strat, stats, targetSeasons);
       var guard=0;
-      while(S.scenario && guard++<20){ doScenarioChoice(strat==='first'?0:Math.floor(brand()*3)); stats.clicks++; handleModal(strat, stats); }
-      handleModal(strat, stats);
-      var loops=0;
-      while(!S.over && loops++<20000){
-        if(modalOpen){ handleModal(strat, stats); continue; }
+      while(S.scenario && guard++<20){ doScenarioChoice(strat==='first'?0:Math.floor(brand()*3)); stats.clicks++; handleModal(strat, stats, targetSeasons); }
+      handleModal(strat, stats, targetSeasons);
+      var loops=0, maxLoops = 20000 * targetSeasons;
+      while(!S.over && loops++<maxLoops){
+        if(modalOpen){
+          if(handleModal(strat, stats, targetSeasons)) break;
+          continue;
+        }
+        if(S.awaitingSeasonTransition){
+          if((S.seasonCompleted||0) >= targetSeasons) break;
+          transitionToNextSeason();
+          continue;
+        }
         var ph=S.life.phase;
         if(ph==='morning'||ph==='weekend'||ph==='evening'){
           var st=currentStory();
@@ -250,18 +267,21 @@ window.__v3bot = (function(){
           if(S.life.energy>=97) stats.energyHigh++;
         } else { stats.errors.push('unknown phase '+ph); break; }
       }
-      if(modalOpen && !S.over) handleModal(strat, stats);
+      if(modalOpen && !S.over) handleModal(strat, stats, targetSeasons);
     }catch(e){ stats.errors.push(String(e && e.stack || e).slice(0,400)); }
     stats.endingId=S.endingId; stats.finalDay=S.day; stats.cash=Math.round(S.cash); stats.debt=Math.round(S.debt);
     stats.val=Math.round(valuation()); stats.life=lifeScoreOf(); stats.burnouts=S.burnoutCount;
+    stats.rngState=S.rngState; stats.seasonCompleted=S.seasonCompleted||0;
+    stats.seasonHistoryLen=Array.isArray(S.seasonHistory)?S.seasonHistory.length:0;
     return stats;
   }
-  function runBatch(strat, count){
+  function runBatch(strat, count, targetSeasons){
+    targetSeasons = targetSeasons || 1;
     var ends={}, completed=0, burnoutsAny=0, energyPinned=0, errs=0, sumCash=0, sumVal=0, sumDays=0, sumLife=0;
     for(var i=0;i<count;i++){
-      var r=run(2000 + i*7919, strat);
+      var r=run(2000 + i*7919, strat, targetSeasons);
       ends[r.endingId]=(ends[r.endingId]||0)+1;
-      if(r.finalDay>360) completed++;
+      if(r.seasonCompleted >= targetSeasons || r.finalDay > targetSeasons*360) completed++;
       if(r.burnouts>0) burnoutsAny++;
       if(r.days>0 && r.energyHigh/r.days>0.35) energyPinned++;
       if(r.errors.length) errs++;
@@ -385,24 +405,85 @@ true;
   await sleep(900);
   await mob.shot(path.join(SHOT_DIR, '09-home-3d-desktop.png'));
 
-  // Save & Restore + Board Queue Jump (85 -> 185)
+  // Save & Restore + Board Queue Jump (85 -> 186) + v2->v3 Migration + Season 1->2->3
   const boardJumpOk = await mob.evaluate(`(function(){
     S.day = 85; S.cash = 500000;
     var env = buildSaveEnvelope();
     var mig = migrateSaveEnvelope(env);
     S.day = 186;
     var due = syncBoardReviewQueue();
-    return mig && mig.state.day === 85 && due.length === 2 && due[0] === 90 && due[1] === 180;
+    return mig && mig.version === '3.0-s1' && mig.schemaVersion === 3 && mig.state.day === 85 && due.length === 2 && due[0] === 90 && due[1] === 180;
   })()`);
-  assert(boardJumpOk, 'Save migration + Board review queue jump (85 -> 186 queues [90, 180]) pass');
+  assert(boardJumpOk, 'Save v3 migration + Board review queue jump (85 -> 186 queues [90, 180]) pass');
+
+  const legacyMigOk = await mob.evaluate(`(function(){
+    var legacy = { version: '2.1-s5', currentScene: 'company', state: { day: 120, cash: 420000, stage: 2, sector: { id: 'contracting' }, diff: { id: 'manager' } } };
+    var mig = migrateSaveEnvelope(legacy);
+    return !!(mig && mig.version === '3.0-s1' && mig.state.schemaVersion === 3 && Array.isArray(mig.state.entities) && mig.state.entities.length >= 1 && Array.isArray(mig.state.seasonHistory) && mig.state.ma && typeof mig.state.ma === 'object');
+  })()`);
+  assert(legacyMigOk, 'Legacy v2.1-s5 save migrates cleanly to v3 schema with entities[], seasonHistory[], ma');
+
+  const multiSeasonOk = await mob.evaluate(`(function(){
+    // 1) Legacy v2.1-s5 stuck at day 361 must stay Season 1 (awaiting season-end flow)
+    var leg361 = migrateSaveEnvelope({ version: '2.1-s5', currentScene: 'company', state: { day: 361, cash: 500000, stage: 4, sector: { id: 'contracting' }, diff: { id: 'manager' } } });
+    var okLeg361 = !!(leg361 && leg361.state.seasonNumber === 1 && leg361.state.seasonCompleted === 0);
+
+    // 2) Mid Day-360 board save (day 361, awaitingSeasonTransition=null) keeps Season 1
+    S.day = 361; S.seasonNumber = 1; S.seasonCompleted = 0; S.over = false; S.awaitingSeasonTransition = null;
+    S.quarterPlan.dueBoardDays = [360];
+    var midBoardEnv = buildSaveEnvelope();
+    var midBoardMig = migrateSaveEnvelope(midBoardEnv);
+    var okMidBoard = !!(midBoardMig && midBoardMig.state.seasonNumber === 1 && midBoardMig.state.day === 361);
+    var okSeasonNum361 = seasonNumber() === 1;
+
+    // 3) Real tickDay boundary (day 361) completeSeason(1) evaluates Season 1 & matches after reload
+    var directEval = classifyEndingProfile('completed', 1).id;
+    completeSeason(1);
+    hideModal();
+    var afterS1 = buildSaveEnvelope();
+    var s1Hist = afterS1.state.seasonHistory[0];
+    var ok1 = afterS1.state.awaitingSeasonTransition === 1 && afterS1.state.seasonCompleted === 1
+      && afterS1.state.seasonHistory.length === 1 && s1Hist.seasonNumber === 1
+      && s1Hist.endingId === directEval;
+    var s1Reload = migrateSaveEnvelope(afterS1);
+    var okReloadMatch = !!(s1Reload && s1Reload.state.endingId === s1Hist.endingId && s1Reload.state.seasonNumber === 1);
+
+    transitionToNextSeason();
+    hideModal();
+    var s2Day = S.day, s2Stage = currentStage(), s2Num = seasonNumber();
+    S.quarterPlan.dueBoardDays = [];
+    S.quarterPlan.nextBoardDay = 450;
+    S.day = 721;
+    var s2Due = syncBoardReviewQueue().slice();
+    S.quarterPlan.dueBoardDays = [];
+    S.quarterPlan.nextBoardDay = 810;
+    completeSeason(2);
+    hideModal();
+    transitionToNextSeason();
+    hideModal();
+    var s3Env = buildSaveEnvelope();
+    var s3Mig = migrateSaveEnvelope(s3Env);
+    var s3Due = (function(){ S.day = 1081; return syncBoardReviewQueue().slice(); })();
+    var ok2 = s2Day === 361 && s2Stage === 5 && s2Num === 2;
+    var ok3 = s2Due.join(',') === '450,540,630,720';
+    var ok4 = s3Mig && s3Mig.state.day === 721 && s3Mig.state.stage === 9 && s3Mig.state.seasonNumber === 3 && s3Mig.state.seasonHistory.length === 2;
+    var ok5 = s3Due.join(',') === '810,900,990,1080';
+    return {
+      ok: okLeg361 && okMidBoard && okSeasonNum361 && ok1 && okReloadMatch && ok2 && ok3 && ok4 && ok5,
+      okLeg361: okLeg361, okMidBoard: okMidBoard, okSeasonNum361: okSeasonNum361,
+      ok1: ok1, okReloadMatch: okReloadMatch, ok2: ok2, ok3: ok3, ok4: ok4, ok5: ok5,
+      s2Due: s2Due, s3Due: s3Due, s3Day: s3Mig && s3Mig.state.day, s3Stage: s3Mig && s3Mig.state.stage
+    };
+  })()`);
+  assert(multiSeasonOk.ok, `Season 1->2->3 transition + unclipped save persistence + board queues (${JSON.stringify(multiSeasonOk)})`);
 
   // Offline Playtest Report Export Check (v3.2)
   const reportOk = await mob.evaluate(`(function(){
     if (typeof buildPlaytestReport !== 'function') return false;
     var txt = buildPlaytestReport();
-    return txt.indexOf('v3.2-playtest') >= 0 && txt.indexOf(String(S.seed)) >= 0 && txt.indexOf('قرارات') >= 0;
+    return txt.indexOf('v3.2-playtest') >= 0 && txt.indexOf(String(S.seed)) >= 0 && txt.indexOf('قرارات') >= 0 && txt.indexOf('الموسم:') >= 0;
   })()`);
-  assert(reportOk, 'Offline playtest report generator returns v3.2-playtest summary with seed & metrics');
+  assert(reportOk, 'Offline playtest report generator returns v3.2-playtest summary with season, seed & metrics');
 
   // Landscape check (844x390)
   await mob.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
@@ -419,19 +500,33 @@ true;
   console.log(`UI_GATE_SECONDS=${((Date.now() - uiStartMs) / 1000).toFixed(1)}`);
   }
 
-  // PART 2: Automated Balance Gate (skip with --ui-only for fast visual checks)
+  // PART 2: Determinism + Season 1 (2,700 runs) + Season 2 Multi-Season Gate
   if (!process.argv.includes('--ui-only')) {
   const balStartMs = Date.now();
-  console.log('\n=== PART 2: Automated Balance Gate (300 runs / strategy) ===');
+  console.log('\n=== PART 2A: 100% Determinism Gate (identical seeds across 4 strategies) ===');
   const sim = await launchBrowser(9720 + Math.floor(Math.random() * 100), { width: 1280, height: 900, reducedMotion: true });
   await sim.evaluate(BOT_CODE);
   await sim.evaluate('__v3bot.setFast(true)');
 
+  let detOk = true;
+  for (const s of ['balanced', 'disciplined', 'cash', 'random']) {
+    const a = JSON.parse(await sim.evaluate(`JSON.stringify(__v3bot.run(424242, '${s}', 1))`));
+    const b = JSON.parse(await sim.evaluate(`JSON.stringify(__v3bot.run(424242, '${s}', 1))`));
+    const match = ['finalDay', 'cash', 'debt', 'val', 'life', 'endingId', 'decisions', 'burnouts', 'rngState']
+      .every(k => a[k] === b[k]);
+    if (!match) {
+      detOk = false;
+      console.error('DETERMINISM MISMATCH:', s, { a, b });
+    }
+  }
+  assert(detOk, 'Two runs with the same explicit seed match 100% across all metrics & rngState');
+
+  console.log('\n=== PART 2B: Season 1 Automated Balance Gate (300 runs / strategy = 2,700 runs) ===');
   const strats = ['balanced', 'disciplined', 'cash', 'soft', 'workaholic', 'random', 'first', 'last', 'ignore'];
   const N = 300;
   const summary = {};
   for (const s of strats) {
-    const r = JSON.parse(await sim.evaluate(`JSON.stringify(__v3bot.runBatch('${s}', ${N}))`));
+    const r = JSON.parse(await sim.evaluate(`JSON.stringify(__v3bot.runBatch('${s}', ${N}, 1))`));
     summary[s] = r;
     console.log(
       s.padEnd(12),
@@ -443,9 +538,11 @@ true;
     );
   }
   const totalSimErrs = strats.reduce((a, s) => a + summary[s].errs, 0);
-  assert(sim.errors().length === 0 && totalSimErrs === 0, `Zero console/runtime errors across ${strats.length * N} simulated years (console=${sim.errors().length}, sim=${totalSimErrs})`);
-  assert(summary.random.completedPct >= 15 && summary.random.completedPct <= 40, `random completion in 15-40% (got ${summary.random.completedPct}%)`);
+  assert(sim.errors().length === 0 && totalSimErrs === 0, `Zero console/runtime errors across ${strats.length * N} simulated Season 1 runs (console=${sim.errors().length}, sim=${totalSimErrs})`);
+  assert(summary.random.completedPct >= 20 && summary.random.completedPct <= 40, `random completion in 20-40% operational safety margin (got ${summary.random.completedPct}%)`);
   assert(summary.soft.completedPct >= 35, `soft completion >= 35% (got ${summary.soft.completedPct}%)`);
+  assert(summary.cash.completedPct >= 35 && summary.cash.completedPct <= 60, `cash completion in 35-60% guard (got ${summary.cash.completedPct}%)`);
+  assert(summary.cash.completedPct < summary.disciplined.completedPct, `cash does not dominate disciplined (${summary.cash.completedPct}% < ${summary.disciplined.completedPct}%)`);
   assert(summary.disciplined.completedPct >= 65 && summary.disciplined.completedPct <= 85, `disciplined completion in 65-85% (got ${summary.disciplined.completedPct}%)`);
   assert(summary.disciplined.legendaryPct <= 25, `disciplined legendary <= 25% (got ${summary.disciplined.legendaryPct}%)`);
   assert(summary.balanced.completedPct >= 45 && summary.balanced.completedPct <= 70, `balanced completion in 45-70% (got ${summary.balanced.completedPct}%)`);
@@ -453,7 +550,29 @@ true;
   assert(Math.abs(summary.first.completedPct - summary.last.completedPct) <= 10, `first/last position bias <= 10 pts (first=${summary.first.completedPct}% vs last=${summary.last.completedPct}%)`);
   assert((summary.disciplined.ends.disciplined_builder || 0) > 0, 'disciplined_builder ending is achievable');
   assert(((summary.balanced.ends.legendary_ceo || 0) + (summary.disciplined.ends.legendary_ceo || 0)) > 0, 'legendary_ceo ending is achievable');
-  assert(summary.workaholic.burnoutsAnyPct > 10, `Chronic overwork triggers burnout episodes (${summary.workaholic.burnoutsAnyPct}%)`);
+  assert(summary.workaholic.burnoutsAnyPct > 50, `Chronic overwork triggers burnout episodes >50% (got ${summary.workaholic.burnoutsAnyPct}%)`);
+
+  console.log('\n=== PART 2C: Season 2 Multi-Season Gate (100 runs / strategy) ===');
+  const s2Strats = ['balanced', 'disciplined', 'cash', 'soft', 'workaholic', 'ignore'];
+  const s2Summary = {};
+  for (const s of s2Strats) {
+    const r = JSON.parse(await sim.evaluate(`JSON.stringify(__v3bot.runBatch('${s}', 100, 2))`));
+    s2Summary[s] = r;
+    console.log(
+      ('S2:' + s).padEnd(15),
+      'completed:', (r.completedPct + '%').padEnd(5),
+      'legendary:', (r.legendaryPct + '%').padEnd(5),
+      'burnout>=1:', (r.burnoutsAnyPct + '%').padEnd(5),
+      'avgDay:', String(r.avgDay).padEnd(4),
+      'ends:', JSON.stringify(r.ends)
+    );
+  }
+  const totalS2Errs = s2Strats.reduce((a, s) => a + s2Summary[s].errs, 0);
+  assert(totalS2Errs === 0, `Zero sim errors across ${s2Strats.length * 100} Season 2 runs (got ${totalS2Errs})`);
+  assert(s2Summary.ignore.completedPct === 0, `Season 2 ignore completion === 0% (got ${s2Summary.ignore.completedPct}%)`);
+  assert(s2Summary.workaholic.burnoutsAnyPct > 50, `Season 2 workaholic burnout >50% (got ${s2Summary.workaholic.burnoutsAnyPct}%)`);
+  assert(s2Summary.disciplined.completedPct >= 25, `Season 2 disciplined remains viable >=25% (got ${s2Summary.disciplined.completedPct}%)`);
+  assert(s2Summary.balanced.completedPct >= 15, `Season 2 balanced remains viable >=15% (got ${s2Summary.balanced.completedPct}%)`);
   await sim.close();
   console.log(`BALANCE_GATE_SECONDS=${((Date.now() - balStartMs) / 1000).toFixed(1)}`);
   }

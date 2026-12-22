@@ -9,8 +9,9 @@ on:
 
 jobs:
   verify-web-and-ui:
-    name: Verify Web Build, 3D UI & 2,700-Run Balance Gate
+    name: Verify Web Build, 3D UI, E2E & Balance Gate
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -31,6 +33,7 @@ jobs:
   build-android:
     name: Build Android App Bundle (API 36)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: verify-web-and-ui
     steps:
       - uses: actions/checkout@v4
@@ -59,7 +62,8 @@ jobs:
 
   build-ios:
     name: Verify iOS Xcode Build (macOS Cloud)
-    runs-on: macos-latest
+    runs-on: macos-15
+    timeout-minutes: 40
     needs: verify-web-and-ui
     steps:
       - uses: actions/checkout@v4
@@ -69,7 +73,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npx cap sync ios
+      - name: Sync iOS Capacitor & CocoaPods (with retry)
+        run: |
+          for i in 1 2 3; do
+            if npx cap sync ios; then
+              exit 0
+            fi
+            echo "cap sync ios attempt $i failed; retrying in 15s..."
+            sleep 15
+          done
+          exit 1
       - name: Build iOS App (Unsigned Check)
         working-directory: ios/App
         run: |
