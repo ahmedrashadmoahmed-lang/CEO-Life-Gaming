@@ -69,6 +69,7 @@ function toast(msg){
   toastTimer=setTimeout(function(){ t.classList.remove('show'); }, 3400);
 }
 
+var __autoDirectedKey = null;
 function setSpeed(v){
   speed=v;
   var btns=document.querySelectorAll('.speeds button');
@@ -80,20 +81,31 @@ function setSpeed(v){
       if(S.life.phase==='work'){
         var boardDue = (typeof isBoardReviewDue === 'function') && isBoardReviewDue();
         if(boardDue){
-          if(!presentInSector('ceo')) { goSector('ceo', true); }
+          var bKey = S.day + '|board';
+          if(__autoDirectedKey !== bKey){
+            __autoDirectedKey = bKey;
+            if(!presentInSector('ceo')) { goSector('ceo', true); }
+          }
           return; // wait without forcing speed=0
         }
         if(S.inbox && S.inbox.length){
           var sorted = S.inbox.slice().sort(function(a,b){ return eventPriority(b) - eventPriority(a); });
-          var targetSec = sectorOfDept(sorted[0].dept);
-          if(!presentInSector(targetSec)){
-            goSector(targetSec, true);
-            return;
+          var topKey = S.day + '|dec|' + sorted[0].id;
+          if(__autoDirectedKey !== topKey){
+            __autoDirectedKey = topKey;
+            var targetSec = sectorOfDept(sorted[0].dept);
+            if(!presentInSector(targetSec)){
+              goSector(targetSec, true);
+              return;
+            }
           }
-          return; // decision awaits player in active room; speed stays enabled
+          return; // decision awaits player; speed stays enabled and manual room picks are respected
         }
+        __autoDirectedKey = null;
         advanceTime(v===1?.5:v===6?1.5:3);
         renderAll();
+      } else {
+        __autoDirectedKey = null;
       }
     }, 1000);
   }

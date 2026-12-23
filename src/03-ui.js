@@ -947,6 +947,13 @@ function goSector(sectorId, silent){
     return true;
   }
   /* Non-blocking walk: update active sector immediately while the 3D CEO glides smoothly (~1.1s). */
+  if(!silent && typeof __autoDirectedKey !== 'undefined'){
+    if(typeof isBoardReviewDue === 'function' && isBoardReviewDue()) __autoDirectedKey = S.day + '|board';
+    else if(S.inbox && S.inbox.length){
+      var topDec = S.inbox.slice().sort(function(a,b){ return eventPriority(b) - eventPriority(a); })[0];
+      __autoDirectedKey = S.day + '|dec|' + topDec.id;
+    }
+  }
   lifeFx({energy:-1});
   var from=sectorOf(S.life.sector);
   worldInfoHtml='<b>انتقلت من '+esc(from.name)+' إلى '+esc(sec.name)+'.</b> المشوار ربع ساعة من يومك.';
@@ -1474,7 +1481,7 @@ function attendeeHtml(name, role, color, score){
 function agendaDecisionHtml(d){
   var sec=sectorOf(sectorOfDept(d.dept)), left=d.deadline-S.day;
   var staff = staffFor(d.dept);
-  var bodyShort = clampCopy(d.body, 118);
+  var bodyShort = clampCopy(d.body, 84);
   var optsHtml = d.opts.map(function(o,i){
     var attr = choiceAttributionAndConsistency(o, d.dept);
     var titleShort = clampCopy(o.t, 34);
@@ -1490,7 +1497,7 @@ function agendaDecisionHtml(d){
   return '<article class="agenda-item'+(d.urgent||left<=3?' urgent':'')+'">'
     + '<div class="meta"><span class="dept-tag" style="background:'+sec.color+'22;color:'+sec.color+'">'+esc(staff.name)+'</span>'
     + '<span class="deadline '+(left<=3?'down':left<=7?'warn':'')+'">مهلة '+left+' يوم</span></div>'
-    + '<h4>'+esc(clampCopy(d.title, 48))+'</h4><p>'+esc(bodyShort)+'</p>'
+    + '<h4>'+esc(clampCopy(d.title, 42))+'</h4><p>'+esc(bodyShort)+'</p>'
     + '<div class="opts">'+optsHtml+snoozeHtml+'</div></article>';
 }
 function agendaTelegraphHtml(d){
@@ -1600,8 +1607,7 @@ function meetingPanelHtml(){
     + '<span class="when">'+fmtHour(L.hour)+'</span></div>'
     + quietHtml
     + boardHtml
-    + teles2.map(agendaTelegraphHtml).join('')
-    + decs2.map(agendaDecisionHtml).join('')
+    + (decs2.length ? decs2.slice(0,1).map(agendaDecisionHtml).join('') : teles2.slice(0,1).map(agendaTelegraphHtml).join(''))
     + (!decs2.length ? '<div class="meeting-actions">'
       + (routine?routineButtonHtml(routine):'')
       + talkButtonHtml(talk[0],talk[1],talk[2])
