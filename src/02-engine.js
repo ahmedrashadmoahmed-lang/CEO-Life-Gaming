@@ -539,7 +539,7 @@ function newGame(explicitSeed){
   S.scenario={step:0, flags:{}, order:shuffledCopy([0,1,2]),
     start:{cash:S.cash,morale:S.morale,progress:38,energy:78,stress:35,family:70}};
   document.getElementById('start').style.display='none';
-  document.getElementById('game').style.display='block';
+  document.getElementById('game').style.display='flex';
   document.getElementById('coName').textContent = name;
   document.getElementById('coSub').textContent = s.role + ' · الموسم 1 (12 شهرًا)';
   document.getElementById('workTitle').textContent = s.workLabel;
@@ -1409,7 +1409,7 @@ function completeSeason(seasonNum){
     clearSave(true);
     S.over = true;
     document.getElementById('game').style.display='none';
-    document.getElementById('start').style.display='block';
+    document.getElementById('start').style.display='flex';
     renderContinueBar();
     window.scrollTo(0,0);
   });
@@ -1497,7 +1497,7 @@ function endGame(reason){
   document.getElementById('modalRestart').addEventListener('click',function(){
     hideModal();
     document.getElementById('game').style.display='none';
-    document.getElementById('start').style.display='block';
+    document.getElementById('start').style.display='flex';
     renderContinueBar();
     window.scrollTo(0,0);
   });
@@ -2413,7 +2413,7 @@ function restoreSave(){
   S.projects.concat(S.inbox,S.telegraphs).forEach(function(x){ if(x.id>=uid) uid=x.id+1; });
   S.snoozed.forEach(function(x){ if(x.d&&x.d.id>=uid) uid=x.d.id+1; });
   document.getElementById('start').style.display='none';
-  document.getElementById('game').style.display='block';
+  document.getElementById('game').style.display='flex';
   document.getElementById('coName').textContent=S.name;
   document.getElementById('coSub').textContent=S.sector.role+' · الموسم '+seasonNumber()+' (12 شهرًا)';
   document.getElementById('workTitle').textContent=S.sector.workLabel;

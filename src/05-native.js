@@ -313,8 +313,11 @@ function runSmartSkip(days, label){
 (function wireHudAndScroll(){
   var toggleBtn = document.getElementById('toggleHudBtn');
   var strip = document.getElementById('companyStrip');
-  var collapsed = false;
-  try { collapsed = localStorage.getItem('ten_years_ceo_hud_collapsed') === '1'; } catch(e){}
+  var collapsed = true;
+  try {
+    var saved = localStorage.getItem('ten_years_ceo_hud_collapsed');
+    if (saved === '0') collapsed = false;
+  } catch(e){}
   function applyCollapsed(){
     if(!strip || !toggleBtn) return;
     strip.classList.toggle('collapsed', collapsed);
@@ -336,18 +339,68 @@ function runSmartSkip(days, label){
       toastEl.classList.remove('show');
     });
   }
-  /* Auto-hide topbar while scrolling down so charts/tables underneath are never obscured */
-  var topbar = document.querySelector('.topbar');
-  var lastY = window.scrollY || 0;
-  window.addEventListener('scroll', function(){
-    if(!topbar) return;
-    var maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    var y = Math.max(0, Math.min(window.scrollY || 0, maxY));
-    if(Math.abs(y - lastY) < 6) return;
-    if(y > lastY && y > 96) topbar.classList.add('topbar-hidden');
-    else topbar.classList.remove('topbar-hidden');
-    lastY = y;
-  }, { passive: true });
+})();
+
+/* On-Demand Native <dialog> Bottom-Sheet Drawers (Slice 2 zero-scroll shell) */
+function openDrawerDialog(id, triggerBtn){
+  var dlg = document.getElementById(id);
+  if(!dlg) return;
+  closeAllDrawers();
+  if(typeof dlg.showModal === 'function'){
+    try{ dlg.showModal(); }catch(e){ dlg.setAttribute('open',''); }
+  } else {
+    dlg.setAttribute('open','');
+  }
+  if(triggerBtn) triggerBtn.setAttribute('aria-expanded', 'true');
+  if(typeof SFX!=='undefined') SFX.click();
+}
+function closeDrawerDialog(dlg){
+  if(!dlg) return;
+  var id = dlg.id;
+  if(dlg.open){
+    try{ dlg.close(); dlg.returnValue=''; }catch(e){ dlg.removeAttribute('open'); }
+  } else {
+    dlg.removeAttribute('open');
+  }
+  var triggers = document.querySelectorAll('[aria-controls="'+id+'"]');
+  for(var i=0;i<triggers.length;i++) triggers[i].setAttribute('aria-expanded', 'false');
+}
+function closeAllDrawers(){
+  var dlgs = document.querySelectorAll('dialog.drawer-dialog');
+  for(var i=0;i<dlgs.length;i++){
+    if(dlgs[i].open || dlgs[i].hasAttribute('open')) closeDrawerDialog(dlgs[i]);
+  }
+}
+(function wireDrawers(){
+  var triggers = document.querySelectorAll('[data-drawer]');
+  for(var i=0;i<triggers.length;i++){
+    triggers[i].addEventListener('click', function(){
+      var id = this.getAttribute('data-drawer');
+      openDrawerDialog(id, this);
+    });
+  }
+  var startInfoBtn = document.getElementById('startInfoBtn');
+  if(startInfoBtn) startInfoBtn.addEventListener('click', function(){ openDrawerDialog('startInfoDialog', this); });
+  var startSectorsBtn = document.getElementById('startSectorsBtn');
+  if(startSectorsBtn) startSectorsBtn.addEventListener('click', function(){ openDrawerDialog('startSectorsDialog', this); });
+  var dlgs = document.querySelectorAll('dialog.drawer-dialog');
+  for(var j=0;j<dlgs.length;j++){
+    (function(dlg){
+      var closes = dlg.querySelectorAll('[data-close-drawer]');
+      for(var c=0;c<closes.length;c++) closes[c].addEventListener('click', function(){ closeDrawerDialog(dlg); });
+      dlg.addEventListener('cancel', function(e){
+        e.preventDefault();
+        closeDrawerDialog(dlg);
+      });
+      var pressedBackdrop = false;
+      var outside = function(e){
+        var r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dlg.addEventListener('pointerdown', function(e){ pressedBackdrop = outside(e); });
+      dlg.addEventListener('pointerup', function(e){ if(pressedBackdrop && outside(e)) closeDrawerDialog(dlg); });
+    })(dlgs[j]);
+  }
 })();
 document.getElementById('skipWeek').addEventListener('click', function(){ runSmartSkip(7, 'أسبوع'); });
 document.getElementById('skipMonth').addEventListener('click', function(){ runSmartSkip(30, 'شهر'); });
@@ -395,6 +448,11 @@ document.getElementById('importSaveFile').addEventListener('change', function(){
 window.__handleAppBack = function(){
   if(settingsDialog && settingsDialog.open){
     closeSettings();
+    return true;
+  }
+  var openDrawers = document.querySelectorAll('dialog.drawer-dialog[open]');
+  if(openDrawers.length){
+    closeAllDrawers();
     return true;
   }
   if(modalOpen){

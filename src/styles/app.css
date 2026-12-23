@@ -1165,3 +1165,584 @@
     canvas#world{ height: clamp(210px, 56dvh, 300px) !important; min-height: 210px !important; }
     .world-panel{ max-height: 62dvh !important; overflow-y: auto; }
   }
+
+  /* ---------- Slice 2: Zero-Scroll 100dvh Shell, Drawers & Warm Diorama Chrome ---------- */
+  .visually-hidden:where(:not(:focus-within, :active)){
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  html, body{
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    margin: 0;
+    padding-bottom: 0;
+    scroll-behavior: auto;
+  }
+  .wrap.app-shell{
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Start Screen — Zero-Scroll on 390x844 & 1366x768 */
+  #start{
+    height: 100%;
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: max(12px, env(safe-area-inset-top, 0px)) 14px max(12px, env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    overflow: hidden;
+  }
+  .start-top{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  #start .hero-compact{ margin: 4px 0 0; }
+  #start .hero-compact .kicker{ font-size: .78rem; margin-bottom: 4px; }
+  #start .hero-compact h1{ font-size: clamp(1.65rem, 4.6vw, 2.5rem); line-height: 1.2; margin: 0 0 4px; }
+  #start .hero-compact p{ font-size: .86rem; line-height: 1.5; margin: 0; }
+  #start .continue-bar{ margin: 0; padding: 10px 12px; gap: 8px; }
+  #start .continue-bar .txt{ min-width: 0; font-size: .82rem; line-height: 1.4; }
+  #start .continue-bar .txt span{ font-size: .76rem; }
+  #start .launch-card{ margin: 0; padding: 12px; gap: 10px; display: flex; flex-direction: column; }
+  .startbar-compact{
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 0; padding: 0; border: 0; background: transparent;
+  }
+  .startbar-compact .field label{ font-size: .76rem; }
+  .startbar-compact .field input{ min-height: 40px; padding: 6px 10px; font-size: .9rem; }
+  .lookbar-compact{ gap: 8px; justify-content: flex-start; }
+  .lookbar-compact .lab{ font-size: .76rem; }
+  .lookbar-compact .look-btn{ width: 36px; height: 36px; min-height: 36px; }
+  .lookbar-compact .look-btn i{ inset: 5px 5px auto; height: 11px; }
+  #start .diffbar-inline{ margin: 0; padding: 10px 0 0; }
+  #start .diff-head{ margin-bottom: 6px; }
+  #start .diff-head h2{ margin: 0; font-size: .88rem; font-weight: 600; }
+  #start .diff-head span{ font-size: .72rem; }
+  .diffs.diffs-compact{ grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px; }
+  .diffs-compact .diff{ padding: 8px; min-height: 44px; }
+  .diffs-compact .diff b{ font-size: .8rem; margin-bottom: 2px; line-height: 1.25; }
+  .diffs-compact .diff span{ font-size: .66rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #start .launch-cta-row{ margin-top: 2px; }
+  #start .launch-btn{ padding: 12px 18px; min-height: 46px; font-size: 1rem; }
+  .start-footer-links{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+  .start-drawer-btn{ min-height: 38px; padding: 6px 10px; font-size: .8rem; }
+
+  /* Game Shell — Strictly Zero-Scroll 100dvh */
+  #game{
+    display: none;
+    flex-direction: column;
+    height: 100%;
+    max-height: 100%;
+    width: 100%;
+    overflow: hidden;
+    position: relative;
+  }
+  #game .topbar{
+    position: static;
+    flex: 0 0 auto;
+    margin: 0;
+    min-height: 40px;
+    padding: max(4px, env(safe-area-inset-top, 0px)) 8px 4px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    transform: none !important;
+  }
+  .co-h1{
+    margin: 0;
+    font-size: .88rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #game .company{ display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
+  #game .company .sub{ margin: 0; }
+  #game .top-cash{ font-size: .68rem; padding: 1px 6px; white-space: nowrap; }
+  #game .clock{ gap: 4px; flex: 0 0 auto; flex-wrap: nowrap; width: auto; }
+  .hud-speeds{
+    padding: 2px;
+    gap: 2px;
+    border-radius: 7px;
+  }
+  .hud-speeds button{
+    min-height: 28px !important;
+    min-width: 28px;
+    padding: 2px 6px !important;
+    font-size: .72rem !important;
+    line-height: 1;
+  }
+  #game .top-skip{
+    min-height: 30px !important;
+    min-width: 30px;
+    padding: 2px 7px !important;
+    font-size: .72rem !important;
+  }
+  #game .icon-btn{
+    min-inline-size: 30px !important;
+    min-block-size: 30px !important;
+    min-height: 30px !important;
+    padding: 2px !important;
+  }
+  #game .yearbar{
+    flex: 0 0 auto;
+    height: 3px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  /* Compact Single External HUD Dock (strictly ABOVE canvas#world) */
+  #game .hud-dock{
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    gap: 3px;
+    background: #1b1713;
+    border-bottom: 1px solid rgba(224,163,62,.22);
+  }
+  #game .hud-row{
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  #game .world-clock{
+    padding: 2px 6px;
+    gap: 4px;
+    flex-direction: column;
+    align-items: flex-start;
+    border-radius: 7px;
+    line-height: 1.15;
+  }
+  #game .world-clock .wc-time b{ font-size: .72rem; }
+  #game .world-clock .wc-light{ font-size: .62rem; padding: 0 5px; }
+  #game .world-clock .wc-meta{ font-size: .62rem; flex-direction: row; gap: 4px; }
+  #game .world-clock .wc-meta .place{ display: none; }
+  #game .world-hud{ flex: none; order: 0; min-width: 0; }
+  #game .hud-meters{ grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  #game .hud-meter{ padding: 2px 4px; border-radius: 6px; gap: 2px; }
+  #game .hud-meter .hm-top{ font-size: .58rem; gap: 2px; }
+  #game .hud-meter .hm-top b{ font-size: .62rem; }
+  #game .hud-meter .hm-bar{ height: 3px; }
+  #game .hud-toggle{
+    order: 0;
+    min-height: 28px !important;
+    padding: 2px 6px !important;
+    font-size: .64rem !important;
+    border-radius: 6px;
+  }
+  #game .company-strip{ padding: 2px 0 0; gap: 4px; }
+  #game .company-strip .tchip{ font-size: .66rem; padding: 1px 6px; border-radius: 5px; }
+
+  #game .alert-banner{
+    position: absolute;
+    top: 44px;
+    inset-inline: 8px;
+    z-index: 25;
+    margin: 0;
+    padding: 6px 10px;
+    font-size: .74rem;
+    line-height: 1.35;
+    box-shadow: 0 8px 22px rgba(0,0,0,.55);
+    background: rgba(34,20,16,.96);
+  }
+  #game .alert-banner .btn{ min-height: 28px; padding: 3px 8px; font-size: .7rem; }
+
+  /* World Stage Card fills exact remaining 100dvh height */
+  #game .world-card{
+    flex: 1 1 0;
+    min-height: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #game .world-stage-grid{
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  /* Mobile portrait: Diorama occupies 57dvh (inside 55%–65% band of 844px!) */
+  #game .world-wrap{
+    flex: 0 0 57dvh;
+    height: 57dvh;
+    min-height: 465px;
+    max-height: 540px;
+    width: 100%;
+    border-bottom: 1px solid var(--line);
+  }
+  #game canvas#world{
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  #game .world-panel{
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px 8px 8px;
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    scrollbar-width: thin;
+  }
+
+  /* Connected Daily Story Thread Strip */
+  .day-thread{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 0 0 auto;
+  }
+  #game .day-steps{
+    margin: 0;
+    gap: 3px;
+    flex-wrap: nowrap;
+  }
+  #game .day-steps span{
+    min-width: 0;
+    padding: 2px 3px;
+    font-size: .64rem;
+    line-height: 1.25;
+    border-radius: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .thread-cue{
+    font-size: .66rem;
+    color: var(--amber2);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-inline: 2px;
+  }
+
+  /* Compact Scene Copy + Info Trigger */
+  #game .world-panel .scene{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    flex: 0 0 auto;
+  }
+  .scene-head{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  #game .world-panel .scene h2{
+    margin: 0;
+    font-size: .8rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .detail-btn{
+    flex: 0 0 auto;
+    min-height: 24px !important;
+    min-width: 24px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--line2);
+    background: var(--bg2);
+    color: var(--amber2);
+    font-size: .78rem;
+    font-weight: 600;
+    line-height: 1;
+    display: inline-grid;
+    place-items: center;
+  }
+  .detail-btn[hidden]{ display: none !important; }
+  #game .world-panel .scene p{
+    margin: 0;
+    min-width: 0;
+    font-size: .72rem;
+    line-height: 1.38;
+    color: var(--muted);
+  }
+
+  /* Compact Choices & Meetings inside bottom panel */
+  #game .life-actions{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #game .life-action, #game .opt{
+    padding: 6px 9px;
+    min-height: 36px;
+    border-radius: 8px;
+    line-height: 1.25;
+    box-shadow: none;
+    transform: none !important;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  #game .life-action b, #game .opt .opt-title{
+    font-size: .74rem;
+    font-weight: 600;
+    margin: 0;
+    color: var(--ink);
+  }
+  #game .life-action .opt-meta, #game .opt .opt-meta{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: .64rem;
+    line-height: 1.2;
+    color: var(--muted);
+    flex-wrap: nowrap;
+  }
+  .consistency-tag{
+    color: var(--amber2);
+    background: rgba(224,163,62,.12);
+    border: 1px solid rgba(224,163,62,.28);
+    border-radius: 999px;
+    padding: 0 5px;
+    font-size: .61rem;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .consistency-tag.warn{
+    color: #f3b3a2;
+    background: rgba(181,80,47,.16);
+    border-color: rgba(221,138,118,.35);
+  }
+  .opt-fx-short{
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #game .meeting{
+    margin: 0;
+    padding: 6px 8px;
+    border-radius: 10px;
+    box-shadow: none;
+    border-top: 1px solid rgba(224,163,62,.35);
+  }
+  #game .meeting-head{ margin-bottom: 4px; gap: 6px; align-items: center; }
+  #game .meeting-head h3{ margin: 0; font-size: .78rem; font-weight: 600; }
+  #game .meeting-head .when{ font-size: .64rem; color: var(--amber2); }
+  #game .agenda-item{ margin-bottom: 5px; padding: 6px 7px; border-radius: 8px; }
+  #game .agenda-item h4{ margin: 0 0 2px; font-size: .74rem; line-height: 1.25; }
+  #game .agenda-item p{ margin: 0 0 4px; font-size: .66rem; line-height: 1.3; }
+  #game .agenda-item .opts{ gap: 4px; }
+  #game .meeting-actions{ display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  #game .meeting-actions .life-action{ flex: 1 1 calc(50% - 2px); min-height: 32px; }
+  #game .quiet-day-bar{ padding: 5px 8px; margin-bottom: 5px; gap: 6px; border-radius: 8px; }
+  #game .quiet-day-bar span{ font-size: .66rem; line-height: 1.25; }
+  #game .quiet-day-bar .btn{ min-height: 28px; padding: 3px 8px; font-size: .68rem; }
+  #game .night-panel{ margin: 0; padding: 7px 9px; border-radius: 10px; }
+  #game .night-panel h3{ margin: 0 0 3px; font-size: .78rem; }
+  #game .night-panel p{ margin: 0 0 5px; font-size: .68rem; line-height: 1.35; }
+  #game .night-panel .recap{ grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
+  #game .night-panel .recap div{ padding: 3px 6px; font-size: .62rem; line-height: 1.25; }
+  #game .night-panel .recap b{ font-size: .68rem; }
+  #game .sleep-btn{ min-height: 36px; padding: 6px 10px; font-size: .76rem; }
+
+  /* Compact Bottom Drawer Trigger Bar */
+  .drawer-bar{
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    padding: 5px 8px max(5px, env(safe-area-inset-bottom, 0px));
+    background: #1a1612;
+    border-top: 1px solid var(--line);
+    z-index: 6;
+  }
+  .drawer-trigger{
+    min-height: 34px !important;
+    padding: 4px 6px;
+    border-radius: 8px;
+    border: 1px solid var(--line2);
+    background: var(--panel);
+    color: var(--ink);
+    font-size: .72rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .drawer-trigger:hover{ border-color: var(--amber); color: var(--amber2); }
+  .drawer-trigger .badge{
+    background: #b5502f;
+    color: #fff;
+    border-radius: 999px;
+    padding: 0 5px;
+    font-size: .62rem;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    line-height: 1.4;
+  }
+
+  /* Native <dialog> Bottom-Sheet Drawers */
+  dialog.drawer-dialog{
+    width: 100%;
+    max-width: 720px;
+    max-height: 82dvh;
+    margin: auto auto 0;
+    border-radius: 16px 16px 0 0;
+    padding: 14px 14px max(16px, env(safe-area-inset-bottom, 0px));
+    border-bottom: 0;
+  }
+  .drawer-head{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: -14px;
+    background: var(--panel);
+    z-index: 2;
+    padding-top: 4px;
+  }
+  .drawer-head h1{ margin: 0; font-size: 1rem; font-weight: 600; }
+  .drawer-close{ min-height: 34px; padding: 4px 12px; font-size: .8rem; }
+  .howto-drawer{ grid-template-columns: repeat(2, minmax(0, 1fr)) !important; margin: 0 0 12px; }
+  .sectors-drawer{ grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .drawer-grid{ grid-template-columns: minmax(0, 1fr) !important; }
+  .drawer-dialog .card{ margin-bottom: 10px; }
+  .drawer-dialog .card > h2{ margin: 0 0 4px; font-size: .95rem; font-weight: 600; }
+
+  /* Single Alert Dot for non-active landmarks (no text label overlap) */
+  .walert-dot{
+    position: absolute;
+    transform: translate(-50%, -50%);
+    min-width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: #c83e2b;
+    color: #fff;
+    border: 1.5px solid #fff2e0;
+    font-size: 10px;
+    font-weight: 700;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    display: inline-grid;
+    place-items: center;
+    padding: 0 3px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.45);
+  }
+
+  /* Desktop 1024px+ Side-by-Side 100dvh Zero-Scroll */
+  @media (min-width: 1024px){
+    #game .world-stage-grid{
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) minmax(360px, 0.62fr);
+      align-items: stretch;
+    }
+    #game .world-wrap{
+      flex: none;
+      height: 100%;
+      min-height: 0;
+      max-height: none;
+      border-bottom: 0;
+      border-inline-end: 1px solid var(--line);
+    }
+    #game .world-panel{
+      height: 100%;
+      max-height: none;
+      padding: 12px 14px;
+      gap: 8px;
+    }
+    #game .world-panel .scene h2{ font-size: .96rem; }
+    #game .world-panel .scene p{ font-size: .82rem; line-height: 1.5; }
+    #game .life-action b, #game .opt .opt-title{ font-size: .84rem; }
+    #game .life-action .opt-meta, #game .opt .opt-meta{ font-size: .74rem; }
+    dialog.drawer-dialog{
+      margin: auto;
+      border-radius: 16px;
+      border-bottom: 1px solid var(--line2);
+      max-width: 860px;
+    }
+    .drawer-grid{ grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  }
+
+  /* Landscape Short-Height Exception: explicitly allow vertical scroll instead of crushing scene */
+  @media (orientation: landscape) and (max-height: 520px){
+    html, body, .wrap.app-shell, #game, #start{
+      height: auto !important;
+      max-height: none !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+    }
+    #game .world-card, #game .world-stage-grid{
+      overflow: visible !important;
+      flex: none !important;
+    }
+    #game .world-stage-grid{
+      display: grid !important;
+      grid-template-columns: minmax(280px, 54%) minmax(0, 1fr) !important;
+    }
+    #game .world-wrap{
+      height: 260px !important;
+      min-height: 240px !important;
+      max-height: 300px !important;
+      flex: none !important;
+    }
+    #game .world-panel{
+      max-height: none !important;
+      overflow: visible !important;
+    }
+  }
