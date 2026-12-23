@@ -452,17 +452,41 @@ function renderSectors(){
 }
 
 /* ============================ GAME INIT ============================ */
-function newGame(){
+function generatePlaySeed(){
+  try{
+    if(typeof crypto!=='undefined' && crypto && typeof crypto.getRandomValues==='function'){
+      var buf=new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return (buf[0] >>> 0) || 20261221;
+    }
+  }catch(e){}
+  return ((Date.now() ^ 0x9e3779b9) >>> 0) || 20261221;
+}
+function newGame(explicitSeed){
   var s = selectedSector;
   var name = document.getElementById('companyName').value.trim() || ('شركة ' + s.name.replace('شركة ',''));
   var heroName = document.getElementById('heroName').value.trim() || 'أنت';
   var diff = selectedDiff;
-  var runSeed = (Date.now() ^ ((nextRand()*0x7fffffff)|0)) >>> 0;
+  var hasExplicitSeed = (explicitSeed!==undefined && explicitSeed!==null && explicitSeed!=='' && isFinite(Number(explicitSeed)));
+  var runSeed = hasExplicitSeed ? ((Number(explicitSeed) >>> 0) || 1) : generatePlaySeed();
+  var startCashInit = Math.round(s.cash*diff.cashMul);
+  uid = 1;
   S = {
-    seed:runSeed, rngState:runSeed,
+    schemaVersion:3,
+    seed:runSeed, rngState:(runSeed | 0),
     sector:s, name:name, diff:diff,
-    day:1, // absolute day count, 1..3650
-    cash:Math.round(s.cash*diff.cashMul), debt:s.debt, employees:s.employees,
+    day:1, // absolute day count across live seasons (no hard 360 cap)
+    seasonNumber:1, quarterInSeason:1, absoluteQuarter:1,
+    seasonGoalsMet:0, seasonCompleted:0, awaitingSeasonTransition:null,
+    seasonHistory:[],
+    entities:[{
+      id:'primary', name:name, sectorId:s.id, role:'parent',
+      ownershipPct:100, acquiredSeason:1, acquiredDay:1, active:true,
+      bookValue:startCashInit, debt:s.debt, status:'operating'
+    }],
+    ma:{unlocked:false, pipeline:[], completedDeals:[], synergyBonus:0, integrationDebt:0},
+    ceoProfile:{id:'default', name:heroName},
+    cash:startCashInit, debt:s.debt, employees:s.employees,
     morale:s.morale, rep:s.rep, quality:s.quality, sat:60, share:s.share, trust:65,
     price:1.0, marketing:1, training:1, hiringPace:0,
     receivables: s.baseRev * s.recvDays/30 * .7,
@@ -473,7 +497,7 @@ function newGame(){
     yearRev:0, yearProfit:0, totalRev:0, totalProfit:0,
     history:[], decisionsMade:0, decisionsIgnored:0,
     projects:[], over:false, warnedCash:false, warnedBankruptcy:false, insolvencyDays:0,
-    lastSpawnDay:0, spawnEvery: diff.spawn + ri(0,4),
+    lastSpawnDay:0, spawnEvery: diff.spawn,
     stage:1, stageRev:0, stageProfit:0, stageStartShare:s.share, focus:null,
     goalsMet:0, exitPath:null, minCash:s.cash, everNegative:false,
     collectCooldown:0, qualityCooldown:0, loanCooldown:0, onceUsed:{},
@@ -497,6 +521,7 @@ function newGame(){
     quarterPlan:createInitialQuarterPlan(), bankrupt:false, terminalReason:null, endingId:null,
     scenario:null
   };
+  S.spawnEvery = diff.spawn + ri(0,4);
   CHAR_DEFS.forEach(function(def){
     var nm = def.sectorStaff? s.staff[0] : def.sectorClient? s.clients[0] : def.sectorSupplier? s.suppliers[0] : def.name;
     S.chars[def.id] = {name:nm, score:def.start, warned:false};
@@ -505,6 +530,7 @@ function newGame(){
   // Day-14 acceptance scenario: exact 185k on 'manager', scaled on trainee/ceo difficulty
   var startCash = diff.id==='trainee' ? 275000 : diff.id==='ceo' ? 155000 : 185000;
   S.day=14; S.cash=startCash; S.morale=46; S.minCash=startCash;
+  if(S.entities && S.entities[0]) S.entities[0].bookValue = startCash;
   S.receivables=Math.max(S.receivables,240000);
   S.chars.star.name='كريم — مهندس الموقع النجم'; S.chars.star.score=44;
   S.projects[0].name='مدرسة حكومية — الجيزة'; S.projects[0].progress=38; S.projects[0].health=58; S.projects[0].daysTotal=240; initProjectDays(S.projects[0]);
@@ -513,22 +539,23 @@ function newGame(){
   S.scenario={step:0, flags:{}, order:shuffledCopy([0,1,2]),
     start:{cash:S.cash,morale:S.morale,progress:38,energy:78,stress:35,family:70}};
   document.getElementById('start').style.display='none';
-  document.getElementById('game').style.display='block';
+  document.getElementById('game').style.display='flex';
   document.getElementById('coName').textContent = name;
-  document.getElementById('coSub').textContent = s.role + ' · الموسم الأول (12 شهرًا)';
+  document.getElementById('coSub').textContent = s.role + ' · الموسم 1 (12 شهرًا)';
   document.getElementById('workTitle').textContent = s.workLabel;
   document.getElementById('workHint').textContent = s.workHint;
   buildLevers(); renderTheories();
   initWorld();
   addLog('<b>اليوم 14 — خريطة النار.</b> صحيت في بيتك 8 الصبح. الكاش <b>'+fmtK(S.cash)+'</b> والسيولة الثابتة حمراء (<b>'+liquidityLabel()+'</b>؛ التزامات ثابتة '+fmt(Math.round(dailyFixedCost()))+' ج.م/يوم من مرتبات وإيجار وفائدة، قبل أي تحصيل)، المعنويات 46، وموقع المدرسة عند 38% وخاماته '+S.materialsLevel+'%. شريك حياتك مستنيك على العشاء 7:30.', 'bad');
   beginStage(1);
-  roadmapRenderedStage=-1;
+  roadmapRenderedKey='';
   renderAll();
-  setSpeed(0); // scenario day is played by hand, hour by hour
+  setSpeed(1); // auto-flow enabled; timer stays gated during S.scenario & modalOpen
   window.scrollTo(0,0);
   openingModal();
   persistSave(true);
 }
+window.newGame = newGame;
 
 function makeProject(initial){
   var s = S.sector;
@@ -567,8 +594,8 @@ function eventPriority(d){
 }
 function spawnDecision(force){
   if(S.inbox.length+S.telegraphs.length>=6) return;
-  var stage = currentStage();
-  var stagePool = DECISIONS.filter(function(t){ return t.stages && stage>=t.stages[0] && stage<=t.stages[1]; });
+  var qIn = quarterInSeason();
+  var stagePool = DECISIONS.filter(function(t){ return t.stages && qIn>=t.stages[0] && qIn<=t.stages[1]; });
   var pool = (stagePool.length && nextRand()<.68) ? stagePool : DECISIONS.filter(function(t){ return !t.stages; });
   // Founding seeds join the bank as distinct mechanicTags, never as the
   // whole year: eligible seeds are ~1 in 4 spawns, fatigue still applies.
@@ -626,7 +653,9 @@ function interveneEarly(id){
     }
   }
 }
-function moneyScale(){ return 0.22 * (1 + (currentStage()-1)/10); }
+// Slice 1 calibration (MF2G): moderate per-decision cash swing so operating P&L dominates
+// and random/cash runs maintain safety margins across both gate and independent seed sets.
+function moneyScale(){ return 0.14 * (1 + (quarterInSeason()-1)/10) * seasonEconomyProfile(seasonNumber()).moneyScaleMul; }
 function applyFx(fx, silent, negScale, exactMoney){
   if(!fx) return;
   var ms = exactMoney?1:moneyScale(), ns = negScale||1;
@@ -959,7 +988,8 @@ function dateOf(day){
   return {y:y,m:m,d:d};
 }
 function payroll(){ return S.employees * S.sector.wage; }
-function monthlyInterest(){ return S.debt * 0.042; }
+// Slice 1 calibration (MF2G): debt carry cost rewards disciplined debt repayment over debt-heavy play.
+function monthlyInterest(){ return S.debt * 0.046; }
 
 function tickDay(){
   if(!S || S.over || modalOpen) return null;
@@ -971,7 +1001,7 @@ function tickDay(){
   /* --- demand & revenue --- */
   var season = 1 + s.season * Math.sin((dt.m-1)/12*Math.PI*2 - 1.2);
   var priceEffect = Math.pow(1/S.price, 1.35);               // elasticity
-  var repEffect = .52 + S.rep/100*.72;
+  var repEffect = .80 + S.rep/100*.30;
   var mktEffect = 1 + S.marketing*.09;
   var compEffect = 1 - (S.competitor-45)/100*.55;
   var shareEffect = .85 + S.share/90;
@@ -989,15 +1019,15 @@ function tickDay(){
   /* --- costs --- */
   // People/morale directly govern rework and site waste: motivated teams cut real COGS,
   // while squeezed/low-morale teams bleed money through delays, waste, and rework.
-  var peopleEff = clamp((S.morale - 50) / 100, -0.30, 0.40);
-  var cogs = revenue * s.cogs * (1.24 - S.quality/100*.28 - peopleEff*.38);
+  var peopleEff = clamp((S.morale - 50) / 100, 0.00, 0.12);
+  var cogs = revenue * s.cogs * (1.072 - S.quality/100*.16 - peopleEff*.06);
   var mktCost = S.marketing * s.baseRev * .028 / 30;
   var trainCost = S.training * S.employees * 55 / 30 * 10;
   var dailyCost = (cogs + mktCost + trainCost) * mods[1] * qm.cost * (S.focus==='quality'?1.04 : S.focus==='growth'?1.03 : S.focus==='people'?1.02 : 1);
 
   /* --- cash vs receivables: profit on paper != cash --- */
   // Satisfied clients, strong reputation, and motivated teams speed up certificate sign-off.
-  var trustCollectMul = clamp(0.76 + ((S.sat + S.rep + S.morale) / 300) * 0.56, 0.78, 1.32);
+  var trustCollectMul = clamp(1.03 + ((S.sat + S.rep + S.morale) / 300) * 0.14, 1.04, 1.17);
   var collectRate = 33/Math.max(7,s.recvDays*mods[3]*qm.recv) * trustCollectMul * (S.focus==='liquidity'?1.35:1); // stage + macro + trust + focus move collection speed
   var collected = S.receivables * collectRate/30 * rnd(.8,1.2);
   var cashSalesShare = s.recvDays<=14 ? .75 : .25;
@@ -1227,7 +1257,8 @@ function tickDay(){
     + (S.monthProfit>0?5 : -5)
     - clamp(S.debt/Math.max(1,S.sector.baseRev),0,2)*7
     - (S.personal?S.personal.comminglingCount*5:0)
-    - (currentStage()-1)*2, 5, 90);
+    - (quarterInSeason()-1)*2
+    - Math.min(6, (seasonNumber()-1)*2), 5, 90);
   S.trust = clamp(S.trust + (trustAnchor-S.trust)*.005, 0, 100);
 
   /* --- month end --- */
@@ -1252,12 +1283,15 @@ function tickDay(){
   tickSnapshot.liquidityDays=liquidityDays();
   S.lastTick=tickSnapshot;
   S.day++;
+  var activeSeason = S.seasonNumber || seasonOfDay(Math.max(1, S.day-1));
+  S.quarterInSeason = quarterInSeasonOf(S.day);
+  S.absoluteQuarter = absoluteQuarterOfDay(S.day);
   syncBoardReviewQueue();
   var term=terminalReason();
   if(term){ if(term==='bankrupt') S.bankrupt=true; endGame(term); return tickSnapshot; }
-  if(S.day>360){
-    /* The day-360 board sits before the final classification. */
-    if(!openBoardReviewSession()) endGame('completed');
+  if(S.day > activeSeason*360){
+    /* The season-end board sits before season conclusion / transition. */
+    if(!openBoardReviewSession()) completeSeason(activeSeason);
     return tickSnapshot;
   }
   persistSave(true);
@@ -1297,9 +1331,132 @@ function yearEnd(y){
   pauseForModal();
 }
 
+function completeSeason(seasonNum){
+  if(!S || S.over) return false;
+  var sn = Math.max(1, Math.floor(seasonNum || S.seasonNumber || seasonOfDay(Math.max(1, S.day-1))));
+  var completedDay = sn * 360;
+  S.seasonNumber = sn;
+  S.seasonCompleted = Math.max(S.seasonCompleted || 0, sn);
+  S.awaitingSeasonTransition = sn;
+  var profile = classifyEndingProfile('completed', sn);
+  S.endingId = profile.id;
+  setSpeed(0); modalPausedSpeed = null;
+  var qp = ensureQuarterPlan();
+  var val = valuation();
+  var lifeScore = lifeScoreOf();
+  var comm = S.personal ? S.personal.comminglingCount : 0;
+  if(!Array.isArray(S.seasonHistory)) S.seasonHistory = [];
+  var rec = {
+    seasonNumber:sn, completedDay:completedDay,
+    endingId:profile.id, endingTitle:profile.title,
+    valuation:Math.round(val), cash:Math.round(S.cash), debt:Math.round(S.debt),
+    revenue:Math.round(S.yearRev), profit:Math.round(S.yearProfit),
+    goalsMet:S.goalsMet, seasonGoalsMet:S.seasonGoalsMet||0,
+    boardReviewsCompleted:qp?qp.boardReviewsCompleted:0,
+    lastBoardScore:qp?qp.lastScore:null,
+    lifeScore:lifeScore, comminglingCount:comm,
+    entityCount:Array.isArray(S.entities)?S.entities.length:1
+  };
+  var existingIdx = -1;
+  for(var i=0;i<S.seasonHistory.length;i++){
+    if(S.seasonHistory[i] && S.seasonHistory[i].seasonNumber===sn){ existingIdx=i; break; }
+  }
+  if(existingIdx>=0) S.seasonHistory[existingIdx]=rec;
+  else S.seasonHistory.push(rec);
+  if(Array.isArray(S.entities) && S.entities[0]){
+    S.entities[0].bookValue = Math.round(S.cash);
+    S.entities[0].debt = Math.round(S.debt);
+    S.entities[0].name = S.name;
+  }
+  var got = Object.keys(S.theories||{}).filter(function(id){return MVP_THEORIES.indexOf(id)>=0;}).length;
+  var grade = got>=10?'إتقان نظريات ممتاز':got>=7?'فهم عملي قوي':got>=4?'بداية كويسة':'لسه في أول الطريق';
+  var dom = dominantStyle();
+  persistSave(true); /* live seasonal game: NEVER delete save on season completion */
+  showModal(
+    '<div class="stage-meta"><span class="stage-no">ختام الموسم '+sn+'</span>'
+        +'<span class="chip">يوم '+completedDay+' · '+esc(yearTheme(sn))+'</span></div>'
+    +'<h2>'+esc(profile.title)+'</h2><p class="sub">'+esc(profile.narrative)
+    +' أسلوبك الغالب كان: '+esc(STYLE_LABELS[dom])+'. تقدّمك ومحفظتك وعلاقاتك وذاكرة قراراتك محفوظة للانتقال للموسم '+(sn+1)+'.</p>'
+    +'<div class="report-grid">'
+    +'<div><div class="lab">قيمة الشركة بنهاية الموسم</div><div class="val">'+fmtK(val)+'</div></div>'
+    +'<div><div class="lab">إيرادات الموسم '+sn+'</div><div class="val">'+fmtK(S.yearRev)+'</div></div>'
+    +'<div><div class="lab">الكاش / الديون</div><div class="val">'+fmtK(S.cash)+' / '+fmtK(S.debt)+'</div></div>'
+    +'<div><div class="lab">ثقة المجلس / السمعة</div><div class="val">'+Math.round(S.trust)+'% / '+Math.round(S.rep)+'%</div></div>'
+    +'<div><div class="lab">جلسات مجلس مكتملة</div><div class="val">'+(qp?qp.boardReviewsCompleted:0)
+    +(qp&&qp.lastScore!=null?' · آخر تقييم '+qp.lastScore+'/100':'')+'</div></div>'
+    +'<div><div class="lab">أهداف أرباع الموسم / الإجمالي</div><div class="val">'+(S.seasonGoalsMet||0)+' / 4 · إجمالي '+S.goalsMet+'</div></div>'
+    +'<div><div class="lab">قرارات اتخذتها / تجاهلتها</div><div class="val">'+S.decisionsMade+' / '+S.decisionsIgnored+'</div></div>'
+    +'<div><div class="lab">توازن حياتك (عائلة/صحة/طاقة/ضغط)</div><div class="val '+(lifeScore>=60?'up':lifeScore<38?'down':'warn')+'">'+lifeScore+' / 100</div></div>'
+    +'<div><div class="lab">محفظتك الشخصية / خلط ذمم</div><div class="val">'+fmtK(personalTotal())+' · ×'+comm+'</div></div>'
+    +'<div><div class="lab">الكيانات المملوكة</div><div class="val">'+(Array.isArray(S.entities)?S.entities.length:1)+'</div></div>'
+    +'</div>'
+    +'<div class="verdict">بطاقات نظريات إدارة الأعمال: <b>'+got+' / 12</b> — '+grade+'. '
+    +'اللعبة ممتدة بمواسم سنوية: تقدر تكمل للموسم '+(sn+1)+' بنفس الشركة والحفظ بدون فقدان أي تقدم.</div>'
+    +'<button type="button" class="btn primary" id="continueNextSeason" style="width:100%;margin-bottom:8px">انتقل إلى الموسم '+(sn+1)+' بنفس المسيرة والحفظ</button>'
+    +'<button type="button" class="btn" id="modalCopyReport" style="width:100%;margin-bottom:8px">نسخ ملخص مسيرتك للاختبار</button>'
+    +'<button type="button" class="btn" id="modalRestart" style="width:100%">إنهاء المسيرة والبدء من جديد</button>'
+  );
+  var nextSeasonBtn = document.getElementById('continueNextSeason');
+  if(nextSeasonBtn) nextSeasonBtn.addEventListener('click', function(){
+    hideModal();
+    transitionToNextSeason();
+  });
+  var copyRepBtn = document.getElementById('modalCopyReport');
+  if(copyRepBtn) copyRepBtn.addEventListener('click', function(){ copyPlaytestReport(); });
+  var restartBtn = document.getElementById('modalRestart');
+  if(restartBtn) restartBtn.addEventListener('click', function(){
+    hideModal();
+    clearSave(true);
+    S.over = true;
+    document.getElementById('game').style.display='none';
+    document.getElementById('start').style.display='flex';
+    renderContinueBar();
+    window.scrollTo(0,0);
+  });
+  renderAll();
+  return true;
+}
+function transitionToNextSeason(){
+  if(!S || S.over) return false;
+  var prevSeason = S.awaitingSeasonTransition || S.seasonNumber || seasonOfDay(Math.max(1, S.day-1));
+  var targetStartDay = prevSeason * 360 + 1;
+  if(S.day < targetStartDay) S.day = targetStartDay;
+  S.awaitingSeasonTransition = null;
+  S.endingId = null;
+  S.seasonNumber = seasonOfDay(S.day);
+  S.quarterInSeason = quarterInSeasonOf(S.day);
+  S.absoluteQuarter = absoluteQuarterOfDay(S.day);
+  S.yearRev = 0; S.yearProfit = 0; S.seasonGoalsMet = 0;
+  var subEl = document.getElementById('coSub');
+  if(subEl) subEl.textContent = S.sector.role + ' · الموسم '+S.seasonNumber+' (12 شهرًا)';
+  beginStage(S.absoluteQuarter);
+  roadmapRenderedKey = '';
+  if(S.life){
+    S.life.daysLived = S.day;
+    S.life.coffeeToday = false; S.life.dinnerToday = false; S.life.sleptToday = false;
+    S.life.inspectedSiteToday = false; S.life.workedOvertimeToday = false; S.life.weekendWorkBoost = false;
+    S.life.storyKey = ''; S.life.storyId = '';
+    snapshotDayStart();
+    enterPhase('morning');
+  }
+  addLog('<b>انطلاق الموسم '+S.seasonNumber+' ('+esc(yearTheme(S.seasonNumber))+'):</b> انتقلت بنفس الشركة، المحفظة الشخصية، الطاقم، وذاكرة القرارات. ضغوط السوق وتكاليفه ارتفعت تدريجيًا عن الموسم السابق.','good');
+  showModal(stageModalHtml(S.absoluteQuarter,
+    '<div class="verdict">تم الانتقال للموسم '+S.seasonNumber+' بنجاح مع الحفاظ الكامل على سجل الموسم '+prevSeason+' وكافة الأصول والعلاقات.</div>'));
+  setSpeed(1); // Season 2+ auto-flows at 1× once the intro modal closes
+  pauseForModal();
+  bindFocusButtons();
+  renderAll();
+  persistSave(true);
+  return true;
+}
+window.completeSeason = completeSeason;
+window.transitionToNextSeason = transitionToNextSeason;
+
 function endGame(reason){
   if(!S || S.over) return;
-  S.over=true; setSpeed(0); modalPausedSpeed=null;
+  var sn = S.seasonNumber || seasonOfDay(Math.max(1, S.day));
+  var dayInS = dayInSeasonOf(Math.max(1, S.day));
+  S.over=true; S.awaitingSeasonTransition=null; setSpeed(0); modalPausedSpeed=null;
   if(reason==='bankrupt') S.bankrupt=true;
   var profile=classifyEndingProfile(reason);
   S.endingId=profile.id;
@@ -1312,17 +1469,17 @@ function endGame(reason){
   clearSave(true); /* a finished run does not resurrect from Continue */
   showModal(
     '<div class="stage-meta"><span class="stage-no">نهاية من 7</span>'
-        +'<span class="chip">يوم '+Math.min(S.day,360)+' من 360</span></div>'
+        +'<span class="chip">الموسم '+sn+' · يوم '+dayInS+' من 360 (الإجمالي '+S.day+')</span></div>'
     +'<h2>'+esc(profile.title)+'</h2><p class="sub">'+esc(profile.narrative)
     +' أسلوبك الغالب كان: '+esc(STYLE_LABELS[dom])+'.</p>'
     +'<div class="report-grid">'
     +'<div><div class="lab">قيمة الشركة النهائية</div><div class="val">'+fmtK(val)+'</div></div>'
-    +'<div><div class="lab">إجمالي إيرادات السنة الأولى</div><div class="val">'+fmtK(S.totalRev)+'</div></div>'
+    +'<div><div class="lab">إجمالي الإيرادات التراكمية</div><div class="val">'+fmtK(S.totalRev)+'</div></div>'
     +'<div><div class="lab">الكاش / الديون</div><div class="val">'+fmtK(S.cash)+' / '+fmtK(S.debt)+'</div></div>'
     +'<div><div class="lab">ثقة المجلس / السمعة</div><div class="val">'+Math.round(S.trust)+'% / '+Math.round(S.rep)+'%</div></div>'
-    +'<div><div class="lab">جلسات مجلس مكتملة</div><div class="val">'+qp.boardReviewsCompleted+' / 4'
+    +'<div><div class="lab">جلسات مجلس مكتملة</div><div class="val">'+qp.boardReviewsCompleted
     +(qp.lastScore!=null?' · آخر تقييم '+qp.lastScore+'/100':'')+'</div></div>'
-    +'<div><div class="lab">أهداف أرباع محققة</div><div class="val">'+S.goalsMet+' / 4</div></div>'
+    +'<div><div class="lab">أهداف أرباع محققة</div><div class="val">'+S.goalsMet+'</div></div>'
     +'<div><div class="lab">قرارات اتخذتها / تجاهلتها</div><div class="val">'+S.decisionsMade+' / '+S.decisionsIgnored+'</div></div>'
     +'<div><div class="lab">أدنى كاش وصلت له</div><div class="val '+(S.minCash<0?'down':'')+'">'+fmtK(S.minCash)+'</div></div>'
     +'<div><div class="lab">توازن حياتك (عائلة/صحة/طاقة/ضغط)</div><div class="val '+(lifeScore>=60?'up':lifeScore<38?'down':'warn')+'">'+lifeScore+' / 100</div></div>'
@@ -1330,8 +1487,8 @@ function endGame(reason){
     +'</div>'
     +'<div class="verdict">بطاقات نظريات إدارة الأعمال: <b>'+got+' / 12</b> — '+grade+'. '
     +(reason==='completed'
-      ?'كملت السنة الأولى كاملة وحضرت حكم مجلس يوم 360. الخطوة الجاية في الرحلة: سنة تانية بضغوط أكبر.'
-      :'المسيرة وقفت قبل نهاية السنة الأولى. العب تاني وحاول توصل لجلسة مجلس يوم 360.')
+      ?'أنهيت الموسم '+sn+' كاملًا وحضرت حكم مجلس يوم '+(sn*360)+'.'
+      :'المسيرة وقفت في الموسم '+sn+' (يوم '+S.day+'). العب تاني وحاول تبني شركة تعيش من غيرك.')
     +'</div>'
     +'<button type="button" class="btn" id="modalCopyReport" style="width:100%;margin-bottom:8px">نسخ ملخص مسيرتك للاختبار</button>'
     +'<button class="btn primary" id="modalRestart" style="width:100%">العب من جديد</button>'
@@ -1341,7 +1498,7 @@ function endGame(reason){
   document.getElementById('modalRestart').addEventListener('click',function(){
     hideModal();
     document.getElementById('game').style.display='none';
-    document.getElementById('start').style.display='block';
+    document.getElementById('start').style.display='flex';
     renderContinueBar();
     window.scrollTo(0,0);
   });
@@ -1352,16 +1509,17 @@ function buildPlaytestReport(){
   if(!S) return '';
   var qp = ensureQuarterPlan();
   var unlocked = Object.keys(S.theories||{}).filter(function(id){ return MVP_THEORIES.indexOf(id)>=0; });
-  var status = S.over ? ('منتهية — ' + (S.endingId||'completed')) : ('جارية — ' + (S.life?S.life.phase:'work'));
+  var status = S.over ? ('منتهية — ' + (S.endingId||'completed')) : (S.awaitingSeasonTransition ? ('ختام موسم ' + S.awaitingSeasonTransition) : ('جارية — ' + (S.life?S.life.phase:'work')));
   var comm = S.personal ? S.personal.comminglingCount : 0;
+  var sn = S.seasonNumber || seasonOfDay(S.day);
   return [
     'ملخص جلسة اختبار — عشر سنين CEO (v3.2-playtest)',
     'البذرة: ' + S.seed + ' | الصعوبة: ' + (S.diff?S.diff.id:'manager') + ' | القطاع: ' + (S.sector?S.sector.id:'contracting'),
-    'اليوم: ' + Math.min(S.day,360) + '/360 | الربع: ' + currentStage() + '/4 | الحالة: ' + status,
+    'الموسم: ' + sn + ' | اليوم: ' + dayInSeasonOf(S.day) + '/360 (إجمالي ' + S.day + ') | الربع: ' + quarterInSeason() + '/4 (مطلق ' + absoluteQuarter() + ') | الحالة: ' + status,
     'المالية: كاش ' + Math.round(S.cash) + ' | دين ' + Math.round(S.debt) + ' | مستحقات ' + Math.round(S.receivables) + ' | أدنى كاش ' + Math.round(S.minCash) + ' | قيمة ' + Math.round(valuation()),
     'المؤشرات: سمعة ' + Math.round(S.rep) + ' | ثقة مجلس ' + Math.round(S.trust) + ' | معنويات ' + Math.round(S.morale) + ' | جودة ' + Math.round(S.quality) + ' | رضا ' + Math.round(S.sat) + ' | حصة ' + S.share.toFixed(1) + '%',
     'الحياة والحوكمة: توازن حياة ' + lifeScoreOf() + '/100 | احتراق ×' + (S.burnoutCount||0) + ' | خلط ذمم ×' + comm,
-    'القرارات: قرارات محسومة ' + S.decisionsMade + ' | متجاهَلة ' + S.decisionsIgnored + ' | صمام طوارئ ' + (S.valveUses||0) + '/3 | جلسات مجلس ' + (qp?qp.boardReviewsCompleted:0) + '/4 | أهداف أرباع ' + S.goalsMet + '/4',
+    'القرارات: قرارات محسومة ' + S.decisionsMade + ' | متجاهَلة ' + S.decisionsIgnored + ' | صمام طوارئ ' + (S.valveUses||0) + '/3 | جلسات مجلس ' + (qp?qp.boardReviewsCompleted:0) + ' | أهداف أرباع ' + S.goalsMet,
     'النظريات المفتوحة (' + unlocked.length + '/12): ' + (unlocked.length ? unlocked.join(', ') : 'لا يوجد بعد')
   ].join('\n');
 }
@@ -1395,12 +1553,62 @@ window.buildPlaytestReport = buildPlaytestReport;
 window.copyPlaytestReport = copyPlaytestReport;
 
 
-/* ============================ STAGE ENGINE ============================ */
-function currentStage(){ return clamp(Math.floor((S.day-1)/90)+1, 1, 4); } // MVP: first year, 4 quarters
-function stageData(n){ return STAGES[clamp(n,1,40)-1]; }
+/* ============================ STAGE & SEASON ENGINE ============================
+   Post-Season-1 quarter rule (explicit split between progression & operating cadence):
+   - absoluteQuarter (1, 2, ...; wraps STAGES mod 40):
+       Drives cross-season narrative progression and board scheduling:
+       stageData() title/scene/pressures/theories, goalProgress(), roadmap display,
+       and board review schedule (scheduledDay = absoluteQuarter * 90: 90, 180, ..., 450, ...).
+   - quarterInSeason (1..4 repeating each 360-day season) + seasonEconomyProfile(seasonNumber):
+       Drives repeating annual operating cadence and economy multipliers:
+       stageMods() uses calibrated STAGES[0..3][8] (because STAGES[4+] often carry null mods)
+       multiplied by seasonEconomyProfile(), moneyScale(), spawnDecision() filtering
+       (DECISIONS tagged 1..4 until Slice 4), beginStage() macro cycle amplitude,
+       board trust drift, and HUD quarter/month display. */
+function seasonOfDay(day){ return Math.max(1, Math.floor((Math.max(1, day) - 1) / 360) + 1); }
+function dayInSeasonOf(day){ return ((Math.max(1, day) - 1) % 360) + 1; }
+function absoluteQuarterOfDay(day){ return Math.max(1, Math.floor((Math.max(1, day) - 1) / 90) + 1); }
+function quarterInSeasonOf(day){ return ((absoluteQuarterOfDay(day) - 1) % 4) + 1; }
+function seasonNumber(){
+  if(!S) return 1;
+  if(S.awaitingSeasonTransition) return S.awaitingSeasonTransition;
+  if(S.seasonNumber && S.day === (S.seasonNumber * 360 + 1)) return S.seasonNumber;
+  return seasonOfDay(S.day);
+}
+function quarterInSeason(){ return S ? quarterInSeasonOf(S.day) : 1; }
+function absoluteQuarter(){ return S ? absoluteQuarterOfDay(S.day) : 1; }
+function isBoardDay(d){ return typeof d==='number' && isFinite(d) && d>=90 && d%90===0; }
+function yearTheme(seasonNum){ return YEAR_THEMES[(Math.max(1, seasonNum) - 1) % YEAR_THEMES.length]; }
+function seasonEconomyProfile(seasonNum){
+  var sn = Math.max(1, Math.floor(seasonNum || 1));
+  if(sn <= 1) return {demandMul:1, costMul:1, compAdd:0, recvMul:1, moneyScaleMul:1, valBarMul:1};
+  var sIdx = sn - 1;
+  return {
+    demandMul: 1 + Math.min(0.20, sIdx * 0.06),
+    costMul: 1 + Math.min(0.20, sIdx * 0.06),
+    compAdd: Math.min(10, sIdx * 2.5),
+    recvMul: 1 + Math.min(0.14, sIdx * 0.03),
+    moneyScaleMul: 1 + Math.min(0.42, sIdx * 0.12),
+    valBarMul: 1 + Math.min(0.32, sIdx * 0.10)
+  };
+}
+function currentStage(){ return absoluteQuarter(); }
+function stageData(n){
+  var idx = (Math.max(1, Math.floor(n || 1)) - 1) % STAGES.length;
+  return STAGES[idx];
+}
 function stageMods(){
-  var m = stageData(currentStage())[8];
-  return m || [1,1,0,1];
+  var q = quarterInSeason();
+  var sn = seasonNumber();
+  var base = (STAGES[q - 1] && STAGES[q - 1][8]) || [1,1,0,1];
+  if(sn <= 1) return base;
+  var p = seasonEconomyProfile(sn);
+  return [
+    base[0] * p.demandMul,
+    base[1] * p.costMul,
+    base[2] + p.compAdd,
+    base[3] * p.recvMul
+  ];
 }
 function goalValue(type){
   var s=S.sector;
@@ -1438,12 +1646,18 @@ function goalProgress(n){
           label: GOAL_LABELS[type](target)};
 }
 function beginStage(n){
-  S.stage = n;
+  var absQ = Math.max(1, Math.floor(n || 1));
+  var sn = Math.ceil(absQ / 4);
+  var q = ((absQ - 1) % 4) + 1;
+  S.stage = absQ;
+  S.absoluteQuarter = absQ;
+  S.seasonNumber = sn;
+  S.quarterInSeason = q;
   S.stageRev = 0; S.stageProfit = 0;
   S.stageStartShare = S.share;
   S.focus = null;
   // Seeded quarterly market regime: contracting cycles swing demand, costs, and collections.
-  var amp = n === 1 ? 0.45 : (n === 2 ? 0.85 : 1.15);
+  var amp = q === 1 ? 0.45 : (q === 2 ? 0.85 : 1.15);
   var cyc = rnd(-1, 1) * amp;
   S.qMacro = {
     demand: clamp(1 + cyc * 0.14, 0.80, 1.18),
@@ -1452,9 +1666,9 @@ function beginStage(n){
   };
   var mktLabel = cyc > 0.25 ? 'سوق نشط' : (cyc < -0.25 ? 'سوق منكمش وخامات أغلى' : 'سوق مستقر');
   var qp=ensureQuarterPlan();
-  if(qp){ qp.currentQuarter=clamp(n,1,4); qp.focus=null; }
-  var st = stageData(n);
-  addLog('<b>الربع '+n+' من 4 — '+esc(st[1])+'</b> ('+YEAR_THEMES[Math.floor((n-1)/4)]+' · '+mktLabel+'). هدف الربع: '+esc(GOAL_LABELS[st[3]](st[4]))+'.','');
+  if(qp){ qp.currentQuarter=q; qp.focus=null; }
+  var st = stageData(absQ);
+  addLog('<b>الموسم '+sn+' · الربع '+q+' من 4 — '+esc(st[1])+'</b> ('+yearTheme(sn)+' · '+mktLabel+'). هدف الربع: '+esc(GOAL_LABELS[st[3]](st[4]))+'.','');
 }
 function focusName(id){
   for(var i=0;i<FOCUSES.length;i++) if(FOCUSES[i].id===id) return FOCUSES[i].name.replace('تركيز: ','');
@@ -1491,16 +1705,18 @@ function focusGridHtml(){
     + '</div>';
 }
 function stageModalHtml(n, prevReport){
-  var st = stageData(n);
-  var year = Math.floor((n-1)/4)+1;
+  var absQ = Math.max(1, Math.floor(n || 1));
+  var st = stageData(absQ);
+  var year = Math.ceil(absQ / 4);
+  var q = ((absQ - 1) % 4) + 1;
   var pressures = st[5].split(',').map(function(p){return '<span class="chip pressure">'+esc(p)+'</span>';}).join('');
   var theories = st[6].split(',').map(function(id){
     var t=null; for(var i=0;i<THEORIES.length;i++) if(THEORIES[i].id===id) t=THEORIES[i];
     return t? '<span class="chip theory-chip">'+esc(t.name)+'</span>' : '';
   }).join('');
   return (prevReport||'')
-    + '<div class="stage-meta"><span class="stage-no">الربع '+n+' من 4</span>'
-    + '<span class="chip">الموسم الأول: '+YEAR_THEMES[year-1]+'</span></div>'
+    + '<div class="stage-meta"><span class="stage-no">الربع '+q+' من 4</span>'
+    + '<span class="chip">الموسم '+year+': '+esc(yearTheme(year))+'</span></div>'
     + '<h1>'+esc(st[1])+'</h1>'
     + '<p class="sub">'+esc(st[2])+'</p>'
     + '<div class="verdict">هدف الربع: <b>'+esc(GOAL_LABELS[st[3]](st[4]))+'</b><br>'
@@ -1563,9 +1779,12 @@ function sanitizeQuarterPlan(st, restoreFocus){
   qp.focus=st.focus;
   if(!Array.isArray(qp.history)) qp.history=[];
   qp.history=qp.history.filter(function(h){
-    return h && BOARD_DAYS.indexOf(h.scheduledDay)>=0 && BOARD_VERDICTS[h.verdict];
+    return h && isBoardDay(h.scheduledDay) && BOARD_VERDICTS[h.verdict];
   }).map(function(h){
-    return {scheduledDay:h.scheduledDay, quarter:h.scheduledDay/90,
+    var absQ = Math.round(h.scheduledDay / 90);
+    var sn = Math.ceil(absQ / 4);
+    var qIn = ((absQ - 1) % 4) + 1;
+    return {scheduledDay:h.scheduledDay, quarter:qIn, absoluteQuarter:absQ, seasonNumber:sn,
       score:clamp(Math.round(typeof h.score==='number'&&isFinite(h.score)?h.score:0),0,100),
       verdict:h.verdict,
       trustDelta:typeof h.trustDelta==='number'&&isFinite(h.trustDelta)?h.trustDelta:BOARD_VERDICTS[h.verdict].trustDelta,
@@ -1575,18 +1794,18 @@ function sanitizeQuarterPlan(st, restoreFocus){
   qp.history.forEach(function(h){ done[h.scheduledDay]=1; });
   /* Legacy plans recorded completion without a history array: sessions
      up to lastReviewDay are done and must never be re-queued. */
-  if(!qp.history.length && BOARD_DAYS.indexOf(qp.lastReviewDay)>=0){
-    BOARD_DAYS.forEach(function(d){ if(d<=qp.lastReviewDay) done[d]=1; });
+  if(!qp.history.length && isBoardDay(qp.lastReviewDay)){
+    for(var ld=90; ld<=qp.lastReviewDay; ld+=90) done[ld]=1;
   }
   if(!Array.isArray(qp.dueBoardDays)) qp.dueBoardDays=[];
   qp.dueBoardDays=qp.dueBoardDays.filter(function(d){
-    if(BOARD_DAYS.indexOf(d)<0 || done[d] || seen[d]) return false;
+    if(!isBoardDay(d) || done[d] || seen[d]) return false;
     seen[d]=1; return true;
   }).sort(function(a,b){return a-b;});
   qp.boardReviewsCompleted=Math.max(qp.history.length,
-    clamp(Math.floor(typeof qp.boardReviewsCompleted==='number'&&isFinite(qp.boardReviewsCompleted)?qp.boardReviewsCompleted:0),0,4));
+    Math.max(0, Math.floor(typeof qp.boardReviewsCompleted==='number'&&isFinite(qp.boardReviewsCompleted)?qp.boardReviewsCompleted:0)));
   qp.lastReviewDay=qp.history.length?qp.history[qp.history.length-1].scheduledDay
-    :(BOARD_DAYS.indexOf(qp.lastReviewDay)>=0?qp.lastReviewDay:0);
+    :(isBoardDay(qp.lastReviewDay)?qp.lastReviewDay:0);
   if(qp.history.length){
     qp.lastScore=qp.history[qp.history.length-1].score;
     qp.lastVerdict=qp.history[qp.history.length-1].verdict;
@@ -1594,12 +1813,10 @@ function sanitizeQuarterPlan(st, restoreFocus){
     qp.lastScore=(typeof qp.lastScore==='number'&&isFinite(qp.lastScore))?clamp(Math.round(qp.lastScore),0,100):null;
     qp.lastVerdict=BOARD_VERDICTS[qp.lastVerdict]?qp.lastVerdict:null;
   }
-  if(BOARD_DAYS.indexOf(qp.nextBoardDay)<0 && qp.nextBoardDay!==450){
-    var next=450;
-    for(var i=0;i<BOARD_DAYS.length;i++){
-      if(!done[BOARD_DAYS[i]] && qp.dueBoardDays.indexOf(BOARD_DAYS[i])<0){ next=BOARD_DAYS[i]; break; }
-    }
-    qp.nextBoardDay=next;
+  if(!isBoardDay(qp.nextBoardDay) || done[qp.nextBoardDay] || qp.dueBoardDays.indexOf(qp.nextBoardDay)>=0){
+    var startNext = Math.max(90, (qp.lastReviewDay || 0) + 90);
+    while(done[startNext] || qp.dueBoardDays.indexOf(startNext)>=0) startNext += 90;
+    qp.nextBoardDay = startNext;
   }
   return qp;
 }
@@ -1613,7 +1830,7 @@ function syncBoardReviewQueue(){
   var completedDays=S.day-1; /* sessions fall due after their day is lived */
   var done={};
   qp.history.forEach(function(h){ done[h.scheduledDay]=1; });
-  while(qp.nextBoardDay<=360 && qp.nextBoardDay<=completedDays){
+  while(qp.nextBoardDay<=completedDays){
     if(!done[qp.nextBoardDay] && qp.dueBoardDays.indexOf(qp.nextBoardDay)<0)
       qp.dueBoardDays.push(qp.nextBoardDay);
     qp.nextBoardDay+=90;
@@ -1629,7 +1846,6 @@ function boardStatusText(){
   if(!qp) return '';
   var due=syncBoardReviewQueue();
   if(due.length) return 'جلسة مجلس مستحقة الآن: يوم '+due.join(' ويوم ')+' — مش هتتخطى حتى لو قفزت بالأيام.';
-  if(qp.nextBoardDay>360) return 'جلسات المجلس الأربعة خلصت.';
   var last=qp.lastVerdict?' آخر حكم: '+BOARD_VERDICTS[qp.lastVerdict].label+' ('+qp.lastScore+'/100) يوم '+qp.lastReviewDay+'.':'';
   return 'جلسة المجلس الجاية يوم '+qp.nextBoardDay+' (بعد '+Math.max(0,qp.nextBoardDay-S.day+1)+' يوم من النهارده).'+last;
 }
@@ -1642,9 +1858,11 @@ function evaluateBoardReview(){
   syncBoardReviewQueue();
   var scheduledDay=qp.dueBoardDays.shift();
   if(scheduledDay===undefined) return null;
-  var quarter=scheduledDay/90;
-  var st=stageData(quarter);
-  var g=goalProgress(quarter);
+  var absQ=Math.round(scheduledDay/90);
+  var seasonNum=Math.ceil(scheduledDay/360);
+  var quarter=((absQ-1)%4)+1;
+  var st=stageData(absQ);
+  var g=goalProgress(absQ);
   var liq=liquiditySnapshot();
   var trustBefore=S.trust;
   var commingling=S.personal?S.personal.comminglingCount:0;
@@ -1669,26 +1887,27 @@ function evaluateBoardReview(){
   var verdict=score>=78?'commendation':score>=56?'probation':score>=36?'warning':'no_confidence';
   var trustDelta=BOARD_VERDICTS[verdict].trustDelta;
   S.trust=clamp(S.trust+trustDelta,0,100);
-  if(g.met) S.goalsMet++;
+  if(g.met){ S.goalsMet++; S.seasonGoalsMet=(S.seasonGoalsMet||0)+1; }
   st[6].split(',').forEach(function(id){ unlockTheory(id,true); });
   qp.boardReviewsCompleted++;
   qp.lastReviewDay=scheduledDay;
   qp.lastScore=score;
   qp.lastVerdict=verdict;
-  qp.currentQuarter=clamp(quarter,1,4);
-  var outcome={scheduledDay:scheduledDay, quarter:quarter, score:score, verdict:verdict,
+  qp.currentQuarter=quarter;
+  var outcome={scheduledDay:scheduledDay, quarter:quarter, absoluteQuarter:absQ, seasonNumber:seasonNum,
+    score:score, verdict:verdict,
     verdictLabel:BOARD_VERDICTS[verdict].label, trustDelta:trustDelta,
     goalMet:g.met, goalLabel:g.label, goalPct:g.pct, parts:parts,
     summary:BOARD_VERDICTS[verdict].summary, liquidityLevel:liq.level,
     comminglingCount:commingling, stageTitle:st[1]};
-  qp.history.push({scheduledDay:scheduledDay, quarter:quarter, score:score,
-    verdict:verdict, trustDelta:trustDelta, goalMet:g.met});
-  addLog('<b>جلسة مجلس يوم '+scheduledDay+' (الربع '+quarter+'):</b> تقييم <b>'+score+'/100</b> — '
+  qp.history.push({scheduledDay:scheduledDay, quarter:quarter, absoluteQuarter:absQ, seasonNumber:seasonNum,
+    score:score, verdict:verdict, trustDelta:trustDelta, goalMet:g.met});
+  addLog('<b>جلسة مجلس يوم '+scheduledDay+' (الموسم '+seasonNum+' · الربع '+quarter+'):</b> تقييم <b>'+score+'/100</b> — '
     +outcome.verdictLabel+'. ثقة المجلس '+(trustDelta>=0?'+':'')+trustDelta
     +' (من '+Math.round(trustBefore)+'% لـ'+Math.round(S.trust)+'%). لا مكافأة نقدية؛ الكاش بييجي من التحصيل والتشغيل بس.',
     verdict==='commendation'||verdict==='probation'?'good':'bad');
-  if(scheduledDay<360){
-    if(S.stage<quarter+1) beginStage(quarter+1);
+  if(scheduledDay%360!==0){
+    if(S.stage<absQ+1) beginStage(absQ+1);
     /* Timely session: the new quarter's pressures arrive together, as
        before. A catch-up session after a jump does not stack spawns. */
     if(S.day-scheduledDay<=7){
@@ -1705,7 +1924,7 @@ function openBoardReviewSession(){
   if(!outcome) return false;
   var qp=ensureQuarterPlan();
   var remaining=qp.dueBoardDays.slice();
-  var isFinal=outcome.scheduledDay>=360;
+  var isSeasonEnd=(outcome.scheduledDay%360===0);
   var term=terminalReason();
   var catchUp=S.day-outcome.scheduledDay>7;
   var partsHtml=outcome.parts.map(function(x){
@@ -1715,18 +1934,20 @@ function openBoardReviewSession(){
       +'<span class="bar"><i style="width:'+clamp(x.max?x.score/x.max*100:0,0,100)+'%"></i></span></div>';
   }).join('');
   var actionHtml;
-  if(term || isFinal){
+  if(term){
     actionHtml='<button type="button" class="btn primary" id="boardFinish" style="width:100%">اعتمد الحكم واعرض النهاية</button>';
+  } else if(isSeasonEnd){
+    actionHtml='<button type="button" class="btn primary" id="boardFinish" style="width:100%">اعتمد الحكم واعرض ختام الموسم '+outcome.seasonNumber+'</button>';
   } else if(remaining.length){
     actionHtml='<div class="verdict">لسه في جلسة مجلس متراكمة مستحقة (يوم '+remaining[0]+'). هتتعقد دلوقتي بعد اعتماد دي، بترتيبها، من غير تكرار أي أثر.</div>'
       +'<button type="button" class="btn primary" id="boardNext" style="width:100%">اعتمد وافتح جلسة يوم '+remaining[0]+'</button>';
   } else {
-    actionHtml=stageModalHtml(outcome.quarter+1,
+    actionHtml=stageModalHtml(outcome.absoluteQuarter+1,
       '<div class="verdict">الربع اللي جاي يبدأ بتركيز استراتيجي واحد. التركيز بيحرّك طلب وتكلفة وتحصيل موجودين أصلًا، وما بيخلقش كاش من الهوا.</div>');
   }
   showModal(
     '<div class="stage-meta"><span class="stage-no">جلسة مجلس · يوم '+outcome.scheduledDay+'</span>'
-    +'<span class="chip">الربع '+outcome.quarter+' من 4 · '+esc(outcome.stageTitle)+'</span>'
+    +'<span class="chip">الموسم '+outcome.seasonNumber+' · الربع '+outcome.quarter+' من 4 · '+esc(outcome.stageTitle)+'</span>'
     +(catchUp?'<span class="chip pressure">جلسة متراكمة اتعقدت بعد قفزة أيام</span>':'')
     +'<span class="chip">تقييم '+outcome.score+'/100</span></div>'
     +'<h2>مجلس الإدارة: '+esc(outcome.verdictLabel)+'</h2>'
@@ -1753,9 +1974,10 @@ function openBoardReviewSession(){
   var finishBtn=document.getElementById('boardFinish');
   if(finishBtn) finishBtn.addEventListener('click',function(){
     hideModal();
-    endGame(term||'completed');
+    if(term) endGame(term);
+    else completeSeason(outcome.seasonNumber);
   });
-  if(!term && !isFinal && !remaining.length) bindFocusButtons();
+  if(!term && !isSeasonEnd && !remaining.length) bindFocusButtons();
   return true;
 }
 /* Kept for the old call site: a finished quarter now means its board
@@ -1794,7 +2016,9 @@ function checkTerminalAfterAction(){
 function lifeScoreOf(){
   return Math.round((S.life.family+S.life.health+S.life.energy+(100-S.life.stress))/4);
 }
-function classifyEndingProfile(reason){
+function classifyEndingProfile(reason, explicitSeasonNum){
+  var evalSeason = (explicitSeasonNum!=null && isFinite(explicitSeasonNum) && explicitSeasonNum>=1)
+    ? Math.floor(explicitSeasonNum) : seasonNumber();
   var val=valuation(), lifeScore=lifeScoreOf();
   var commingling=S.personal?S.personal.comminglingCount:0;
   var familyNote=lifeScore<38?' بس دفعت التمن من صحتك وعائلتك؛ على الورق الشركة واقفة، وفي البيت انت غايب.'
@@ -1814,22 +2038,24 @@ function classifyEndingProfile(reason){
   /* Bot runs: the old bar (baseRev*12) was already passed on day 14, so
      every survivor was "legendary". The bar now sits above a merely
      good year; disciplined/maverick/survivor carry the rest. */
-  if(val>=S.sector.baseRev*21.0 && S.rep>=72 && S.trust>=70 && S.morale>=68 && S.quality>=68
-      && commingling===0 && lifeScore>=60 && S.goalsMet>=3 && S.debt<=S.sector.baseRev*.58)
+  var valBarMul = seasonEconomyProfile(evalSeason).valBarMul;
+  var hasSeasonGoals = (evalSeason <= 1) ? ((S.seasonGoalsMet||0)>=3 || S.goalsMet>=3) : ((S.seasonGoalsMet||0)>=3);
+  if(val>=S.sector.baseRev*21.0*valBarMul && S.rep>=72 && S.trust>=70 && S.morale>=68 && S.quality>=68
+      && commingling===0 && lifeScore>=60 && hasSeasonGoals && S.debt<=S.sector.baseRev*.58)
     return {id:'legendary_ceo', title:'رئيس تنفيذي أسطوري', tier:'legendary',
       narrative:'جمعت بين قيمة شركة كبيرة وسمعة وثقة مجلس وفريق واقف وفصل ذمة كامل وتحقيق أهداف الأرباع.'+familyNote};
   /* Discipline + growth: low debt, clean separation, healthy trust/reputation, and real growth. */
   if(S.debt<=S.sector.baseRev*.58 && commingling===0 && S.cash>=0 && S.trust>=60
-      && S.rep>=64 && val>=S.sector.baseRev*18 && S.share>=15.5)
+      && S.rep>=64 && val>=S.sector.baseRev*18*valBarMul && S.share>=15.5)
     return {id:'disciplined_builder', title:'معماري منضبط', tier:'good',
       narrative:'بنيت كيانًا مقاومًا للأزمات بديون محسوبة ونمو حقيقي في القيمة والحصة، وفصل ذمة نظيف. انضباط بيبني، مش أمان بيجمّد.'+familyNote};
-  if((S.debt>S.sector.baseRev*.8 || S.share>=34) && (S.cash>0 || val>=S.sector.baseRev*8))
+  if((S.debt>S.sector.baseRev*.8 || S.share>=34) && (S.cash>0 || val>=S.sector.baseRev*8*valBarMul))
     return {id:'risk_maverick', title:'مغامر السوق', tier:'mixed',
       narrative:'راهنت على الفرص الثقيلة وخرجت بمكاسب رغم تقلبات الحوكمة. نفس الأسلوب في سوق تاني كان ممكن يقتلك.'+familyNote+commingleNote};
   var stagnationNote=(S.debt<=S.sector.baseRev*.45 && S.share<15)
     ?' حميت الشركة من الدين، لكن حصتها في السوق ما كبرتش معاك؛ الأمان وحده ما بيبنيش شركة.':'';
   return {id:'crisis_survivor', title:'ناجٍ من العواصف', tier:'mixed',
-    narrative:'أنهيت السنة الأولى والشركة لسه واقفة وسط تحديات متلاحقة، مع دروس تشغيلية ومالية واضحة.'+stagnationNote+familyNote+commingleNote};
+    narrative:'أنهيت الموسم '+evalSeason+' والشركة لسه واقفة وسط تحديات متلاحقة، مع دروس تشغيلية ومالية واضحة.'+stagnationNote+familyNote+commingleNote};
 }
 
 /* ============================ LOCAL SAVE ============================
@@ -1838,8 +2064,9 @@ function classifyEndingProfile(reason){
    deep fields are sanitized to safe defaults, the quarter plan and
    personal wallet are rebuilt when absent, and currentScene is
    restored explicitly. A finished run clears its save. */
-var SAVE_KEY='ten_years_ceo_save_v2_1_s5';
-var SAVE_VERSION='2.1-s5';
+var SAVE_KEY='ten_years_ceo_save_v3';
+var LEGACY_SAVE_KEY='ten_years_ceo_save_v2_1_s5';
+var SAVE_VERSION='3.0-s1';
 var VALID_SCENES={city:1,home:1,company:1,office:1,site:1,site1:1,site2:1};
 function currentSceneId(){
   return (S && S.life && VALID_SCENES[S.life.view]) ? S.life.view : 'city';
@@ -1852,13 +2079,20 @@ function buildSaveEnvelope(){
   ensureQuarterPlan();
   syncBoardReviewQueue();
   var copy=JSON.parse(JSON.stringify(S,function(k,v){ return k==='tpl'?undefined:v; }));
-  return {version:SAVE_VERSION, currentScene:currentSceneId(), savedDay:S.day, state:copy};
+  return {
+    version:SAVE_VERSION, schemaVersion:3,
+    currentScene:currentSceneId(), savedDay:S.day,
+    seasonNumber:S.seasonNumber||seasonOfDay(S.day),
+    quarterInSeason:quarterInSeasonOf(S.day),
+    absoluteQuarter:absoluteQuarterOfDay(S.day),
+    state:copy
+  };
 }
 function persistSave(silent){
   if(!S || S.over) return false;
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify(buildSaveEnvelope()));
-    if(!silent) toast('اتحفظت المسيرة: يوم '+S.day+' · '+sceneLabel(currentSceneId())+'. الحفظ على الجهاز ده بس.');
+    if(!silent) toast('اتحفظت المسيرة: الموسم '+seasonNumber()+' · يوم '+S.day+' · '+sceneLabel(currentSceneId())+'. الحفظ على الجهاز ده بس.');
     var startEl=document.getElementById('start');
     if(!startEl || startEl.style.display!=='none') renderContinueBar();
     return true;
@@ -1868,13 +2102,14 @@ function persistSave(silent){
   }
 }
 function clearSave(silent){
-  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+  try{ localStorage.removeItem(SAVE_KEY); localStorage.removeItem(LEGACY_SAVE_KEY); }catch(e){}
   if(!silent) toast('اتحذف الحفظ المحلي.');
   renderContinueBar();
 }
 function readSaveRaw(){
   try{
     var raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) raw=localStorage.getItem(LEGACY_SAVE_KEY);
     return raw?JSON.parse(raw):null;
   }catch(e){ return null; }
 }
@@ -1895,7 +2130,7 @@ function sanitizeState(st){
   st.heroName=typeof st.heroName==='string'&&st.heroName?st.heroName:'أنت';
   st.seed=(typeof st.seed==='number'&&isFinite(st.seed))?(st.seed>>>0):20261220;
   st.rngState=(typeof st.rngState==='number'&&isFinite(st.rngState))?(st.rngState|0):(st.seed|0);
-  st.day=clamp(Math.floor(saveNum(st.day,14,1,361)),1,361);
+  st.day=Math.max(1, Math.floor(saveNum(st.day,14,1)));
   st.cash=saveNum(st.cash,185000); st.debt=saveNum(st.debt,st.sector.debt,0);
   st.employees=Math.round(saveNum(st.employees,st.sector.employees,5,1000));
   st.morale=saveNum(st.morale,50,0,100); st.rep=saveNum(st.rep,55,0,100);
@@ -1921,7 +2156,48 @@ function sanitizeState(st){
      st[k]=Math.max(0,Math.floor(saveNum(st[k],0))); });
   if(!st.onceUsed||typeof st.onceUsed!=='object'||Array.isArray(st.onceUsed)) st.onceUsed={};
   st.spawnEvery=Math.max(4,Math.floor(saveNum(st.spawnEvery,16)));
-  st.stage=clamp(Math.floor(saveNum(st.stage,clamp(Math.floor((Math.min(st.day,360)-1)/90)+1,1,4))),1,4);
+  st.schemaVersion=3;
+  var awaitingSn = (typeof st.awaitingSeasonTransition==='number' && isFinite(st.awaitingSeasonTransition) && st.awaitingSeasonTransition>=1)
+    ? Math.floor(st.awaitingSeasonTransition) : null;
+  st.awaitingSeasonTransition = awaitingSn;
+  st.seasonGoalsMet = Math.max(0, Math.floor(saveNum(st.seasonGoalsMet, 0)));
+  st.seasonCompleted = Math.max(0, Math.floor(saveNum(st.seasonCompleted, 0)));
+  var boundarySeason = (st.day > 1 && (st.day - 1) % 360 === 0) ? Math.floor((st.day - 1) / 360) : 0;
+  var savedSeasonNum = (typeof st.seasonNumber==='number' && isFinite(st.seasonNumber) && st.seasonNumber>=1)
+    ? Math.floor(st.seasonNumber) : 0;
+  var awaitingBoundary = (!awaitingSn && boundarySeason > 0 && st.seasonCompleted < boundarySeason
+    && (savedSeasonNum === 0 || savedSeasonNum <= boundarySeason));
+  st.seasonNumber = awaitingSn || (awaitingBoundary ? boundarySeason : seasonOfDay(st.day));
+  st.absoluteQuarter = absoluteQuarterOfDay(st.day);
+  st.quarterInSeason = quarterInSeasonOf(st.day);
+  st.stage = Math.max(1, Math.floor(saveNum(st.stage, st.absoluteQuarter, 1)));
+  if(!Array.isArray(st.seasonHistory)) st.seasonHistory=[];
+  st.seasonHistory=st.seasonHistory.filter(function(h){
+    return h && typeof h==='object' && typeof h.seasonNumber==='number' && isFinite(h.seasonNumber) && h.seasonNumber>=1;
+  });
+  if(!Array.isArray(st.entities)) st.entities=[];
+  st.entities=st.entities.filter(function(e){
+    return e && typeof e==='object' && typeof e.id==='string' && typeof e.name==='string';
+  });
+  if(!st.entities.length){
+    st.entities=[{
+      id:'primary', name:st.name, sectorId:st.sector.id, role:'parent',
+      ownershipPct:100, acquiredSeason:1, acquiredDay:1, active:true,
+      bookValue:Math.round(st.cash), debt:Math.round(st.debt), status:'operating'
+    }];
+  }
+  if(!st.ma || typeof st.ma!=='object'){
+    st.ma={unlocked:false, pipeline:[], completedDeals:[], synergyBonus:0, integrationDebt:0};
+  } else {
+    st.ma.unlocked=!!st.ma.unlocked;
+    if(!Array.isArray(st.ma.pipeline)) st.ma.pipeline=[];
+    if(!Array.isArray(st.ma.completedDeals)) st.ma.completedDeals=[];
+    st.ma.synergyBonus=saveNum(st.ma.synergyBonus,0);
+    st.ma.integrationDebt=saveNum(st.ma.integrationDebt,0,0);
+  }
+  if(!st.ceoProfile || typeof st.ceoProfile!=='object'){
+    st.ceoProfile={id:'default', name:st.heroName};
+  }
   st.over=!!st.over; st.warnedCash=!!st.warnedCash; st.warnedBankruptcy=!!st.warnedBankruptcy; st.everNegative=!!st.everNegative;
   st.bankrupt=!!st.bankrupt;
   st.terminalReason=['bankrupt','fired','reputation','burnout'].indexOf(st.terminalReason)>=0?st.terminalReason:null;
@@ -2090,7 +2366,7 @@ function migrateSaveEnvelope(raw){
   var scene=VALID_SCENES[raw.currentScene]?raw.currentScene
     :(state.life&&VALID_SCENES[state.life.view]?state.life.view:'city');
   state.life.view=scene;
-  return {version:SAVE_VERSION,currentScene:scene,savedDay:state.day,state:state,
+  return {version:SAVE_VERSION,schemaVersion:3,currentScene:scene,savedDay:state.day,state:state,
     migratedFrom:typeof raw.version==='string'?raw.version:'legacy'};
 }
 function renderContinueBar(){
@@ -2101,9 +2377,9 @@ function renderContinueBar(){
   var st=env.state, qp=st.quarterPlan;
   bar.className='continue-bar show';
   bar.innerHTML='<div class="txt"><b>عندك مسيرة محفوظة على الجهاز ده</b>'
-    +'<span>يوم '+st.day+' · الربع '+clamp(Math.floor((Math.min(st.day,360)-1)/90)+1,1,4)
+    +'<span>الموسم '+st.seasonNumber+' · يوم '+dayInSeasonOf(st.day)+' (إجمالي '+st.day+') · الربع '+st.quarterInSeason
     +' · '+esc(sceneLabel(env.currentScene))+' · كاش الشركة '+fmtK(st.cash)
-    +' · جلسات مجلس خلصت '+qp.boardReviewsCompleted+'/4'
+    +' · جلسات مجلس خلصت '+qp.boardReviewsCompleted
     +(qp.dueBoardDays.length?' · جلسة مستحقة يوم '+qp.dueBoardDays[0]:'')
     +'. الحفظ محلي ومش بيتنقل لجهاز تاني.</span></div>'
     +'<button type="button" class="btn primary" id="continueBtn">أكمل المسيرة</button>'
@@ -2138,9 +2414,9 @@ function restoreSave(){
   S.projects.concat(S.inbox,S.telegraphs).forEach(function(x){ if(x.id>=uid) uid=x.id+1; });
   S.snoozed.forEach(function(x){ if(x.d&&x.d.id>=uid) uid=x.d.id+1; });
   document.getElementById('start').style.display='none';
-  document.getElementById('game').style.display='block';
+  document.getElementById('game').style.display='flex';
   document.getElementById('coName').textContent=S.name;
-  document.getElementById('coSub').textContent=S.sector.role+' · السنة الأولى — 12 شهرًا';
+  document.getElementById('coSub').textContent=S.sector.role+' · الموسم '+seasonNumber()+' (12 شهرًا)';
   document.getElementById('workTitle').textContent=S.sector.workLabel;
   document.getElementById('workHint').textContent=S.sector.workHint;
   buildLevers(); renderTheories();
@@ -2150,21 +2426,25 @@ function restoreSave(){
   S.life.view=env.currentScene;
   setAvatarTarget(S.life.location,true);
   if(typeof setOfficeCeoSector==='function') setOfficeCeoSector(S.life.sector||'ceo', true);
-  roadmapRenderedStage=-1; lastLifePhase=''; lastTravelKey='';
-  worldInfoHtml='<b>رجعنا لمسيرتك المحفوظة.</b> يوم '+S.day+' في '+esc(sceneLabel(env.currentScene))
+  roadmapRenderedKey=''; lastLifePhase=''; lastTravelKey='';
+  worldInfoHtml='<b>رجعنا لمسيرتك المحفوظة.</b> الموسم '+seasonNumber()+' · يوم '+S.day+' في '+esc(sceneLabel(env.currentScene))
     +'، وكاش الشركة '+fmtK(S.cash)+'. '+esc(boardStatusText());
   renderAll();
-  setSpeed(0);
+  setSpeed(1); // resumed saves auto-flow at 1×; modal gates pause automatically
   window.scrollTo(0,0);
   persistSave(true); /* writes the migrated envelope back */
   var term=terminalReason();
   if(term){ endGame(term); return true; }
-  if(S.day>360){
-    if(!openBoardReviewSession()) endGame('completed');
+  if(S.awaitingSeasonTransition){
+    completeSeason(S.awaitingSeasonTransition);
+    return true;
+  }
+  if(S.day > (S.seasonNumber||1)*360){
+    if(!openBoardReviewSession()) completeSeason(S.seasonNumber||1);
     return true;
   }
   openBoardReviewSession();
-  toast('رجعنا ليوم '+S.day+' · '+sceneLabel(env.currentScene));
+  toast('رجعنا للموسم '+seasonNumber()+' · يوم '+S.day+' · '+sceneLabel(env.currentScene));
   return true;
 }
 

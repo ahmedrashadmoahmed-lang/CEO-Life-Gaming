@@ -86,12 +86,14 @@ function renderChars(){
 function renderStage(){
   var el=document.getElementById('stageBanner');
   if(!el || !S) return;
-  var n=currentStage(), st=stageData(n), g=goalProgress(n);
-  var year=Math.floor((n-1)/4)+1;
-  var dayInStage = ((S.day-1)%90)+1;
+  var year=seasonNumber();
+  var atSeasonEnd = !!(S.awaitingSeasonTransition || S.day === (year*360+1));
+  var n=atSeasonEnd ? (year*4) : currentStage(), st=stageData(n), g=goalProgress(n);
+  var q=atSeasonEnd ? 4 : quarterInSeason();
+  var dayInStage = atSeasonEnd ? 90 : (((S.day-1)%90)+1);
   el.innerHTML =
-    '<div class="stage-head"><span class="stage-no">الربع '+n+' من 4</span>'
-    + '<h3>'+esc(st[1])+'</h3><span class="theme">الموسم الأول: '+YEAR_THEMES[year-1]+' · يوم '+dayInStage+' من الربع</span>'
+    '<div class="stage-head"><span class="stage-no">الربع '+q+' من 4</span>'
+    + '<h3>'+esc(st[1])+'</h3><span class="theme">الموسم '+year+': '+esc(yearTheme(year))+' · يوم '+dayInStage+' من الربع</span>'
     + '<span class="focus-tag">التركيز: '+esc(focusName(S.focus))+'</span></div>'
     + '<p class="stage-scene">'+esc(st[2])+'</p>'
     + '<div class="stage-cols"><div class="stage-goal"><span class="lab">هدف الربع</span>'
@@ -110,23 +112,24 @@ function renderStage(){
     + '<div class="stage-board"><b>مجلس الإدارة:</b> '+esc(boardStatusText())
     +' الحكم ثقة وحرية إدارة بس، من غير مكافأة نقدية من الخزينة.</div>';
 }
-var roadmapRenderedStage = -1;
+var roadmapRenderedKey = '';
 function renderRoadmap(force){
   var el=document.getElementById('roadmap');
   if(!el) return;
-  var cur = S? currentStage() : 0;
-  if(!force && roadmapRenderedStage===cur) return;
-  roadmapRenderedStage=cur;
+  var sn = S? seasonNumber() : 1;
+  var atSeasonEnd = !!(S && (S.awaitingSeasonTransition || S.day === (sn*360+1)));
+  var cur = S? (atSeasonEnd ? (sn*4) : currentStage()) : 0;
+  var key = sn + ':' + cur;
+  if(!force && roadmapRenderedKey===key) return;
+  roadmapRenderedKey=key;
   var html='';
-  for(var y=0;y<1;y++){
-    html+='<div class="rm-year"><h4><span>السنة '+(y+1)+'</span>'+YEAR_THEMES[y]+'</h4>';
-    for(var q=0;q<4;q++){
-      var n=y*4+q+1, st=stageData(n);
-      var cls = n<cur?'done':n===cur?'now':'';
-      html+='<div class="rm-stage '+cls+'"><span class="n">'+n+'</span><span>'+esc(st[1])+'</span></div>';
-    }
-    html+='</div>';
+  html+='<div class="rm-year"><h4><span>الموسم '+sn+'</span>'+esc(yearTheme(sn))+'</h4>';
+  for(var q=0;q<4;q++){
+    var absQ=(sn-1)*4+q+1, st=stageData(absQ);
+    var cls = absQ<cur?'done':absQ===cur?'now':'';
+    html+='<div class="rm-stage '+cls+'"><span class="n">'+(q+1)+'</span><span>'+esc(st[1])+'</span></div>';
   }
+  html+='</div>';
   el.innerHTML=html;
 }
 function renderJourney(){
@@ -356,7 +359,7 @@ function renderCalendar(){
   }
   var qp=ensureQuarterPlan(), dueBoard=syncBoardReviewQueue();
   if(dueBoard.length) items.push({in:0,label:'جلسة مجلس مستحقة (يوم '+dueBoard[0]+')',amt:null});
-  else if(qp.nextBoardDay<=360) items.push({in:Math.max(0,qp.nextBoardDay-S.day+1),label:'جلسة مجلس الإدارة يوم '+qp.nextBoardDay,amt:null});
+  else items.push({in:Math.max(0,qp.nextBoardDay-S.day+1),label:'جلسة مجلس الإدارة يوم '+qp.nextBoardDay,amt:null});
   items.push({in:nextDayOfMonth(25), label:'مرتبات الفريق ('+S.employees+' موظف — بدون مرتبك)', amt:-Math.max(0,payroll()-S.personal.monthlySalary)});
   items.push({in:nextDayOfMonth(1), label:'إيجار ومصروفات ثابتة', amt:-s.rent});
   if(S.debt>0) items.push({in:nextDayOfMonth(15), label:'قسط بنك (فائدة + أصل)', amt:-(monthlyInterest()+Math.min(S.debt,S.debt*.012+8000))});
@@ -427,10 +430,12 @@ function drawChart(){
   ctx.fillText(fmtK(max), W-pad, pad-6);
 }
 function renderDate(){
-  var dt = dateOf(Math.min(S.day,360));
+  var sn = seasonNumber();
+  var dayInS = (S.awaitingSeasonTransition || S.day === (sn*360+1)) ? 360 : dayInSeasonOf(S.day);
+  var dt = dateOf(dayInS);
   document.getElementById('dateMain').textContent = 'اليوم '+dt.d+' · شهر '+dt.m;
-  document.getElementById('dateSub').textContent = 'السنة الأولى · شهر '+dt.m+' من 12';
-  document.getElementById('yearFill').style.width = clamp(S.day/360*100,0,100)+'%';
+  document.getElementById('dateSub').textContent = 'الموسم '+sn+' · شهر '+dt.m+' من 12';
+  document.getElementById('yearFill').style.width = clamp(dayInS/360*100,0,100)+'%';
 }
 function renderAll(){
   if(!S) return;
@@ -811,9 +816,9 @@ function sleepToNextDay(){
   if(!modalOpen) tick=tickDay();
   L.sleeping=false;
   if(S.over){ renderAll(); return; }
-  if(S.day>360){ renderAll(); return; } /* day-360 board modal is open */
+  if(S.over || S.awaitingSeasonTransition || modalOpen){ renderAll(); return; } /* season-end or board modal is open */
   L.daysLived=S.day; L.coffeeToday=false; L.dinnerToday=false; L.sleptToday=false;
-  L.inspectedSiteToday=false; L.overtimeToday=false; L.storyKey=''; L.storyId='';
+  L.inspectedSiteToday=false; L.workedOvertimeToday=false; L.storyKey=''; L.storyId='';
   snapshotDayStart();
   enterPhase('morning');
   var trig=tick&&tick.delayedTriggered.length
@@ -941,28 +946,22 @@ function goSector(sectorId, silent){
     lastLifePhase=''; renderLife(); persistSave(true);
     return true;
   }
-  /* The walk itself: 15 minutes of the day and a visible trip. */
+  /* Non-blocking walk: update active sector immediately while the 3D CEO glides smoothly (~1.1s). */
+  if(!silent && typeof __autoDirectedKey !== 'undefined'){
+    if(typeof isBoardReviewDue === 'function' && isBoardReviewDue()) __autoDirectedKey = S.day + '|board';
+    else if(S.inbox && S.inbox.length){
+      var topDec = S.inbox.slice().sort(function(a,b){ return eventPriority(b) - eventPriority(a); })[0];
+      __autoDirectedKey = S.day + '|dec|' + topDec.id;
+    }
+  }
   lifeFx({energy:-1});
   var from=sectorOf(S.life.sector);
-  worldInfoHtml='<b>ماشي من '+esc(from.name)+' إلى '+esc(sec.name)+'.</b> المشوار ربع ساعة من يومك، والناس هناك شايفاك جاي.';
+  worldInfoHtml='<b>انتقلت من '+esc(from.name)+' إلى '+esc(sec.name)+'.</b> المشوار ربع ساعة من يومك.';
   if(typeof SFX!=='undefined') SFX.step();
-  sayBubble('رايح '+sec.short,'avatar');
-  if(reducedMotion()){
-    S.life.sector=sectorId;
-    setOfficeCeoSector(sectorId, true);
-    arriveSector(sectorId);
-    advanceTime(.25);
-    renderAll(); persistSave(true);
-    return true;
-  }
-  sectorWalk={to:sectorId};
-  setOfficeCeoSector(sectorId, false);
-  setTimeout(function(){
-    if(sectorWalk && sectorWalk.to===sectorId){
-      setOfficeCeoSector(sectorId, true);
-      finishSectorWalk();
-    }
-  }, 4500);
+  sectorWalk=null;
+  S.life.sector=sectorId;
+  setOfficeCeoSector(sectorId, reducedMotion());
+  arriveSector(sectorId);
   advanceTime(.25);
   lastLifePhase=''; lastTravelKey='';
   renderAll(); persistSave(true);
@@ -1319,9 +1318,125 @@ function finishScenario(lastResult){
     +'<button class="btn primary" id="scenarioDone" style="width:100%">ابدأ يوم 15</button>');
   persistSave(true);
   document.getElementById('scenarioDone').addEventListener('click', function(){
-    hideModal(); setSpeed(0); renderAll();
+    hideModal(); setSpeed(1); renderAll();
   });
 }
+/* ---- Slice 2: Named Staff Motives/Red Lines, CEO Voice, Text Diet & Daily Thread ---- */
+var STAFF_PROFILES = {
+  ceo:       { name:'أ. طارق', role:'رئيس المجلس', motive:'نمو آمن وبلا مفاجآت', redLine:'خلط ذمم أو خسارة مخفية' },
+  board:     { name:'أ. طارق', role:'رئيس المجلس', motive:'نمو آمن وبلا مفاجآت', redLine:'خلط ذمم أو خسارة مخفية' },
+  fin:       { name:'أ. شريف', role:'المدير المالي', motive:'سيولة آمنة ودين محسوب', redLine:'كاش سالب أو توزيع بلا غطاء' },
+  projects:  { name:'م. سارة', role:'مديرة المشروعات', motive:'تسليم بالموعد وجودة', redLine:'قبول مشروع فوق الطاقة' },
+  ops:       { name:'م. سارة', role:'مديرة المشروعات', motive:'تسليم بالموعد وجودة', redLine:'قبول مشروع فوق الطاقة' },
+  hr:        { name:'أ. نادية', role:'الموارد البشرية', motive:'فريق ثابت بلا احتراق', redLine:'تجاهل النجم أو سهر مزمن' },
+  sales:     { name:'أ. هاني', role:'المبيعات', motive:'حصة سوقية ورضا عملاء', redLine:'خسارة عميل كبير بلا بديل' },
+  client:    { name:'أ. هاني', role:'المبيعات', motive:'حصة سوقية ورضا عملاء', redLine:'خسارة عميل كبير بلا بديل' },
+  warehouse: { name:'عم صلاح', role:'أمين المخزن', motive:'خامات جاهزة قبل التوقف', redLine:'توقف الصب أو بديل رديء' },
+  supply:    { name:'عم صلاح', role:'أمين المخزن', motive:'خامات جاهزة قبل التوقف', redLine:'توقف الصب أو بديل رديء' }
+};
+var currentDetailModalHtml = '';
+function clampCopy(str, max){
+  var s = String(str || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  if(s.length <= max) return s;
+  var cut = s.slice(0, max - 1);
+  var sp = cut.lastIndexOf(' ');
+  if(sp > Math.floor(max * 0.55)) cut = cut.slice(0, sp);
+  return cut.replace(/[،,.·:؛\-]+$/, '').trim() + '…';
+}
+function compactFxShort(rawFx){
+  var parts = String(rawFx || '').replace(/<[^>]+>/g, '').split('·').map(function(x){
+    return x.replace(/000\b/g, 'أ').replace(/,000\b/g, 'أ').replace(/\s+/g, ' ').trim();
+  }).filter(Boolean);
+  if(!parts.length) return '';
+  var first = parts[0];
+  if(parts.length > 1 && (first + ' · ' + parts[1]).length <= 23) return first + ' · ' + parts[1];
+  return clampCopy(first, 23);
+}
+function ceoPersonaVoice(){
+  var dom = dominantStyle();
+  var map = {
+    cash:    { label:'حارس السيولة', voice:'الكاش أولًا قبل التوسع', pref:'cash' },
+    quality: { label:'باني الجودة', voice:'سمعة التنفيذ أهم من العجلة', pref:'quality' },
+    people:  { label:'قائد الفريق', voice:'الشركة بتعيش بناسها', pref:'people' },
+    growth:  { label:'مهاجم السوق', voice:'الفرص لا تنتظر المتردد', pref:'growth' },
+    price:   { label:'مناور السعر', voice:'نحمي الحصة بالمرونة', pref:'price' }
+  };
+  return map[dom] || map.quality;
+}
+function staffFor(key){ return STAFF_PROFILES[key] || STAFF_PROFILES.ceo; }
+function choiceAttributionAndConsistency(opt, decDeptOrKind){
+  var voice = ceoPersonaVoice();
+  var title = String(opt.title || opt.t || '');
+  var fxStr = String(opt.fx || '');
+  var staff = staffFor(decDeptOrKind || (opt.overtime ? 'hr' : 'ceo'));
+  var optStyle = opt.style || null;
+  if(!optStyle){
+    if(/عائلة|فطار|نوم|راحة|أطفال|زوج/.test(title) || /عائلة \+/.test(fxStr)) optStyle = 'people';
+    else if(/كاش|خصم|تحصيل|سيولة|سداد/.test(title) || /كاش \+/.test(fxStr)) optStyle = 'cash';
+    else if(/مناقصة|قبول|مول|توسع|توظيف/.test(title)) optStyle = 'growth';
+    else if(/جودة|تفتيش|مواجهة|خامات/.test(title)) optStyle = 'quality';
+    else if(/أوفرتايم|سهر|خروج فوري|تجاهل/.test(title) || opt.overtime) optStyle = 'growth';
+  }
+  var warn = false, cue = '';
+  if(opt.overtime || /تجاهل|عائلة −|بديل رخيص/.test(title + ' ' + fxStr)){
+    warn = true;
+    cue = clampCopy(opt.overtime ? '⚠ ضد وعد البيت' : '⚠ خط ' + staff.name, 20);
+  } else if(optStyle && optStyle === voice.pref){
+    cue = clampCopy('✓ يوافق طباعك', 20);
+  } else if(optStyle && optStyle !== voice.pref){
+    warn = true;
+    cue = clampCopy('⚡ يخالف ' + voice.label.split(' ')[1], 20);
+  } else {
+    cue = clampCopy('رأى ' + staff.name, 20);
+  }
+  return {
+    proposer: staff.name,
+    role: staff.role,
+    motive: staff.motive,
+    redLine: staff.redLine,
+    cue: cue,
+    warn: warn
+  };
+}
+function dailyStoryThreadCue(){
+  if(!S) return '';
+  var L = S.life;
+  if(S.scenario) return 'يوم 14: البيت الصبح ← صدام السيولة والموقع ← العودة للبيت';
+  if(isWeekend(S.day)) return (isFriday(S.day) ? 'قوس الجمعة: ' : 'قوس السبت: ') + 'البيت أولًا قبل أسبوع جديد';
+  var sec = sectorOf(L.sector || 'ceo').short;
+  if(L.phase === 'morning') return 'إعداد الصبح ← صدام ' + sec + ' ← صدى الليل في البيت';
+  if(L.phase === 'work') return 'صباحك تم ← الآن صدام ' + sec + ' ← العودة للبيت 6م';
+  if(L.phase === 'evening') return L.workedOvertimeToday ? 'صدى اليوم: رجعت متأخر بعد أوفرتايم ← وقت عائلتك' : 'صدى اليوم: رجعت بموعدك ← استعادة التوازن بالبيت';
+  return 'ختام يوم ' + S.day + ' ← نم لتبدأ يوم ' + (S.day + 1);
+}
+function shortScenarioScene(stepIdx){
+  var shorts = [
+    'زوجتك تنتظر العشاء 7:30، والمالية ترسل إنذار سيولة حمراء الآن.',
+    'مستخلص متأخر 120 ألف وسيولة 8 أيام؛ قارن الخصم بالسحب وتأجيل المورد.',
+    'كريم النجم في مكالمة عرض منافس؛ تبقيه الآن أم تؤجل وتخاطر برحيله؟',
+    'م. سارة تعرض تشطيب مول التجمع؛ هل تقبل بأوفرتايم أم مقاول باطن أم تعتذر؟',
+    'إشارة صفراء في موقع المدرسة؛ تنزل بنفسك أم تبقى للمناقصة؟',
+    'خامات الموقع 18% والمورد ورّد أقل؛ شراء طوارئ أم مواجهة أم بديل رخيص؟',
+    'وصلت البيت مساءً بعد يوم مضغوط؛ كيف تختم ليلتك؟'
+  ];
+  return clampCopy(shorts[stepIdx] || (SCENARIO_STEPS[stepIdx] && SCENARIO_STEPS[stepIdx].scene) || '', 155);
+}
+function setSceneDetail(title, html){
+  currentDetailModalHtml = html || '';
+  var btn = document.getElementById('detailInfoBtn');
+  if(!btn) return;
+  btn.hidden = !currentDetailModalHtml;
+  btn.setAttribute('aria-label', 'تفاصيل ' + (title || 'الموقف'));
+}
+(function wireDetailInfoBtn(){
+  var btn = document.getElementById('detailInfoBtn');
+  if(!btn) return;
+  btn.addEventListener('click', function(){
+    if(!currentDetailModalHtml) return;
+    showModal(currentDetailModalHtml + '<button type="button" class="btn primary" id="modalOk" style="width:100%" autofocus>رجوع للمشهد</button>');
+    pauseForModal();
+  });
+})();
 /* ---- Sector bar + meeting panel (the workday surface) ---- */
 var lastMeetingKey='';
 function avatarSvg(name, role, color){
@@ -1365,43 +1480,49 @@ function attendeeHtml(name, role, color, score){
 }
 function agendaDecisionHtml(d){
   var sec=sectorOf(sectorOfDept(d.dept)), left=d.deadline-S.day;
-  var channel=d.early?'تدخل مبكر — حل أرخص 20%':d.escalated?'متصعّد بعد تأجيل — أغلى 25%':'قرار يتحسم هنا، بين ناس القطاع';
+  var staff = staffFor(d.dept);
+  var bodyShort = clampCopy(d.body, 84);
+  var optsHtml = d.opts.map(function(o,i){
+    var attr = choiceAttributionAndConsistency(o, d.dept);
+    var titleShort = clampCopy(o.t, 34);
+    var fxShort = compactFxShort(fxSummary(o, d));
+    return '<button type="button" class="opt" data-meeting-dec="'+d.id+'" data-opt="'+i+'">'
+      + '<span class="opt-title">'+esc(titleShort)+'</span>'
+      + '<span class="opt-meta"><span class="opt-fx-short">'+bdiSigned(esc(fxShort))+'</span>'
+      + '<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(attr.cue)+'</span></span></button>';
+  }).join('');
+  var snoozeHtml = d.escalated
+    ? '<button type="button" class="opt" disabled style="opacity:.5"><span class="opt-title">لا تأجيل بعد التصعيد</span><span class="opt-meta"><span class="opt-fx-short">الحل أغلى 25%</span></span></button>'
+    : '<button type="button" class="opt" data-meeting-snooze="'+d.id+'"><span class="opt-title">أجّل الحسم ('+((d.snoozed||0)+1)+'/2)</span><span class="opt-meta"><span class="opt-fx-short">ثقة −'+(d.snoozed?2:1)+' · ضغط +'+(d.snoozed?6:3)+'</span><span class="consistency-tag warn">⚠ تأجيل</span></span></button>';
   return '<article class="agenda-item'+(d.urgent||left<=3?' urgent':'')+'">'
-    + '<div class="meta"><span class="dept-tag" style="background:'+sec.color+'22;color:'+sec.color+'">'+esc(sec.name)+'</span>'
-    + '<span>'+esc(channel)+'</span><span class="deadline '+(left<=3?'down':left<=7?'warn':'')+'">مهلة '+left+' يوم · اجتماع ساعة · طاقة −3</span></div>'
-    + '<h5>'+esc(d.title)+'</h5><p><b style="color:var(--ink)">'+esc(d.from)+':</b> '+esc(d.body)+'</p>'
-    + '<div class="opts">'
-    + d.opts.map(function(o,i){
-        var cn = cleanOptionNote(o, d);
-        return '<button type="button" class="opt" data-meeting-dec="'+d.id+'" data-opt="'+i+'">'+esc(o.t)
-          + '<span class="fx">'+(cn?bdiSigned(esc(cn))+' · ':'')+'<b>'+bdiSigned(esc(fxSummary(o, d)))+'</b></span></button>';
-      }).join('')
-    + (d.escalated
-        ? '<button type="button" class="opt" disabled style="opacity:.5">لا تأجيل بعد التصعيد<span class="fx">استنفدت حد التأجيل مرتين · الحل أغلى 25% والمهلة ثابتة</span></button>'
-        : '<button type="button" class="opt" data-meeting-snooze="'+d.id+'" style="opacity:.85">أجّل الحسم وقولها للناس وش لوش ('+((d.snoozed||0)+1)+'/2)<span class="fx">نص ساعة · ثقة مجلس −'+(d.snoozed?2:1)+' · ضغطك +'+(d.snoozed?6:3)+' · يرجع بأولوية أعلى والمهلة لا تتمدد</span></button>')
-    + '</div></article>';
+    + '<div class="meta"><span class="dept-tag" style="background:'+sec.color+'22;color:'+sec.color+'">'+esc(staff.name)+'</span>'
+    + '<span class="deadline '+(left<=3?'down':left<=7?'warn':'')+'">مهلة '+left+' يوم</span></div>'
+    + '<h4>'+esc(clampCopy(d.title, 42))+'</h4><p>'+esc(bodyShort)+'</p>'
+    + '<div class="opts">'+optsHtml+snoozeHtml+'</div></article>';
 }
 function agendaTelegraphHtml(d){
   var sec=sectorOf(sectorOfDept(d.dept)), left=Math.max(0,d.warnUntil-S.day);
+  var staff=staffFor(d.dept);
   return '<article class="agenda-item" style="border-style:dashed">'
-    + '<div class="meta"><span class="dept-tag" style="background:var(--panel);color:var(--orange)">إشارة مبكرة في '+esc(sec.name)+'</span>'
-    + '<span class="deadline warn">تبقى أزمة بعد '+left+' يوم</span></div>'
-    + '<h5>'+esc(d.title)+'</h5><p>لسه ما بقيتش أزمة. انت هنا بنفسك، فالتدخل دلوقتي أرخص 20% من مكالمة بعد ما تكبر.</p>'
-    + '<div class="opts"><button type="button" class="opt" data-meeting-early="'+d.id+'">اتدخل بدري دلوقتي مع '+esc(sec.leadShort)
-    + '<span class="fx">نص ساعة · طاقة −2 · تكلفة الحل أقل 20%</span></button></div></article>';
+    + '<div class="meta"><span class="dept-tag" style="background:var(--panel);color:var(--orange)">'+esc(staff.name)+' · إشارة مبكرة</span>'
+    + '<span class="deadline warn">'+left+' أيام</span></div>'
+    + '<h4>'+esc(clampCopy(d.title, 48))+'</h4>'
+    + '<div class="opts"><button type="button" class="opt" data-meeting-early="'+d.id+'">'
+    + '<span class="opt-title">تدخل مبكر الآن</span>'
+    + '<span class="opt-meta"><span class="opt-fx-short">أرخص 20% · طاقة −2</span><span class="consistency-tag">✓ وقائي</span></span></button></div></article>';
 }
 function routineButtonHtml(act){
   var done=(act.id==='inspect'&&S.life.inspectedSiteToday) || !!(S.life.actionsDoneToday&&S.life.actionsDoneToday[act.id]);
   var blocked=(act.id==='materials'&&S.materialsLevel>=75) || (act.id==='cashdesk'&&S.receivables<20000);
-  var note=done?' · تم النهاردة':blocked?(act.id==='materials'?' · الساحة مليانة':' · مستحقات صغيرة'):'';
-  var travelNote=act.id==='inspect' && S.life.location==='company' ? ' + مشوار موقع ساعة' : '';
-  return '<button type="button" class="life-action wide" data-action="'+act.id+'"'+(done||blocked?' disabled':'')+'>'
-    + '<b>'+esc(act.title)+note+'</b><span>'+esc(act.desc)+'</span>'
-    + '<span class="fx">'+esc(meetingTimeLabel(act.hours||3))+travelNote+' · طاقة −7 · '+bdiSigned(esc(act.fx))+'</span></button>';
+  var titleShort = clampCopy(act.title, 26) + (done?' ✓':'');
+  var fxShort = compactFxShort(act.fx);
+  return '<button type="button" class="life-action" data-action="'+act.id+'"'+(done||blocked?' disabled':'')+'>'
+    + '<b>'+esc(titleShort)+'</b>'
+    + '<span class="opt-meta"><span class="opt-fx-short">'+bdiSigned(esc(fxShort))+'</span></span></button>';
 }
 function talkButtonHtml(kind, title, desc){
-  return '<button type="button" class="life-action" data-talk="'+kind+'"><b>'+esc(title)+'</b><span>'+esc(desc)+'</span>'
-    + '<span class="fx">كلام في الغرفة · دقائق</span></button>';
+  return '<button type="button" class="life-action" data-talk="'+kind+'"><b>'+esc(clampCopy(title, 26))+'</b>'
+    + '<span class="opt-meta"><span class="opt-fx-short">مراجعة سريعة</span></span></button>';
 }
 function leaveRowHtml(currentSectorId){
   var btns='';
@@ -1478,32 +1599,19 @@ function meetingPanelHtml(){
   var quietHtml='';
   if(!S.inbox.length && !isBoardReviewDue()){
     quietHtml='<div class="quiet-day-bar"><span>'
-      +(S.telegraphs.length?'مفيش أزمة عاجلة النهاردة (عندك '+S.telegraphs.length+' إشارة مبكرة تقدر تتدخل فيها بخصم 20% أو تنهي يوم الشغل).'
-        :'القطاعات هادية ومفيش أزمات مفتوحة — تقدر تعمل جولة أو ترجع البيت بضغطة واحدة.')
-      +'</span><button type="button" class="btn small primary" data-finish-work="1">إنهاء الشغل والرجوع للبيت (6:00 م)</button></div>';
+      +(S.telegraphs.length?'عندك '+S.telegraphs.length+' إشارة مبكرة.':'لا أزمات الآن.')
+      +'</span><button type="button" class="btn small primary" data-finish-work="1">إنهاء اليوم (6م)</button></div>';
   }
-  return '<div class="meeting"><div class="meeting-head"><h4>اجتماع '+esc(sec.name)+'</h4>'
-    + '<p>'+esc(st.note)+'</p><span class="when">'+fmtHour(L.hour)+' · '+(st.level==='ok'?'سليم':st.level==='warn'?'تحت ضغط':'أزمة')+'</span></div>'
+  var staff = staffFor(sec.id);
+  return '<div class="meeting"><div class="meeting-head"><h3>'+esc(sec.name)+' · '+esc(staff.name)+'</h3>'
+    + '<span class="when">'+fmtHour(L.hour)+'</span></div>'
     + quietHtml
-    + '<div class="attendees">'
-    + attendeeHtml(S.heroName,'انت · المدير العام','#e0a33e',null)
-    + sec.people.map(function(pr){
-        return attendeeHtml(sectorPersonName(pr), pr.role, pr.look.shirt,
-          pr.charId&&S.chars[pr.charId]?S.chars[pr.charId].score:null);
-      }).join('')
-    + '</div>'
-    + '<div class="dialogue"><b>'+esc(dlg.who)+':</b> '+esc(dlg.text)+'</div>'
     + boardHtml
-    + teles2.map(agendaTelegraphHtml).join('')
-    + decs2.map(agendaDecisionHtml).join('')
-    + '<div class="meeting-actions">'
-    + (routine?routineButtonHtml(routine):'')
-    + talkButtonHtml(talk[0],talk[1],talk[2])
-    + (sec.id==='projects'||sec.id==='warehouse'
-        ? '<button type="button" class="life-action" data-leave="site"><b>انزل الموقع بنفسك</b><span>شوف الشغل والخامات على الطبيعة مع المهندس والعمال.</span><span class="fx">مشوار ساعة · طاقة −4</span></button>'
-        : '')
-    + '</div>'
-    + leaveRowHtml(sec.id)
+    + (decs2.length ? decs2.slice(0,1).map(agendaDecisionHtml).join('') : teles2.slice(0,1).map(agendaTelegraphHtml).join(''))
+    + (!decs2.length ? '<div class="meeting-actions">'
+      + (routine?routineButtonHtml(routine):'')
+      + talkButtonHtml(talk[0],talk[1],talk[2])
+      + '</div>' : '')
     + '</div>';
 }
 function sectorBarHtml(){
@@ -1637,18 +1745,35 @@ function renderLife(){
       + '<span class="tchip">محفظة شخصية <b>'+fmtK(personalTotal())+'</b></span>';
   }
   var story=S.scenario?null:currentStory();
+  var voice=ceoPersonaVoice();
+  var threadEl=document.getElementById('threadCue');
+  if(threadEl) threadEl.textContent=dailyStoryThreadCue();
   if(S.scenario){
     var step=SCENARIO_STEPS[S.scenario.step];
-    document.getElementById('lifeTitle').textContent = 'اليوم 14 (خطوة '+(S.scenario.step+1)+' من '+SCENARIO_STEPS.length+') · '+step.title;
-    document.getElementById('lifeScene').textContent = step.scene;
+    var scShort=shortScenarioScene(S.scenario.step);
+    document.getElementById('lifeTitle').textContent = clampCopy((S.scenario.step+1)+'/7 · '+step.title.replace(/^\d+:\d+\s*·\s*/,''), 44);
+    document.getElementById('lifeScene').textContent = scShort;
+    var scStaff = staffFor(SCENARIO_SECTORS[S.scenario.step]||'ceo');
+    setSceneDetail(step.title, '<h1>'+esc(step.title)+'</h1><p class="sub">'+esc(step.scene)+'</p>'
+      +'<div class="verdict"><b>المسؤول:</b> '+esc(scStaff.name)+' ('+esc(scStaff.role)+')<br>'
+      +'<b>الدافع:</b> '+esc(scStaff.motive)+'<br><b>الخط الأحمر:</b> '+esc(scStaff.redLine)+'<br>'
+      +'<b>أسلوبك الحالي:</b> '+esc(voice.label)+' — '+esc(voice.voice)+'</div>');
   } else if(story){
-    document.getElementById('lifeTitle').textContent = 'يوم '+S.day+' ('+weekdayOf(S.day)+') · '+info.label+' — '+story.title;
-    document.getElementById('lifeScene').textContent = story.scene;
+    document.getElementById('lifeTitle').textContent = clampCopy(info.label+' · '+story.title, 44);
+    document.getElementById('lifeScene').textContent = clampCopy(story.scene, 155);
+    setSceneDetail(story.title, '<h1>'+esc(story.title)+'</h1><p class="sub">'+esc(story.scene)+'</p>'
+      +'<div class="verdict"><b>خيط اليوم:</b> '+esc(dailyStoryThreadCue())+'<br>'
+      +'<b>صوتك القيادي:</b> '+esc(voice.label)+' — '+esc(voice.voice)+'</div>');
   } else {
-    document.getElementById('lifeTitle').textContent = 'يوم '+S.day+' ('+weekdayOf(S.day)+') · '+info.title+' · '+placeLabel;
-    document.getElementById('lifeScene').textContent = L.phase==='work'
-      ? 'انت في '+placeLabel+'. امشِ بين القطاعات الستة، اقعد في اجتماع كل قطاع مع ناسه، واحسم مشكلته هناك. تنبيهات القطاعات: '+totalAlertCount()+'. ولما الساعة توصل 6 هترجع البيت.'
+    document.getElementById('lifeTitle').textContent = clampCopy(placeLabel+' · '+voice.label, 44);
+    var workShort = L.phase==='work'
+      ? (totalAlertCount()?totalAlertCount()+' تنبيه ينتظرك. المس أي غرفة للانتقال.':'القطاعات هادية. المس أي غرفة أو أسرع الزمن.')
       : info.scene;
+    document.getElementById('lifeScene').textContent = clampCopy(workShort, 155);
+    var curStaff = staffFor(L.sector||'ceo');
+    setSceneDetail(placeLabel, '<h1>'+esc(placeLabel)+'</h1><p class="sub">'+esc(info.scene)+'</p>'
+      +'<div class="verdict"><b>'+esc(curStaff.name)+':</b> '+esc(curStaff.motive)+' · خط أحمر: '+esc(curStaff.redLine)+'<br>'
+      +'<b>أسلوبك:</b> '+esc(voice.label)+' — '+esc(voice.voice)+'</div>');
   }
   // Day steps: morning home -> work/weekend -> evening home -> night
   var steps=isWeekend(S.day)
@@ -1689,15 +1814,26 @@ function renderLife(){
   if(actionKey!==lastLifePhase){
     lastLifePhase=actionKey;
     if(S.scenario){
-      document.getElementById('lifeActions').innerHTML = SCENARIO_STEPS[S.scenario.step].choices.map(function(_,i){ var a=scenarioChoiceAt(SCENARIO_STEPS[S.scenario.step],i);
-        return '<button type="button" class="life-action" data-scenario="'+i+'"><b>'+a.title+'</b><span>'+a.desc+'</span><span class="fx">'+bdiSigned(esc(a.fx))+'</span></button>';
+      var curStep = SCENARIO_STEPS[S.scenario.step];
+      var scSec = SCENARIO_SECTORS[S.scenario.step]||'ceo';
+      document.getElementById('lifeActions').innerHTML = curStep.choices.map(function(_,i){
+        var a=scenarioChoiceAt(curStep,i);
+        var attr=choiceAttributionAndConsistency(a, scSec);
+        return '<button type="button" class="life-action" data-scenario="'+i+'">'
+          +'<b>'+esc(clampCopy(a.title, 36))+'</b>'
+          +'<span class="opt-meta"><span class="opt-fx-short">'+bdiSigned(esc(compactFxShort(a.fx)))+'</span>'
+          +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(attr.cue)+'</span></span></button>';
       }).join('');
       var sbs=document.querySelectorAll('#lifeActions [data-scenario]');
       for(var k=0;k<sbs.length;k++) sbs[k].addEventListener('click', function(){ doScenarioChoice(parseInt(this.getAttribute('data-scenario'),10)); });
     } else if(story){
       document.getElementById('lifeActions').innerHTML = story.choices.map(function(_,i){
         var a=storyChoiceAt(story,i);
-        return '<button type="button" class="life-action" data-story="'+i+'"><b>'+a.title+'</b><span>'+a.desc+'</span><span class="fx">'+bdiSigned(esc(a.fx))+'</span></button>';
+        var attr=choiceAttributionAndConsistency(a, L.phase==='work'?L.sector:'ceo');
+        return '<button type="button" class="life-action" data-story="'+i+'">'
+          +'<b>'+esc(clampCopy(a.title, 36))+'</b>'
+          +'<span class="opt-meta"><span class="opt-fx-short">'+bdiSigned(esc(compactFxShort(a.fx)))+'</span>'
+          +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(attr.cue)+'</span></span></button>';
       }).join('');
       var sbs2=document.querySelectorAll('#lifeActions [data-story]');
       for(var k2=0;k2<sbs2.length;k2++) sbs2[k2].addEventListener('click', function(){ doStoryChoice(parseInt(this.getAttribute('data-story'),10)); });
@@ -1711,29 +1847,16 @@ function renderLife(){
   var nightPanel=document.getElementById('nightPanel');
   if(!S.scenario && L.phase==='night'){
     var ds=L.dayStart||{cash:S.cash,morale:S.morale,rep:S.rep,family:L.family,energy:L.energy,stress:L.stress,progress:0,materials:S.materialsLevel};
-    var dueSoon=S.delayed.filter(function(e){return (e.dueDay==null?e.day:e.dueDay)<=S.day+3;});
     nightPanel.className='night-panel show';
-    nightPanel.innerHTML='<h4>حصيلة يوم '+S.day+' ('+weekdayOf(S.day)+') قبل النوم</h4>'
-      +'<p>'+(L.todayChoices.length?'اختياراتك النهاردة: '+esc(L.todayChoices.join(' · '))+'. ':'')
-      +(L.workedOvertimeToday?'اشتغلت أوفرتايم النهاردة، فاسترداد نومك هيبقى أقل. ':'رجعت لبيتك في وقتك. ')
-      +(dueSoon.length?'عواقب قربت تستحق: '+dueSoon.map(function(e){return 'يوم '+(e.dueDay==null?e.day:e.dueDay)+' '+esc(deltaSummary(e.delta||e.fx));}).join(' · ')+'.':'مفيش عواقب مؤجلة تستحق في 3 أيام.')
-      +'</p><div class="recap">'
-      +'<div>الكاش<b>'+fmtK(ds.cash)+' ← '+fmtK(S.cash)+'</b></div>'
-      +'<div>سيولة / متوقع 14 يوم<b>'+Math.floor(liquidityDays())+' يوم · '+fmtK(projectedCash(14))+'</b></div>'
-      +'<div>معنويات / سمعة<b>'+Math.round(ds.morale)+'←'+Math.round(S.morale)+' / '+Math.round(ds.rep)+'←'+Math.round(S.rep)+'</b></div>'
-      +'<div>عائلة / طاقة / ضغط<b>'+Math.round(L.family)+' / '+Math.round(L.energy)+' / '+Math.round(L.stress)+'</b></div>'
-      +'<div>موقع رئيسي / خامات<b>'+(S.projects[0]?S.projects[0].progress.toFixed(1)+'%':'—')+' · '+Math.round(S.materialsLevel)+'%</b></div>'
+    nightPanel.innerHTML='<h3>حصيلة يوم '+S.day+' ('+weekdayOf(S.day)+')</h3>'
+      +'<p>'+esc(clampCopy((L.workedOvertimeToday?'سهرة أوفرتايم ستخصم من استرداد النوم. ':'رجعت بموعدك. ')+(S.delayed.length?S.delayed.length+' عواقب مؤجلة في السببية.':'لا عواقب قريبة.'), 140))+'</p>'
+      +'<div class="recap">'
+      +'<div>كاش<b>'+fmtK(ds.cash)+'←'+fmtK(S.cash)+'</b></div>'
+      +'<div>عائلة/طاقة<b>'+Math.round(L.family)+' / '+Math.round(L.energy)+'</b></div>'
+      +'<div>خامات<b>'+Math.round(S.materialsLevel)+'%</b></div>'
       +'</div>'
-      +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
-      +'<button type="button" class="btn primary sleep-btn" style="flex:2 1 220px" id="sleepBtn">نام وابدأ اليوم اللي بعده ('+weekdayOf(S.day+1)+(isFriday(S.day+1)?' · إجازة الجمعة':isSaturday(S.day+1)?' · سبت أخف':'')+')</button>'
-      +(!S.inbox.length ? '<button type="button" class="btn sleep-btn" style="flex:1 1 170px" id="sleepSkipBtn" title="ينام ويتقدم للأيام الهادئة حتى أول أزمة أو جلسة مجلس">نام وتخطَّ لأقرب حدث</button>' : '')
-      +'</div>';
+      +'<button type="button" class="btn primary sleep-btn" id="sleepBtn">نام وابدأ يوم جديد ('+weekdayOf(S.day+1)+')</button>';
     document.getElementById('sleepBtn').addEventListener('click', sleepToNextDay);
-    var sleepSkipBtn = document.getElementById('sleepSkipBtn');
-    if(sleepSkipBtn) sleepSkipBtn.addEventListener('click', function(){
-      sleepToNextDay();
-      if(S && !S.over && !modalOpen && !S.inbox.length) runSmartSkip(7, 'أسبوع');
-    });
   } else {
     nightPanel.className='night-panel'; nightPanel.innerHTML='';
   }

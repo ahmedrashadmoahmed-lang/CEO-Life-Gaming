@@ -11,6 +11,7 @@
     "test": "node tests/run-gate.mjs",
     "test:ui": "node tests/run-gate.mjs --ui-only",
     "test:balance": "node tests/run-gate.mjs --sim-only",
+    "test:e2e": "playwright test",
     "assets:store": "node scripts/generate-store-assets.mjs"
   },
   "dependencies": {
@@ -22,9 +23,11 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@capacitor/android": "^7.0.0",
     "@capacitor/cli": "^7.0.0",
     "@capacitor/ios": "^7.0.0",
+    "@playwright/test": "^1.66.1",
     "vite": "^6.2.0"
   }
 }
