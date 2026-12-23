@@ -550,7 +550,7 @@ function newGame(explicitSeed){
   beginStage(1);
   roadmapRenderedKey='';
   renderAll();
-  setSpeed(0); // scenario day is played by hand, hour by hour
+  setSpeed(1); // auto-flow enabled; timer stays gated during S.scenario & modalOpen
   window.scrollTo(0,0);
   openingModal();
   persistSave(true);
@@ -1442,6 +1442,7 @@ function transitionToNextSeason(){
   addLog('<b>انطلاق الموسم '+S.seasonNumber+' ('+esc(yearTheme(S.seasonNumber))+'):</b> انتقلت بنفس الشركة، المحفظة الشخصية، الطاقم، وذاكرة القرارات. ضغوط السوق وتكاليفه ارتفعت تدريجيًا عن الموسم السابق.','good');
   showModal(stageModalHtml(S.absoluteQuarter,
     '<div class="verdict">تم الانتقال للموسم '+S.seasonNumber+' بنجاح مع الحفاظ الكامل على سجل الموسم '+prevSeason+' وكافة الأصول والعلاقات.</div>'));
+  setSpeed(1); // Season 2+ auto-flows at 1× once the intro modal closes
   pauseForModal();
   bindFocusButtons();
   renderAll();
@@ -2429,7 +2430,7 @@ function restoreSave(){
   worldInfoHtml='<b>رجعنا لمسيرتك المحفوظة.</b> الموسم '+seasonNumber()+' · يوم '+S.day+' في '+esc(sceneLabel(env.currentScene))
     +'، وكاش الشركة '+fmtK(S.cash)+'. '+esc(boardStatusText());
   renderAll();
-  setSpeed(0);
+  setSpeed(1); // resumed saves auto-flow at 1×; modal gates pause automatically
   window.scrollTo(0,0);
   persistSave(true); /* writes the migrated envelope back */
   var term=terminalReason();
