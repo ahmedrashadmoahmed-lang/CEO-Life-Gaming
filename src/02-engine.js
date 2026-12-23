@@ -1552,7 +1552,18 @@ window.buildPlaytestReport = buildPlaytestReport;
 window.copyPlaytestReport = copyPlaytestReport;
 
 
-/* ============================ STAGE & SEASON ENGINE ============================ */
+/* ============================ STAGE & SEASON ENGINE ============================
+   Post-Season-1 quarter rule (explicit split between progression & operating cadence):
+   - absoluteQuarter (1, 2, ...; wraps STAGES mod 40):
+       Drives cross-season narrative progression and board scheduling:
+       stageData() title/scene/pressures/theories, goalProgress(), roadmap display,
+       and board review schedule (scheduledDay = absoluteQuarter * 90: 90, 180, ..., 450, ...).
+   - quarterInSeason (1..4 repeating each 360-day season) + seasonEconomyProfile(seasonNumber):
+       Drives repeating annual operating cadence and economy multipliers:
+       stageMods() uses calibrated STAGES[0..3][8] (because STAGES[4+] often carry null mods)
+       multiplied by seasonEconomyProfile(), moneyScale(), spawnDecision() filtering
+       (DECISIONS tagged 1..4 until Slice 4), beginStage() macro cycle amplitude,
+       board trust drift, and HUD quarter/month display. */
 function seasonOfDay(day){ return Math.max(1, Math.floor((Math.max(1, day) - 1) / 360) + 1); }
 function dayInSeasonOf(day){ return ((Math.max(1, day) - 1) % 360) + 1; }
 function absoluteQuarterOfDay(day){ return Math.max(1, Math.floor((Math.max(1, day) - 1) / 90) + 1); }
