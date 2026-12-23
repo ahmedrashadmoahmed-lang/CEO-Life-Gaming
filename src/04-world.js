@@ -638,11 +638,13 @@ function makeSkyTexture(band) {
     ctx.beginPath(); ctx.arc(392, 92, 22, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#0f172b';
     ctx.beginPath(); ctx.arc(383, 86, 19, 0, Math.PI * 2); ctx.fill();
-    // Deterministic stars using visual-only PRNG
+    // Deterministic scattered stars (hashed indices; zero diagonal banding, zero sim RNG)
     for (var si = 0; si < 56; si++) {
-      var sx = ((si * 97 + 31) % 490) + 11;
-      var sy = ((si * 53 + 17) % 270) + 12;
-      var sr = (si % 5 === 0) ? 2.1 : (si % 3 === 0 ? 1.5 : 1.0);
+      var hx = ((si + 1) * 2654435761) >>> 0;
+      var hy = (((si + 1) * 1597334677) + 1013904223) >>> 0;
+      var sx = (hx % 488) + 12;
+      var sy = (hy % 256) + 14;
+      var sr = (si % 7 === 0) ? 2.0 : (si % 3 === 0 ? 1.4 : 0.9);
       ctx.fillStyle = si % 4 === 0 ? 'rgba(255,244,210,0.88)' : 'rgba(220,234,255,0.72)';
       ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
     }

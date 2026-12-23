@@ -822,22 +822,24 @@
     transform: translateY(-110%);
   }
 
-  /* Toast docked cleanly at top-center, click-to-dismiss, never blocking bottom decision buttons */
+  /* Toast docked cleanly as a slim pill floating below the top HUD inside open sky space */
   #toast{
+    top: calc(96px + env(safe-area-inset-top, 0px)) !important;
     bottom: auto !important;
-    top: calc(12px + env(safe-area-inset-top, 0px)) !important;
     left: 50% !important;
     right: auto !important;
     inset-inline-start: auto !important;
-    transform: translateX(-50%) translateY(-12px) !important;
+    transform: translateX(-50%) translateY(-8px) !important;
     pointer-events: none;
     cursor: pointer;
-    padding: 9px 16px;
-    font-size: .86rem;
-    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: .72rem;
+    line-height: 1.3;
+    text-align: center;
+    border-radius: 12px;
     border-color: rgba(224,163,62,.45);
-    box-shadow: 0 12px 28px rgba(0,0,0,.48);
-    max-width: min(92vw, 440px);
+    box-shadow: 0 10px 24px rgba(0,0,0,.42);
+    max-width: min(88vw, 340px);
     z-index: 90;
   }
   #toast.show{
@@ -1345,16 +1347,18 @@
     flex-wrap: nowrap;
   }
   #game .world-clock{
-    padding: 2px 6px;
-    gap: 4px;
+    padding: 2px 7px;
+    gap: 2px;
     flex-direction: column;
     align-items: flex-start;
     border-radius: 7px;
     line-height: 1.15;
+    flex-shrink: 0;
   }
-  #game .world-clock .wc-time b{ font-size: .72rem; }
-  #game .world-clock .wc-light{ font-size: .62rem; padding: 0 5px; }
-  #game .world-clock .wc-meta{ font-size: .62rem; flex-direction: row; gap: 4px; }
+  #game .world-clock .wc-time{ display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  #game .world-clock .wc-time b{ font-size: .7rem; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
+  #game .world-clock .wc-light{ font-size: .6rem; padding: 0 4px; white-space: nowrap; }
+  #game .world-clock .wc-meta{ font-size: .6rem; flex-direction: row; gap: 4px; white-space: nowrap; }
   #game .world-clock .wc-meta .place{ display: none; }
   #game .world-hud{ flex: none; order: 0; min-width: 0; }
   #game .hud-meters{ grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
@@ -1522,8 +1526,8 @@
     gap: 4px;
   }
   #game .life-action, #game .opt{
-    padding: 6px 9px;
-    min-height: 36px;
+    padding: 4px 8px;
+    min-height: 31px;
     border-radius: 8px;
     line-height: 1.25;
     box-shadow: none;
@@ -1589,13 +1593,13 @@
   #game .quiet-day-bar{ padding: 5px 8px; margin-bottom: 5px; gap: 6px; border-radius: 8px; }
   #game .quiet-day-bar span{ font-size: .66rem; line-height: 1.25; }
   #game .quiet-day-bar .btn{ min-height: 28px; padding: 3px 8px; font-size: .68rem; }
-  #game .night-panel{ margin: 0; padding: 7px 9px; border-radius: 10px; }
-  #game .night-panel h3{ margin: 0 0 3px; font-size: .78rem; }
-  #game .night-panel p{ margin: 0 0 5px; font-size: .68rem; line-height: 1.35; }
-  #game .night-panel .recap{ grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
-  #game .night-panel .recap div{ padding: 3px 6px; font-size: .62rem; line-height: 1.25; }
-  #game .night-panel .recap b{ font-size: .68rem; }
-  #game .sleep-btn{ min-height: 36px; padding: 6px 10px; font-size: .76rem; }
+  #game .night-panel{ margin: 0; padding: 5px 8px; border-radius: 9px; }
+  #game .night-panel h3{ margin: 0 0 2px; font-size: .74rem; line-height: 1.2; }
+  #game .night-panel p{ margin: 0 0 3px; font-size: .63rem; line-height: 1.2; }
+  #game .night-panel .recap{ grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-bottom: 4px; }
+  #game .night-panel .recap div{ padding: 2px 5px; font-size: .58rem; line-height: 1.18; }
+  #game .night-panel .recap b{ font-size: .64rem; }
+  #game .sleep-btn{ min-height: 32px; padding: 4px 10px; font-size: .74rem; }
 
   /* Compact Bottom Drawer Trigger Bar */
   .drawer-bar{
