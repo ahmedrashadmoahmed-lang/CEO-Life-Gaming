@@ -76,8 +76,25 @@ function setSpeed(v){
   if(timer){ clearInterval(timer); timer=null; }
   if(v>0 && S && !S.over){
     timer=setInterval(function(){
-      if(!S || S.over || S.scenario || modalOpen || sectorWalk) return;
-      if(S.life.phase==='work'){ advanceTime(v===1?.5:v===6?1.5:4); renderAll(); }
+      if(!S || S.over || S.awaitingSeasonTransition || S.scenario || modalOpen) return;
+      if(S.life.phase==='work'){
+        var boardDue = (typeof isBoardReviewDue === 'function') && isBoardReviewDue();
+        if(boardDue){
+          if(!presentInSector('ceo')) { goSector('ceo', true); }
+          return; // wait without forcing speed=0
+        }
+        if(S.inbox && S.inbox.length){
+          var sorted = S.inbox.slice().sort(function(a,b){ return eventPriority(b) - eventPriority(a); });
+          var targetSec = sectorOfDept(sorted[0].dept);
+          if(!presentInSector(targetSec)){
+            goSector(targetSec, true);
+            return;
+          }
+          return; // decision awaits player in active room; speed stays enabled
+        }
+        advanceTime(v===1?.5:v===6?1.5:3);
+        renderAll();
+      }
     }, 1000);
   }
 }
