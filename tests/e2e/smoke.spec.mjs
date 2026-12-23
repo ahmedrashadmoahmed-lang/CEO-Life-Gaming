@@ -16,8 +16,14 @@ const VIEWPORTS = [
   { name: 'desktop-1366x768', width: 1366, height: 768, isMobile: false, hasTouch: false }
 ];
 
+// Slice 1 Axe baseline gate: fails on any critical or serious violation.
+// #companyStrip scrollable-region-focusable (serious) was fixed in Slice 1.
+// The remaining 3 moderate structural rules (landmark-one-main, page-has-heading-one,
+// region) are documented baseline debt deferred to Slice 2's 100dvh app shell refactor.
+const AXE_BASELINE_MAX = { critical: 0, serious: 0 };
+
 for (const vp of VIEWPORTS) {
-  test(`Slice 1 smoke & Axe baseline (${vp.name})`, async ({ browser }) => {
+  test(`Slice 1 smoke & Axe baseline gate (${vp.name})`, async ({ browser }) => {
     const context = await browser.newContext({
       viewport: { width: vp.width, height: vp.height },
       isMobile: vp.isMobile,
@@ -73,11 +79,13 @@ for (const vp of VIEWPORTS) {
       byImpact[v.impact || 'minor'] = (byImpact[v.impact || 'minor'] || 0) + 1;
     }
     console.log(
-      `AXE_BASELINE [${vp.name}]: scrollH=${gameState.scrollHeight}/${gameState.innerHeight} `
+      `AXE_BASELINE_GATE [${vp.name}]: scrollH_measurement_only=${gameState.scrollHeight}/${gameState.innerHeight} `
       + `violations=${JSON.stringify(byImpact)} `
       + `rules=${axeResults.violations.map(v => `${v.id}(${v.impact}:${v.nodes.length})`).join(', ') || 'none'}`
     );
 
+    expect(byImpact.critical, `Axe critical violations on ${vp.name}`).toBeLessThanOrEqual(AXE_BASELINE_MAX.critical);
+    expect(byImpact.serious, `Axe serious violations on ${vp.name}`).toBeLessThanOrEqual(AXE_BASELINE_MAX.serious);
     expect(errors).toEqual([]);
     await context.close();
   });
