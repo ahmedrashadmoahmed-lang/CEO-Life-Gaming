@@ -521,6 +521,49 @@ true;
   }
   assert(detOk, 'Two runs with the same explicit seed match 100% across all metrics & rngState');
 
+  // Visual RNG isolation check: repeated NPC, bubble, and confetti calls must not perturb S.rngState or run outcome.
+  await sim.evaluate('__v3bot.setFast(false)');
+  const visSnap = JSON.parse(await sim.evaluate(`(function(){
+    clearSave(true);
+    selectedDiff = DIFFS[1];
+    document.getElementById('companyName').value = 'Bot Co';
+    newGame(424242);
+    var beforeRng = S.rngState;
+    var beforeVisRng = visualRngState;
+    for (var i = 0; i < 60; i++) makeNpc('worker', 10, 10);
+    for (var j = 0; j < 15; j++) celebrate(100, 100, 'test');
+    for (var k = 0; k < 60; k++) {
+      WORLD.t += 20;
+      WORLD.nextBubble = 0;
+      WORLD.bubble.until = 0;
+      updateWorld(0.05);
+    }
+    var afterRng = S.rngState;
+    var afterVisRng = visualRngState;
+    return JSON.stringify({ beforeRng: beforeRng, afterRng: afterRng, rngUnchanged: beforeRng === afterRng, visMoved: beforeVisRng !== afterVisRng });
+  })()`));
+  await sim.evaluate('__v3bot.setFast(true)');
+  const visRun = JSON.parse(await sim.evaluate(`(function(){
+    var baseRun = __v3bot.run(424242, 'balanced', 1);
+    var origTickDay = window.tickDay;
+    var visDuringRun = null;
+    try {
+      window.tickDay = function(){
+        for (var vi = 0; vi < 5; vi++) makeNpc('worker', 5, 5);
+        WORLD.t += 20; WORLD.nextBubble = 0; WORLD.bubble.until = 0; updateWorld(0.05);
+        return origTickDay();
+      };
+      visDuringRun = __v3bot.run(424242, 'balanced', 1);
+    } finally {
+      window.tickDay = origTickDay;
+    }
+    var keys = ['finalDay', 'cash', 'debt', 'val', 'life', 'endingId', 'decisions', 'burnouts', 'rngState'];
+    var runMatch = keys.every(function(m){ return baseRun[m] === visDuringRun[m]; });
+    return JSON.stringify({ runMatch: runMatch, baseRngEnd: baseRun.rngState, visRngEnd: visDuringRun.rngState });
+  })()`));
+  assert(visSnap.rngUnchanged && visSnap.visMoved, `Visual-only calls (60 NPCs + 15 real celebrates + 60 bubbles) advance visualRngState without changing S.rngState (${visSnap.beforeRng} === ${visSnap.afterRng}, visMoved=${visSnap.visMoved})`);
+  assert(visRun.runMatch, `Full Season 1 run outcome identical with per-day injected NPC/bubble calls (rngState=${visRun.baseRngEnd} === ${visRun.visRngEnd})`);
+
   console.log('\n=== PART 2B: Season 1 Automated Balance Gate (300 runs / strategy = 2,700 runs) ===');
   const strats = ['balanced', 'disciplined', 'cash', 'soft', 'workaholic', 'random', 'first', 'last', 'ignore'];
   const N = 300;

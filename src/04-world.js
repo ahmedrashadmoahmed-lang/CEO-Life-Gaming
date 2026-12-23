@@ -21,6 +21,19 @@ var WORLD = {
   three: null
 };
 
+/* Dedicated deterministic PRNG for visual-only NPCs, bubbles, confetti, and
+   particles so frame timing never perturbs the simulation stream S.rngState. */
+var visualRngState = 20261221;
+function nextVisualRand() {
+  visualRngState = (visualRngState + 0x6D2B79F5) | 0;
+  var t = visualRngState;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function visualRnd(a, b) { return a + nextVisualRand() * (b - a); }
+function visualPick(arr) { return arr[Math.floor(nextVisualRand() * arr.length)]; }
+
 var SKIN = ['#e0aa7e', '#c98a5e', '#a96b43', '#e8b48c'];
 var HAIR = ['#171310', '#2b2118', '#4a2c1a', '#0f0d0b'];
 var SHIRTS = ['#3b82c4', '#2e8b6e', '#c45b3b', '#7a5fb0', '#c9a227', '#4a6b8a', '#b04a6e', '#5b8a3b'];
@@ -62,8 +75,8 @@ function setAvatarTarget(place, instant) {
   setCityAvatarTarget(place, instant);
 }
 function makeNpc(kind, x, y, extra) {
-  var n = { kind: kind, x: x, y: y, tx: x, ty: y, pause: rnd(0, 2), speed: rnd(26, 44), walk: rnd(0, 6), face: 1,
-    skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRTS), pants: pick(['#26324a', '#334155', '#3a3f4a', '#4a3b2c']) };
+  var n = { kind: kind, x: x, y: y, tx: x, ty: y, pause: visualRnd(0, 2), speed: visualRnd(26, 44), walk: visualRnd(0, 6), face: 1,
+    skin: visualPick(SKIN), hair: visualPick(HAIR), shirt: visualPick(SHIRTS), pants: visualPick(['#26324a', '#334155', '#3a3f4a', '#4a3b2c']) };
   if (extra) for (var k in extra) n[k] = extra[k];
   return n;
 }
@@ -1066,17 +1079,6 @@ function initWorld() {
   sayBubble('ما تتأخرش النهاردة، العشاء 7:30', 'avatar');
 }
 
-/* Dedicated deterministic PRNG for visual-only confetti/particles so frame
-   timing never perturbs the simulation stream S.rngState. */
-var visualRngState = 20261221;
-function nextVisualRand() {
-  visualRngState = (visualRngState + 0x6D2B79F5) | 0;
-  var t = visualRngState;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}
-
 function celebrate(x, y, text) {
   if (typeof SFX !== 'undefined') SFX.win();
   if (!S) return;
@@ -1218,8 +1220,8 @@ function updateWorld(dt) {
 
   // Periodic ambient bubble
   if (WORLD.t > WORLD.nextBubble && WORLD.t > WORLD.bubble.until) {
-    WORLD.nextBubble = WORLD.t + rnd(6.5, 11);
-    sayBubble(pick(bubblePool()), 'avatar');
+    WORLD.nextBubble = WORLD.t + visualRnd(6.5, 11);
+    sayBubble(visualPick(bubblePool()), 'avatar');
   }
 }
 
