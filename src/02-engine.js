@@ -653,7 +653,9 @@ function interveneEarly(id){
     }
   }
 }
-function moneyScale(){ return 0.22 * (1 + (quarterInSeason()-1)/10) * seasonEconomyProfile(seasonNumber()).moneyScaleMul; }
+// Slice 1 calibration (MF2G): moderate per-decision cash swing so operating P&L dominates
+// and random/cash runs maintain safety margins across both gate and independent seed sets.
+function moneyScale(){ return 0.14 * (1 + (quarterInSeason()-1)/10) * seasonEconomyProfile(seasonNumber()).moneyScaleMul; }
 function applyFx(fx, silent, negScale, exactMoney){
   if(!fx) return;
   var ms = exactMoney?1:moneyScale(), ns = negScale||1;
@@ -986,7 +988,8 @@ function dateOf(day){
   return {y:y,m:m,d:d};
 }
 function payroll(){ return S.employees * S.sector.wage; }
-function monthlyInterest(){ return S.debt * 0.042; }
+// Slice 1 calibration (MF2G): debt carry cost rewards disciplined debt repayment over debt-heavy play.
+function monthlyInterest(){ return S.debt * 0.046; }
 
 function tickDay(){
   if(!S || S.over || modalOpen) return null;
@@ -998,7 +1001,7 @@ function tickDay(){
   /* --- demand & revenue --- */
   var season = 1 + s.season * Math.sin((dt.m-1)/12*Math.PI*2 - 1.2);
   var priceEffect = Math.pow(1/S.price, 1.35);               // elasticity
-  var repEffect = .52 + S.rep/100*.72;
+  var repEffect = .80 + S.rep/100*.30;
   var mktEffect = 1 + S.marketing*.09;
   var compEffect = 1 - (S.competitor-45)/100*.55;
   var shareEffect = .85 + S.share/90;
@@ -1016,15 +1019,15 @@ function tickDay(){
   /* --- costs --- */
   // People/morale directly govern rework and site waste: motivated teams cut real COGS,
   // while squeezed/low-morale teams bleed money through delays, waste, and rework.
-  var peopleEff = clamp((S.morale - 50) / 100, -0.14, 0.36);
-  var cogs = revenue * s.cogs * (1.205 - S.quality/100*.28 - peopleEff*.24);
+  var peopleEff = clamp((S.morale - 50) / 100, 0.00, 0.12);
+  var cogs = revenue * s.cogs * (1.072 - S.quality/100*.16 - peopleEff*.06);
   var mktCost = S.marketing * s.baseRev * .028 / 30;
   var trainCost = S.training * S.employees * 55 / 30 * 10;
   var dailyCost = (cogs + mktCost + trainCost) * mods[1] * qm.cost * (S.focus==='quality'?1.04 : S.focus==='growth'?1.03 : S.focus==='people'?1.02 : 1);
 
   /* --- cash vs receivables: profit on paper != cash --- */
   // Satisfied clients, strong reputation, and motivated teams speed up certificate sign-off.
-  var trustCollectMul = clamp(0.87 + ((S.sat + S.rep + S.morale) / 300) * 0.36, 0.90, 1.24);
+  var trustCollectMul = clamp(1.03 + ((S.sat + S.rep + S.morale) / 300) * 0.14, 1.04, 1.17);
   var collectRate = 33/Math.max(7,s.recvDays*mods[3]*qm.recv) * trustCollectMul * (S.focus==='liquidity'?1.35:1); // stage + macro + trust + focus move collection speed
   var collected = S.receivables * collectRate/30 * rnd(.8,1.2);
   var cashSalesShare = s.recvDays<=14 ? .75 : .25;

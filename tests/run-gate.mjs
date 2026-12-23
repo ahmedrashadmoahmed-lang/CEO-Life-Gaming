@@ -288,6 +288,8 @@ window.__v3bot = (function(){
       sumCash+=r.cash; sumVal+=r.val; sumDays+=r.finalDay; sumLife+=r.life;
     }
     return {
+      completed: completed,
+      count: count,
       completedPct: Math.round(100*completed/count),
       legendaryPct: Math.round(100*(ends.legendary_ceo||0)/count),
       burnoutsAnyPct: Math.round(100*burnoutsAny/count),
@@ -573,7 +575,7 @@ true;
     summary[s] = r;
     console.log(
       s.padEnd(12),
-      'completed:', (r.completedPct + '%').padEnd(5),
+      'completed:', (r.completedPct + '% (' + r.completed + '/' + r.count + ')').padEnd(14),
       'legendary:', (r.legendaryPct + '%').padEnd(5),
       'burnout>=1:', (r.burnoutsAnyPct + '%').padEnd(5),
       'avgDay:', String(r.avgDay).padEnd(4),
@@ -603,7 +605,7 @@ true;
     s2Summary[s] = r;
     console.log(
       ('S2:' + s).padEnd(15),
-      'completed:', (r.completedPct + '%').padEnd(5),
+      'completed:', (r.completedPct + '% (' + r.completed + '/' + r.count + ')').padEnd(14),
       'legendary:', (r.legendaryPct + '%').padEnd(5),
       'burnout>=1:', (r.burnoutsAnyPct + '%').padEnd(5),
       'avgDay:', String(r.avgDay).padEnd(4),
