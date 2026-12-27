@@ -67,9 +67,12 @@ jobs:
             android/app/build/outputs/bundle/release/*.aab
 
   build-ios:
-    name: Verify iOS Xcode Build (macOS Cloud)
+    name: Verify iOS Xcode Build (macOS Cloud — deferred to Phase F)
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 20
+    # Ahmed directive: iOS build/signing is deferred to Phase F release;
+    # hosted macOS arm64 runner capacity cancellations must not mask green Web + Android CI.
+    continue-on-error: true
     needs: verify-web-and-ui
     steps:
       - uses: actions/checkout@v4
