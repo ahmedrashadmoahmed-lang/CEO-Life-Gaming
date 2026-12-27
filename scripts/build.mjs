@@ -60,6 +60,7 @@ async function main() {
     'src/01-data.js',
     'src/01b-story-pack.js',
     'src/01c-blue-line-bank.js',
+    'src/01d-ceo-personas.js',
     'src/02-engine.js',
     'src/03-ui.js',
     'src/04-world.js',
