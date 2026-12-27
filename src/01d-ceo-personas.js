@@ -19,14 +19,14 @@ var CEO_PERSONA_PROFILES = {
     lookIdx: 0,
     startMods: {
       cashDelta: 0, debtDelta: 0, trustDelta: 0, moraleDelta: 0,
-      repDelta: 0, satDelta: 0, qualityDelta: 2, shareDelta: -0.5,
+      repDelta: 0, satDelta: 0, qualityDelta: 0, shareDelta: 0,
       supplierDelta: 0, clientDelta: 0,
       personalCash: 95000, personalSavings: 0, personalDebt: 0,
       monthlySalary: 32000, monthlyFamilyExpenses: 22000, ownerInjectCap: 60000
     },
     simMods: {
-      demandMul: 0.99, cogsMul: 0.99, collectMul: 1.0, interestMul: 1.0,
-      volMul: 1.0, sitePaceMul: 1.04, dailyOverheadAdd: 0, workDrainAdd: 0.15,
+      demandMul: 1.0, cogsMul: 1.0, collectMul: 1.0, interestMul: 1.0,
+      volMul: 1.0, sitePaceMul: 1.0, dailyOverheadAdd: 0, workDrainAdd: 0.15,
       comminglingTrustMul: 1.0
     }
   },
@@ -43,15 +43,15 @@ var CEO_PERSONA_PROFILES = {
     pref: 'cash',
     lookIdx: 3,
     startMods: {
-      cashDelta: 35000, debtDelta: 0, trustDelta: -8, moraleDelta: -4,
-      repDelta: -2, satDelta: 0, qualityDelta: -2, shareDelta: 0,
+      cashDelta: 55000, debtDelta: 0, trustDelta: -6, moraleDelta: -3,
+      repDelta: -2, satDelta: 0, qualityDelta: -1, shareDelta: 0,
       supplierDelta: 0, clientDelta: 0,
       personalCash: 260000, personalSavings: 180000, personalDebt: 0,
       monthlySalary: 20000, monthlyFamilyExpenses: 24000, ownerInjectCap: 220000
     },
     simMods: {
-      demandMul: 1.0, cogsMul: 1.025, collectMul: 0.98, interestMul: 0.95,
-      volMul: 1.0, sitePaceMul: 0.97, dailyOverheadAdd: 0, workDrainAdd: 0,
+      demandMul: 1.0, cogsMul: 1.008, collectMul: 0.99, interestMul: 0.95,
+      volMul: 1.0, sitePaceMul: 0.99, dailyOverheadAdd: 0, workDrainAdd: 0,
       comminglingTrustMul: 1.25
     }
   },
@@ -75,8 +75,8 @@ var CEO_PERSONA_PROFILES = {
       monthlySalary: 34000, monthlyFamilyExpenses: 28000, ownerInjectCap: 80000
     },
     simMods: {
-      demandMul: 1.06, cogsMul: 1.01, collectMul: 1.07, interestMul: 1.0,
-      volMul: 1.0, sitePaceMul: 1.0, dailyOverheadAdd: 1100, workDrainAdd: 0.1,
+      demandMul: 1.08, cogsMul: 1.002, collectMul: 1.08, interestMul: 1.0,
+      volMul: 1.0, sitePaceMul: 1.0, dailyOverheadAdd: 350, workDrainAdd: 0.1,
       comminglingTrustMul: 1.15
     }
   },
@@ -93,14 +93,14 @@ var CEO_PERSONA_PROFILES = {
     pref: 'cash',
     lookIdx: 2,
     startMods: {
-      cashDelta: 10000, debtDelta: -40000, trustDelta: 8, moraleDelta: 0,
+      cashDelta: 0, debtDelta: -25000, trustDelta: 6, moraleDelta: 0,
       repDelta: 2, satDelta: 0, qualityDelta: 1, shareDelta: -1.5,
       supplierDelta: 2, clientDelta: 0,
       personalCash: 115000, personalSavings: 60000, personalDebt: 0,
       monthlySalary: 30000, monthlyFamilyExpenses: 20000, ownerInjectCap: 90000
     },
     simMods: {
-      demandMul: 0.94, cogsMul: 0.975, collectMul: 1.03, interestMul: 0.86,
+      demandMul: 0.94, cogsMul: 0.992, collectMul: 1.0, interestMul: 0.92,
       volMul: 0.92, sitePaceMul: 0.96, dailyOverheadAdd: 0, workDrainAdd: 0,
       comminglingTrustMul: 1.35
     }
@@ -118,15 +118,15 @@ var CEO_PERSONA_PROFILES = {
     pref: 'growth',
     lookIdx: 3,
     startMods: {
-      cashDelta: 25000, debtDelta: 85000, trustDelta: -5, moraleDelta: 2,
-      repDelta: 0, satDelta: 0, qualityDelta: -2, shareDelta: 2.0,
+      cashDelta: 45000, debtDelta: 35000, trustDelta: -4, moraleDelta: 2,
+      repDelta: 0, satDelta: 0, qualityDelta: -1, shareDelta: 2.0,
       supplierDelta: 0, clientDelta: 2,
       personalCash: 75000, personalSavings: 0, personalDebt: 40000,
       monthlySalary: 34000, monthlyFamilyExpenses: 24000, ownerInjectCap: 50000
     },
     simMods: {
-      demandMul: 1.10, cogsMul: 1.01, collectMul: 1.0, interestMul: 1.12,
-      volMul: 1.22, sitePaceMul: 1.04, dailyOverheadAdd: 400, workDrainAdd: 0.2,
+      demandMul: 1.12, cogsMul: 1.0, collectMul: 1.02, interestMul: 1.05,
+      volMul: 1.22, sitePaceMul: 1.04, dailyOverheadAdd: 0, workDrainAdd: 0.2,
       comminglingTrustMul: 1.1
     }
   },
@@ -181,19 +181,19 @@ var PERSONA_EVENTS = [
       {
         t: '«أفوّض سارة بالعزل وأراجع المستخلص فورًا.»', logic: 'تفويض وسيولة',
         outcome: 'توقّع المستخلص بالموعد وسارة أدارت العزل بثقة.',
-        fx: { cash: 45000, trust: 3, quality: -2 },
+        fx: { cash: 45000, trust: 4, quality: -5 },
         later: { days: 22, fx: { morale: 3 }, msg: 'تفويضك رفع استقلالية فريق الموقع.' }
       },
       {
         t: '«أكمّل مراجعة العزل وأأجل المستخلص لبكرة.»', logic: 'جودة مقابل سيولة',
         outcome: 'العزل طلع ممتاز لكن العميل أجّل الصرف أسبوعًا.',
-        fx: { quality: 5, cash: -28000 },
+        fx: { quality: 5, trust: 2, cash: -34000 },
         later: { days: 20, fx: { rep: 2 }, msg: 'الجودة منعت ملاحظات الاستشاري لاحقًا.' }
       },
       {
         t: '«أقسّم الوقت مع كريم ونغلق الملفين الليلة.»', logic: 'موازنة بجهد شخصي',
         outcome: 'أغلقتم البندين لكن الإرهاق ظهر على ملامحك.',
-        fx: { cash: 18000, quality: 2, energy: -8, stress: 5 },
+        fx: { cash: 20000, quality: 2, energy: -3, stress: 2 },
         later: { days: 18, fx: { morale: -2 }, msg: 'تكرار السهر ضغط على طاقة الفريق.' }
       }
     ]
@@ -239,19 +239,19 @@ var PERSONA_EVENTS = [
       {
         t: '«أعلن وقف الضخ غير الموثق وأربط الصرف بالأداء.»', logic: 'حوكمة وشرعية',
         outcome: 'الفريق تفاجأ ثم احترم الجدية، لكن السيولة ضاقت.',
-        fx: { trust: 6, morale: 2, cash: -32000 },
+        fx: { trust: 6, morale: 2, cash: -44000 },
         later: { days: 24, fx: { rep: 3 }, msg: 'الالتزام بالميزانية حسّن تقييم المراجع.' }
       },
       {
         t: '«أوثق قرض مساهم رسمي بفائدة سوقية معلنة.»', logic: 'شفافية مالية',
         outcome: 'أ. شريف وثّق العقد والمجلس تحفظ على زيادة الدين.',
-        fx: { cash: 48000, trust: -4, debt: 20000 },
+        fx: { cash: 68000, trust: 3, debt: 60000 },
         later: { days: 28, fx: { cash: -18000 }, msg: 'سداد قسط قرض المساهم ظهر في الدفاتر.' }
       },
       {
         t: '«أجمع الفريق وأعرض خطة تشغيل بتكلفة مضبوطة.»', logic: 'قيادة بالموقف',
         outcome: 'اللقاء هدأ الهمس لكن التنفيذ ضغط على وقتك.',
-        fx: { morale: 4, trust: 2, energy: -7, stress: 5 },
+        fx: { morale: 4, trust: 2, energy: -4, stress: 3 },
         later: { days: 20, fx: { quality: 2 }, msg: 'الشفافية رفعت التزام مشرفي المواقع.' }
       }
     ]
@@ -325,19 +325,19 @@ var PERSONA_EVENTS = [
       {
         t: '«نرفض الخصم الخاص ونعتمد خصم حجم رسمي.»', logic: 'شفافية تعاقدية',
         outcome: 'المستخلص تأخر قليلًا لكن عقدك صار محميًا.',
-        fx: { trust: 6, rep: 4, cash: -36000 },
+        fx: { trust: 5, rep: 3, cash: -48000 },
         later: { days: 28, fx: { trust: 3 }, msg: 'لجنة المراجعة أشادت بسلامة ملف الشركة.' }
       },
       {
         t: '«نقبل خصمًا سريعًا مقابل تحصيل فوري 100%.»', logic: 'سيولة عاجلة',
         outcome: 'الكاش دخل أسرع لكن هامش الربح والمصداقية تراجعا.',
-        fx: { cash: 55000, rep: -5, trust: -5 },
+        fx: { cash: 75000, rep: 2, trust: -4, sat: -3 },
         later: { days: 25, fx: { rep: -3 }, msg: 'منافسون سربوا شروط الخصم لعملاء آخرين.' }
       },
       {
         t: '«نحول التفاوض لملف تعاقدي رسمي مع القانونية.»', logic: 'إجراء محايد',
         outcome: 'الطرفان هدأا لكن المفاوضات استهلكت وقتًا وطاقة.',
-        fx: { trust: 2, cash: -18000, stress: 5 },
+        fx: { trust: 2, rep: 1, cash: -18000, stress: 2 },
         later: { days: 24, fx: { cash: 22000 }, msg: 'التحصيل انتظم على جدول مكتوب.' }
       }
     ]
@@ -355,19 +355,19 @@ var PERSONA_EVENTS = [
       {
         t: '«نقدّم العرض بمقدم 25% يغطي البداية.»', logic: 'نمو متحوّط',
         outcome: 'دخلنا المنافسة بشروط آمنة وتكلفة إعداد عاجلة.',
-        fx: { cash: -24000, rep: 3, sat: 2 },
+        fx: { cash: -26000, rep: 3, sat: 2 },
         later: { days: 28, fx: { cash: 56000 }, msg: 'الفوز بالمناقصة رفع تدفقات الربع التالي.' }
       },
       {
         t: '«نؤجلها لحين ارتفاع الكاش لحد الأمان.»', logic: 'تحوط كامل',
         outcome: 'السيولة بقيت مرتاحة والمنافس أخذ العميل.',
-        fx: { cash: 18000, trust: 3, rep: -4 },
+        fx: { cash: 24000, trust: 4, rep: -5 },
         later: { days: 25, fx: { sat: -3 }, msg: 'فقدان المناقصة قلل حصتنا في السوق.' }
       },
       {
         t: '«ندخل شراكة جزئية مع مقاول لتقاسم المخاطر.»', logic: 'تنويع مخاطر',
         outcome: 'المخاطرة هبطت لكن التنسيق ضغط على فريقنا.',
-        fx: { cash: -14000, trust: 2, morale: -2 },
+        fx: { cash: -12000, trust: 2, morale: -1 },
         later: { days: 24, fx: { cash: 26000 }, msg: 'الشراكة حققت هامشًا معتدلًا بلا ضغط.' }
       }
     ]
@@ -383,19 +383,19 @@ var PERSONA_EVENTS = [
       {
         t: '«نعتمد سلفة موقع بسقف ومراجعة شهرية.»', logic: 'ثقة مع ضوابط',
         outcome: 'الإيقاع تحسّن فورًا وتحملت احتمال هدر محدود.',
-        fx: { morale: 5, quality: 3, cash: -24000 },
+        fx: { morale: 5, quality: 3, cash: -48000 },
         later: { days: 22, fx: { cash: 16000 }, msg: 'سرعة التوريد وفرت أيام تعطل بالموقع.' }
       },
       {
         t: '«نحافظ على الاعتماد المسبق لمنع أي تسريب.»', logic: 'انضباط صرف',
         outcome: 'الخزينة ثابتة لكن المعنويات وتقدم الموقع تراجعا.',
-        fx: { cash: 22000, trust: 2, morale: -5 },
+        fx: { cash: 32000, trust: 3, morale: -3 },
         later: { days: 20, fx: { quality: -3 }, msg: 'تأخير الاعتماد سبّب توقفات متكررة.' }
       },
       {
         t: '«نرفع السقف للمشاريع الحرجة فقط بحدود واضحة.»', logic: 'مرونة انتقائية',
         outcome: 'خف الضغط عن المواقع الكبيرة بتكلفة متابعة إضافية.',
-        fx: { morale: 3, cash: -12000, stress: 4 },
+        fx: { morale: 3, cash: -10000, stress: 2 },
         later: { days: 18, fx: { trust: 2 }, msg: 'التوازن أرضى الفريق والمراجع معًا.' }
       }
     ]
