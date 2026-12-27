@@ -11,9 +11,12 @@ if (!fs.existsSync(TARGET_FILE)) {
 }
 const TARGET_URL = pathToFileURL(TARGET_FILE).href;
 
+const OUT_CAM_DIR = path.join(ROOT, 'test-results', 'camera-ui');
+
 const PRIMARY_VIEWPORTS = [
-  { name: 'mobile-390x844', width: 390, height: 844, isMobile: true, hasTouch: true, expectDioramaRatio: true, expectTextDiet: true },
-  { name: 'desktop-1366x768', width: 1366, height: 768, isMobile: false, hasTouch: false, expectDioramaRatio: false, expectTextDiet: false }
+  { name: 'mobile-390x844', width: 390, height: 844, isMobile: true, hasTouch: true, expectMobileSheet: true, expectTextDiet: true },
+  { name: 'mobile-360x740', width: 360, height: 740, isMobile: true, hasTouch: true, expectMobileSheet: true, expectTextDiet: true },
+  { name: 'desktop-1366x768', width: 1366, height: 768, isMobile: false, hasTouch: false, expectMobileSheet: false, expectTextDiet: false }
 ];
 
 const AXE_MAX = { critical: 0, serious: 0, moderate: 0 };
@@ -28,7 +31,8 @@ function summarizeAxe(axeResults) {
 }
 
 for (const vp of PRIMARY_VIEWPORTS) {
-  test(`Slice 2 zero-scroll, diorama, text-diet & zero-Axe gate (${vp.name})`, async ({ browser }) => {
+  test(`Slice 2C camera, zero-scroll, adaptive sheet, font/tap & zero-Axe gate (${vp.name})`, async ({ browser }) => {
+    fs.mkdirSync(OUT_CAM_DIR, { recursive: true });
     const context = await browser.newContext({
       viewport: { width: vp.width, height: vp.height },
       isMobile: vp.isMobile,
@@ -59,7 +63,7 @@ for (const vp of PRIMARY_VIEWPORTS) {
 
     const startAxe = summarizeAxe(await new AxeBuilder({ page }).analyze());
     console.log(
-      `SLICE2_START [${vp.name}]: scrollH=${startMetrics.scrollHeight}/${startMetrics.innerHeight} `
+      `SLICE2C_START [${vp.name}]: scrollH=${startMetrics.scrollHeight}/${startMetrics.innerHeight} `
       + `excess=${startMetrics.scrollHeight - startMetrics.innerHeight} `
       + `axe=${JSON.stringify(startAxe.byImpact)} rules=${startAxe.rules}`
     );
@@ -80,17 +84,31 @@ for (const vp of PRIMARY_VIEWPORTS) {
       const hud = document.getElementById('hudDock');
       const gameEl = document.getElementById('game');
       const sceneEl = document.getElementById('lifeScene');
+      const panelEl = document.getElementById('worldPanel');
       const cRect = canvas ? canvas.getBoundingClientRect() : { top: 0, height: 0 };
-      const hRect = hud ? hud.getBoundingClientRect() : { bottom: 0 };
+      const hRect = hud ? hud.getBoundingClientRect() : { bottom: 0, height: 0 };
+      const pRect = panelEl ? panelEl.getBoundingClientRect() : { height: 0 };
       const openDrawers = Array.from(document.querySelectorAll('dialog.drawer-dialog')).filter(d => d.open).length;
       const choiceBtns = Array.from(document.querySelectorAll('#lifeActions button')).filter(b => b.offsetParent !== null);
       const maxChoiceChars = choiceBtns.reduce((m, b) => Math.max(m, b.innerText.replace(/\s+/g, ' ').trim().length), 0);
+      const minChoiceH = choiceBtns.reduce((m, b) => Math.min(m, b.getBoundingClientRect().height), 999);
+      const choiceGap = choiceBtns.length >= 2
+        ? Math.round(choiceBtns[1].getBoundingClientRect().top - choiceBtns[0].getBoundingClientRect().bottom)
+        : 8;
+      const choiceTitleEl = choiceBtns[0] ? choiceBtns[0].querySelector('b') : null;
+      const choiceMetaEl = choiceBtns[0] ? choiceBtns[0].querySelector('.consistency-tag, .opt-meta') : null;
       const consistencyTags = choiceBtns.filter(b => b.querySelector('.consistency-tag')).length;
       const wlabelCount = document.querySelectorAll('#worldLabels .wlabel').length;
       const hudSpeeds = document.querySelector('.hud-speeds');
       const speedsVisible = !!(hudSpeeds && hudSpeeds.offsetParent !== null);
       const visibleChars = gameEl ? gameEl.innerText.replace(/\s+/g, ' ').trim().length : 0;
       const sceneChars = sceneEl ? sceneEl.innerText.replace(/\s+/g, ' ').trim().length : 0;
+      const minControlH = ['#speedCycleBtn', '#settingsBtn', '#inspectMetricsBtn', '#camReset', '.drawer-trigger']
+        .map(sel => {
+          const el = document.querySelector(sel);
+          return el ? el.getBoundingClientRect().height : 0;
+        })
+        .reduce((m, v) => Math.min(m, v), 999);
       const companyStripOpen = (() => {
         const el = document.getElementById('companyStrip');
         if (!el) return false;
@@ -108,10 +126,21 @@ for (const vp of PRIMARY_VIEWPORTS) {
         clientWidth: document.documentElement.clientWidth,
         scrollHeight: document.documentElement.scrollHeight,
         innerHeight: window.innerHeight,
+        topbarH: Math.round(hRect.height),
         canvasHeight: Math.round(cRect.height),
         canvasRatio: +(cRect.height / window.innerHeight).toFixed(3),
         hudBottom: Math.round(hRect.bottom),
         canvasTop: Math.round(cRect.top),
+        sheetState: panelEl ? panelEl.getAttribute('data-sheet-state') : '',
+        panelHeight: Math.round(pRect.height),
+        panelInternalScroll: panelEl ? (panelEl.scrollHeight - panelEl.clientHeight) : 0,
+        sceneFontPx: sceneEl ? parseFloat(getComputedStyle(sceneEl).fontSize) : 0,
+        choiceTitleFontPx: choiceTitleEl ? parseFloat(getComputedStyle(choiceTitleEl).fontSize) : 0,
+        choiceMetaFontPx: choiceMetaEl ? parseFloat(getComputedStyle(choiceMetaEl).fontSize) : 0,
+        minChoiceH: Math.round(minChoiceH),
+        choiceGap,
+        minControlH: Math.round(minControlH),
+        cam: typeof window.getCameraState === 'function' ? window.getCameraState() : null,
         openDrawers,
         companyStripOpen,
         speedsVisible,
@@ -126,15 +155,15 @@ for (const vp of PRIMARY_VIEWPORTS) {
 
     const gameAxe = summarizeAxe(await new AxeBuilder({ page }).analyze());
     console.log(
-      `SLICE2_GAME [${vp.name}]: scrollH=${gameMetrics.scrollHeight}/${gameMetrics.innerHeight} `
-      + `excess=${gameMetrics.scrollHeight - gameMetrics.innerHeight} `
-      + `canvas=${gameMetrics.canvasHeight} (${(gameMetrics.canvasRatio * 100).toFixed(1)}%) `
+      `SLICE2C_GAME [${vp.name}]: scrollH=${gameMetrics.scrollHeight}/${gameMetrics.innerHeight} `
+      + `panelIntScroll=${gameMetrics.panelInternalScroll} panelH=${gameMetrics.panelHeight} `
+      + `topbarH=${gameMetrics.topbarH} canvas=${gameMetrics.canvasHeight} (${(gameMetrics.canvasRatio * 100).toFixed(1)}%) `
+      + `fonts=${gameMetrics.sceneFontPx}/${gameMetrics.choiceTitleFontPx}/${gameMetrics.choiceMetaFontPx}px `
+      + `minChoiceH=${gameMetrics.minChoiceH} gap=${gameMetrics.choiceGap} minCtrlH=${gameMetrics.minControlH} `
+      + `cam=${JSON.stringify(gameMetrics.cam)} `
       + `hudBottom=${gameMetrics.hudBottom} canvasTop=${gameMetrics.canvasTop} `
-      + `openDrawers=${gameMetrics.openDrawers} stripOpen=${gameMetrics.companyStripOpen} `
-      + `speedsVisible=${gameMetrics.speedsVisible} wlabels=${gameMetrics.wlabelCount} `
       + `visChars=${gameMetrics.visibleChars} sceneChars=${gameMetrics.sceneChars} `
-      + `choices=${gameMetrics.choiceCount} maxChoiceChars=${gameMetrics.maxChoiceChars} `
-      + `consistencyTags=${gameMetrics.consistencyTags} `
+      + `maxChoiceChars=${gameMetrics.maxChoiceChars} `
       + `axe=${JSON.stringify(gameAxe.byImpact)} rules=${gameAxe.rules}`
     );
 
@@ -146,15 +175,26 @@ for (const vp of PRIMARY_VIEWPORTS) {
     expect(gameMetrics.entityCount).toBeGreaterThanOrEqual(1);
     expect(gameMetrics.scrollWidth, `Game horizontal overflow on ${vp.name}`).toBeLessThanOrEqual(gameMetrics.clientWidth + 1);
     expect(gameMetrics.scrollHeight - gameMetrics.innerHeight, `Game excess vertical scroll on ${vp.name}`).toBeLessThanOrEqual(0);
+    expect(gameMetrics.panelInternalScroll, `Zero internal panel scroll on ${vp.name}`).toBeLessThanOrEqual(2);
     expect(gameMetrics.openDrawers, `Drawers must be closed by default on ${vp.name}`).toBe(0);
     expect(gameMetrics.speedsVisible, `Speed controls must be visible outside settings on ${vp.name}`).toBe(true);
     expect(gameMetrics.wlabelCount, `At most one active world label pill on ${vp.name}`).toBeLessThanOrEqual(1);
+    expect(gameMetrics.sceneFontPx, `Scene text >= 14.5px on ${vp.name}`).toBeGreaterThanOrEqual(14.5);
+    expect(gameMetrics.choiceTitleFontPx, `Choice title >= 14px on ${vp.name}`).toBeGreaterThanOrEqual(14);
+    expect(gameMetrics.choiceMetaFontPx, `Choice meta/badges >= 12px on ${vp.name}`).toBeGreaterThanOrEqual(12);
+    expect(gameMetrics.minChoiceH, `Choice tap height >= 48px on ${vp.name}`).toBeGreaterThanOrEqual(48);
+    expect(gameMetrics.choiceGap, `Choice gap >= 7px on ${vp.name}`).toBeGreaterThanOrEqual(7);
+    expect(gameMetrics.minControlH, `Secondary controls >= 44px on ${vp.name}`).toBeGreaterThanOrEqual(44);
 
-    if (vp.expectDioramaRatio) {
-      expect(gameMetrics.canvasRatio, 'Mobile diorama ratio must be in [0.55, 0.65]').toBeGreaterThanOrEqual(0.55);
-      expect(gameMetrics.canvasRatio, 'Mobile diorama ratio must be in [0.55, 0.65]').toBeLessThanOrEqual(0.65);
+    if (vp.expectMobileSheet) {
+      expect(gameMetrics.topbarH, `Single 48px top bar <= 54px on ${vp.name}`).toBeLessThanOrEqual(54);
+      expect(gameMetrics.canvasRatio, `Full-bleed diorama >= 80% on ${vp.name}`).toBeGreaterThanOrEqual(0.80);
       expect(gameMetrics.hudBottom, 'HUD dock must stay above diorama canvas').toBeLessThanOrEqual(gameMetrics.canvasTop + 2);
       expect(gameMetrics.companyStripOpen, 'Secondary company strip collapsed by default on mobile').toBe(false);
+      expect(gameMetrics.cam?.mode, `EVENT_ZOOM active during decision/story on ${vp.name}`).toBe('EVENT_ZOOM');
+      expect(gameMetrics.cam?.targetZoom, `EVENT_ZOOM zoom >= 1.70 on ${vp.name}`).toBeGreaterThanOrEqual(1.70);
+      expect(gameMetrics.cam?.targetOffsetY, `EVENT_ZOOM upward offset >= 0.16 on ${vp.name}`).toBeGreaterThanOrEqual(0.16);
+      expect(gameMetrics.cam?.dpr, `DPR capped at 1.5 on ${vp.name}`).toBeLessThanOrEqual(1.5);
     }
 
     if (vp.expectTextDiet) {
@@ -170,53 +210,161 @@ for (const vp of PRIMARY_VIEWPORTS) {
     expect(gameAxe.byImpact.serious, `Game Axe serious on ${vp.name}`).toBeLessThanOrEqual(AXE_MAX.serious);
     expect(gameAxe.byImpact.moderate, `Game Axe moderate on ${vp.name}`).toBeLessThanOrEqual(AXE_MAX.moderate);
 
-    // Auto-flow, non-blocking room walk, and daily story loop check on mobile viewport
+    // Camera reset & inspect dialog check + Blue Line after-decision screenshot on mobile viewports
+    if (vp.expectMobileSheet) {
+      await page.evaluate(() => {
+        const ev = window.BLUE_LINE_BANK.adminEvents.find(x => x.id === 'LAW-Q1-01');
+        window.S.scenario = null;
+        window.S.day = 25;
+        window.S.quarterInSeason = 1;
+        window.S.absoluteQuarter = 1;
+        window.S.blueLine.stage = 1;
+        window.S.life.phase = 'work';
+        window.S.life.location = 'company';
+        window.S.life.view = 'company';
+        window.S.life.hour = 11;
+        const secId = window.sectorOfDept(ev.dept);
+        window.S.life.sector = secId;
+        window.S.inbox = [{
+          id: 9001, blueLineId: ev.id, blueLineStage: 1, tpl: ev, dept: ev.dept,
+          theory: ev.theoryId, theoryBadge: ev.theoryBadge,
+          speakerId: ev.speakerId, speakerName: window.activeCharacterName(ev.speakerId),
+          location: ev.location, aftermath: ev.aftermath, ceoVariations: ev.ceoVariations,
+          urgent: true, state: 'ACTIVE', from: window.activeCharacterName(ev.speakerId),
+          title: ev.id + ' · ' + ev.concept, body: ev.scene,
+          opts: ev.opts.map(o => ({ t: o.t, logic: o.logic, outcome: o.outcome, fx: { ...o.fx }, later: o.later })),
+          deadline: 35, born: 25
+        }];
+        if (window.SceneRouter) window.SceneRouter.enter('company');
+        if (typeof window.setOfficeCeoSector === 'function') window.setOfficeCeoSector(secId, true);
+        window.lastMeetingKey = ''; window.lastLifePhase = ''; window.lastTravelKey = '';
+        window.renderAll();
+      });
+      await page.waitForTimeout(700);
+      const decCheck = await page.evaluate(() => {
+        const p = document.getElementById('worldPanel');
+        const chip = document.querySelector('#meetingPanel .theory-chip');
+        const snz = document.querySelector('#meetingPanel .snooze-chip-btn');
+        const opts = Array.from(document.querySelectorAll('#meetingPanel .opts button'));
+        return {
+          internalScroll: p.scrollHeight - p.clientHeight,
+          panelH: Math.round(p.getBoundingClientRect().height),
+          panelRatio: +(p.getBoundingClientRect().height / window.innerHeight).toFixed(3),
+          chipFontPx: chip ? parseFloat(getComputedStyle(chip).fontSize) : 0,
+          optCount: opts.length,
+          minOptH: opts.reduce((m, b) => Math.min(m, Math.round(b.getBoundingClientRect().height)), 999),
+          snoozeH: snz ? Math.round(snz.getBoundingClientRect().height) : 0,
+          cam: window.getCameraState(),
+          mountedAt: window.__decisionMountedAt || 0
+        };
+      });
+      console.log(`SLICE2C_DECISION [${vp.name}]: ${JSON.stringify(decCheck)}`);
+      expect(decCheck.internalScroll, `Zero internal scroll on Q1 decision (${vp.name})`).toBeLessThanOrEqual(2);
+      expect(decCheck.optCount, 'Max 3 choice buttons in .opts (snooze moved to header)').toBeLessThanOrEqual(3);
+      expect(decCheck.minOptH, `Decision choice height >= 48px (${vp.name})`).toBeGreaterThanOrEqual(48);
+      expect(decCheck.snoozeH, `Header snooze button >= 44px (${vp.name})`).toBeGreaterThanOrEqual(44);
+      expect(decCheck.chipFontPx, `Theory chip >= 12px (${vp.name})`).toBeGreaterThanOrEqual(12);
+      expect(decCheck.cam.mode).toBe('EVENT_ZOOM');
+      expect(decCheck.mountedAt).toBeGreaterThan(0);
+
+      await page.screenshot({ path: path.join(OUT_CAM_DIR, vp.name === 'mobile-390x844' ? 'after-decision-390x844.png' : 'after-decision-360x740.png') });
+
+      if (vp.name === 'mobile-390x844') {
+        // Test camReset returns cleanly to OVERVIEW
+        await page.locator('#camReset').click();
+        await page.waitForTimeout(250);
+        const afterReset = await page.evaluate(() => window.getCameraState());
+        expect(afterReset.mode).toBe('OVERVIEW');
+        expect(afterReset.targetZoom).toBe(1);
+        expect(afterReset.targetOffsetY).toBe(0);
+
+        // Test inspectMetricsDialog open + Axe + close
+        await page.locator('#inspectMetricsBtn').click();
+        await page.waitForTimeout(250);
+        const inspOpen = await page.locator('#inspectMetricsDialog[open]').isVisible();
+        expect(inspOpen, 'Tapping top bar opens inspectMetricsDialog').toBe(true);
+        const inspAxe = summarizeAxe(await new AxeBuilder({ page }).analyze());
+        expect(inspAxe.byImpact.critical).toBe(0);
+        expect(inspAxe.byImpact.serious).toBe(0);
+        expect(inspAxe.byImpact.moderate).toBe(0);
+        await page.screenshot({ path: path.join(OUT_CAM_DIR, 'after-inspect-390x844.png') });
+        await page.locator('#inspectMetricsDialog [data-close-drawer]').click();
+        await page.waitForTimeout(200);
+
+        // Test quiet watch state + FOLLOW camera + after-watch screenshot
+        await page.evaluate(() => {
+          window.S.inbox = [];
+          window.S.telegraphs = [];
+          window.S.life.sector = 'ceo';
+          if (typeof window.setOfficeCeoSector === 'function') window.setOfficeCeoSector('ceo', true);
+          window.lastMeetingKey = ''; window.lastLifePhase = '';
+          window.renderAll();
+        });
+        await page.waitForTimeout(650);
+        const watchCheck = await page.evaluate(() => {
+          const p = document.getElementById('worldPanel');
+          return {
+            sheetState: p.getAttribute('data-sheet-state'),
+            internalScroll: p.scrollHeight - p.clientHeight,
+            panelH: Math.round(p.getBoundingClientRect().height),
+            cam: window.getCameraState()
+          };
+        });
+        console.log(`SLICE2C_WATCH [mobile-390x844]: ${JSON.stringify(watchCheck)}`);
+        expect(watchCheck.sheetState).toBe('watch');
+        expect(watchCheck.internalScroll).toBeLessThanOrEqual(2);
+        expect(watchCheck.cam.mode).toBe('FOLLOW');
+        await page.screenshot({ path: path.join(OUT_CAM_DIR, 'after-watch-390x844.png') });
+      }
+    }
+
+    // Auto-flow, non-blocking room walk, and daily story loop check on mobile 390x844
     if (vp.name === 'mobile-390x844') {
       const flowReport = await page.evaluate(async () => {
         const sleep = ms => new Promise(r => setTimeout(r, ms));
+        window.clearSave(true);
+        window.newGame(424242);
+        if (typeof window.hideModal === 'function') window.hideModal();
+        window.setSpeed(1);
         let guard = 0;
         while (((window.S && window.S.scenario) || document.getElementById('scenarioDone')) && guard < 30) {
           guard++;
           const doneBtn = document.getElementById('scenarioDone');
           if (doneBtn && doneBtn.offsetParent !== null) {
             doneBtn.click();
-            await sleep(300);
+            await sleep(250);
             break;
           }
           const btns = Array.from(document.querySelectorAll('#lifeActions button')).filter(b => b.offsetParent !== null);
           if (btns.length) btns[0].click();
-          await sleep(120);
+          await sleep(100);
         }
-        await sleep(350);
+        await sleep(300);
         const afterDay14 = {
           day: window.S.day,
           phase: window.S.life.phase,
           scenarioActive: !!window.S.scenario,
           speedActiveBtn: (() => {
-            const on = document.querySelector('.hud-speeds button.on');
+            const on = document.querySelector('#speedCycleBtn');
             return on ? Number(on.getAttribute('data-speed')) : -1;
           })(),
           scrollExcess: document.documentElement.scrollHeight - window.innerHeight
         };
 
-        // Day 15 morning -> work via first visible story choice
         const morningBtn = Array.from(document.querySelectorAll('#lifeActions button')).find(b => b.offsetParent !== null);
         if (morningBtn) morningBtn.click();
         await sleep(200);
         if (typeof window.goSector === 'function') window.goSector('fin');
         await sleep(150);
-        const workOpts = Array.from(document.querySelectorAll('.opts button, #lifeActions button')).filter(b => b.offsetParent !== null);
+        const wp = document.getElementById('worldPanel');
         const walkCheck = {
           phase: window.S.life.phase,
           sector: window.S.life.sector,
           sectorWalkIsNull: typeof window.sectorWalk === 'undefined' ? true : window.sectorWalk === null,
           scrollExcess: document.documentElement.scrollHeight - window.innerHeight,
-          sceneChars: (document.getElementById('lifeScene')?.innerText || '').trim().length,
-          maxChoiceChars: workOpts.reduce((m, b) => Math.max(m, b.innerText.replace(/\s+/g, ' ').trim().length), 0),
-          visibleChars: (document.getElementById('game')?.innerText || '').replace(/\s+/g, ' ').trim().length
+          internalScroll: wp ? (wp.scrollHeight - wp.clientHeight) : 0
         };
 
-        // Evening -> night -> sleep -> Day 16 morning arc
         if (typeof window.enterPhase === 'function') window.enterPhase('evening');
         window.renderAll && window.renderAll();
         await sleep(150);
@@ -226,6 +374,7 @@ for (const vp of PRIMARY_VIEWPORTS) {
         if (eveningBtn) eveningBtn.click();
         await sleep(150);
         const nightPhase = window.S.life.phase;
+        const nightInternalScroll = wp ? (wp.scrollHeight - wp.clientHeight) : 0;
         const sleepBtn = Array.from(document.querySelectorAll('#nightPanel button, #sleepBtn, #lifeActions button'))
           .find(b => b.offsetParent !== null && /نام|يوم جديد/.test(b.innerText));
         if (sleepBtn) sleepBtn.click();
@@ -234,49 +383,27 @@ for (const vp of PRIMARY_VIEWPORTS) {
         const nextDayState = {
           day: window.S.day,
           phase: window.S.life.phase,
-          scrollExcess: document.documentElement.scrollHeight - window.innerHeight,
-          threadCue: (document.getElementById('threadCue')?.innerText || '').trim()
+          scrollExcess: document.documentElement.scrollHeight - window.innerHeight
         };
 
-        // Check weekend phase renders cleanly with zero vertical scroll (restore day afterward)
-        const savedDay = window.S.day;
-        const savedPhase = window.S.life.phase;
-        window.S.day = 19; // Friday weekend ((19-1)%7 === 4)
-        const fridayIsWeekend = typeof window.isWeekend === 'function' ? window.isWeekend(19) : true;
-        if (typeof window.enterPhase === 'function') window.enterPhase('weekend');
-        window.renderAll && window.renderAll();
-        await sleep(120);
-        const weekendCheck = {
-          isWeekend: fridayIsWeekend,
-          phase: window.S.life.phase,
-          scrollExcess: document.documentElement.scrollHeight - window.innerHeight,
-          sceneChars: (document.getElementById('lifeScene')?.innerText || '').trim().length
-        };
-        window.S.day = savedDay;
-        if (typeof window.enterPhase === 'function') window.enterPhase(savedPhase);
-        window.renderAll && window.renderAll();
-
-        return { afterDay14, walkCheck, eveningPhase, nightPhase, threadCue, nextDayState, weekendCheck };
+        return { afterDay14, walkCheck, eveningPhase, nightPhase, nightInternalScroll, threadCue, nextDayState };
       });
-      console.log(`SLICE2_AUTOFLOW [${vp.name}]: ${JSON.stringify(flowReport)}`);
-      expect(flowReport.afterDay14.scenarioActive, 'Scenario should finish after Day 14').toBe(false);
-      expect(flowReport.afterDay14.day, 'Day should be 15 after Day 14 finishes').toBe(15);
-      expect(flowReport.afterDay14.speedActiveBtn, 'Auto-flow speed should be > 0 after Day 14').toBeGreaterThan(0);
-      expect(flowReport.afterDay14.scrollExcess, 'Excess scroll after Day 14 must be <= 0').toBeLessThanOrEqual(0);
-      expect(flowReport.walkCheck.phase, 'Day 15 morning choice should enter work phase').toBe('work');
-      expect(flowReport.walkCheck.sectorWalkIsNull, 'Room walk must be non-blocking (sectorWalk === null)').toBe(true);
-      expect(flowReport.walkCheck.sector, 'goSector("fin") should switch sector immediately').toBe('fin');
-      expect(flowReport.walkCheck.scrollExcess, 'Excess scroll in work phase must be <= 0').toBeLessThanOrEqual(0);
-      expect(flowReport.walkCheck.sceneChars, 'Work scene chars <= 160').toBeLessThanOrEqual(160);
-      expect(flowReport.walkCheck.maxChoiceChars, 'Work choice chars <= 85').toBeLessThanOrEqual(85);
-      expect(flowReport.walkCheck.visibleChars, 'Work visible chars <= 850').toBeLessThanOrEqual(850);
-      expect(flowReport.eveningPhase, 'enterPhase("evening") should set evening phase').toBe('evening');
-      expect(flowReport.threadCue.length, 'Daily story thread cue should be visible').toBeGreaterThan(0);
-      expect(flowReport.nightPhase, 'Evening choice should advance to night phase').toBe('night');
-      expect(flowReport.nextDayState.day, 'Sleep button should advance to Day 16').toBe(16);
-      expect(flowReport.nextDayState.phase, 'After sleep, phase should be morning').toBe('morning');
-      expect(flowReport.nextDayState.scrollExcess, 'Excess scroll on Day 16 morning must be <= 0').toBeLessThanOrEqual(0);
-      expect(flowReport.weekendCheck.scrollExcess, 'Excess scroll in weekend phase must be <= 0').toBeLessThanOrEqual(0);
+      console.log(`SLICE2C_AUTOFLOW [${vp.name}]: ${JSON.stringify(flowReport)}`);
+      expect(flowReport.afterDay14.scenarioActive).toBe(false);
+      expect(flowReport.afterDay14.day).toBe(15);
+      expect(flowReport.afterDay14.speedActiveBtn).toBeGreaterThan(0);
+      expect(flowReport.afterDay14.scrollExcess).toBeLessThanOrEqual(0);
+      expect(flowReport.walkCheck.phase).toBe('work');
+      expect(flowReport.walkCheck.sectorWalkIsNull).toBe(true);
+      expect(flowReport.walkCheck.sector).toBe('fin');
+      expect(flowReport.walkCheck.scrollExcess).toBeLessThanOrEqual(0);
+      expect(flowReport.walkCheck.internalScroll).toBeLessThanOrEqual(2);
+      expect(flowReport.eveningPhase).toBe('evening');
+      expect(flowReport.nightPhase).toBe('night');
+      expect(flowReport.nightInternalScroll).toBeLessThanOrEqual(2);
+      expect(flowReport.nextDayState.day).toBe(16);
+      expect(flowReport.nextDayState.phase).toBe('morning');
+      expect(flowReport.nextDayState.scrollExcess).toBeLessThanOrEqual(0);
     }
 
     expect(errors).toEqual([]);

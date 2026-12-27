@@ -174,15 +174,22 @@ test('Blue Line Phase 4: 4-quarter arc, promises, departed staff, owner capital 
       window.renderAll();
 
       const cRect = document.getElementById('world').getBoundingClientRect();
+      const pEl = document.getElementById('worldPanel');
+      const pRect = pEl.getBoundingClientRect();
       const chip = document.querySelector('#meetingPanel .theory-chip');
+      const sceneP = document.querySelector('#meetingPanel .agenda-item p');
       const opts = Array.from(document.querySelectorAll('#meetingPanel .opts button'));
       return {
         missing: false,
         scrollExcess: document.documentElement.scrollHeight - window.innerHeight,
+        panelInternalScroll: pEl.scrollHeight - pEl.clientHeight,
         canvasRatio: +(cRect.height / window.innerHeight).toFixed(3),
+        visibleSceneAboveSheetRatio: +((pRect.top - cRect.top) / window.innerHeight).toFixed(3),
         hasTheoryChip: !!chip,
         theoryChipText: chip ? chip.innerText.trim() : '',
-        sceneChars: (document.querySelector('#meetingPanel .agenda-item p')?.innerText || '').trim().length,
+        sceneFontPx: sceneP ? parseFloat(getComputedStyle(sceneP).fontSize) : 0,
+        minOptH: opts.reduce((m, b) => Math.min(m, Math.round(b.getBoundingClientRect().height)), 999),
+        sceneChars: (sceneP?.innerText || '').trim().length,
         maxChoiceChars: opts.reduce((m, b) => Math.max(m, b.innerText.replace(/\s+/g, ' ').trim().length), 0),
         visibleChars: document.getElementById('game').innerText.replace(/\s+/g, ' ').trim().length
       };
@@ -196,8 +203,11 @@ test('Blue Line Phase 4: 4-quarter arc, promises, departed staff, owner capital 
     expect(metrics.missing).toBe(false);
     expect(metrics.hasTheoryChip, `Theory chip must be visible on ${item.id}`).toBe(true);
     expect(metrics.scrollExcess, `Zero excess scroll on ${item.id}`).toBeLessThanOrEqual(0);
-    expect(metrics.canvasRatio, `Diorama 55-65% on ${item.id}`).toBeGreaterThanOrEqual(0.55);
-    expect(metrics.canvasRatio, `Diorama 55-65% on ${item.id}`).toBeLessThanOrEqual(0.65);
+    expect(metrics.panelInternalScroll, `Zero internal scroll on ${item.id}`).toBeLessThanOrEqual(2);
+    expect(metrics.canvasRatio, `Full-bleed canvas >= 80% on ${item.id}`).toBeGreaterThanOrEqual(0.80);
+    expect(metrics.visibleSceneAboveSheetRatio, `Visible zoomed 3D scene above sheet >= 36% on ${item.id}`).toBeGreaterThanOrEqual(0.36);
+    expect(metrics.sceneFontPx, `Scene font >= 14.5px on ${item.id}`).toBeGreaterThanOrEqual(14.5);
+    expect(metrics.minOptH, `Choice button height >= 48px on ${item.id}`).toBeGreaterThanOrEqual(48);
     expect(metrics.maxChoiceChars, `Choice <= 85 chars on ${item.id}`).toBeLessThanOrEqual(85);
     expect(metrics.visibleChars, `Total visible chars <= 850 on ${item.id}`).toBeLessThanOrEqual(850);
     expect(axe.byImpact.critical).toBe(0);

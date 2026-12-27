@@ -32,6 +32,7 @@ jobs:
             dist/ten-years-ceo-standalone.html
             test-results/screenshots
             test-results/blue-line
+            test-results/camera-ui
 
   build-android:
     name: Build Android App Bundle (API 36)
