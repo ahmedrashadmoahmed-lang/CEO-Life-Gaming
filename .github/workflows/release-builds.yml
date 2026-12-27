@@ -30,6 +30,7 @@ jobs:
           path: |
             dist/ten-years-ceo-standalone.html
             test-results/screenshots
+            test-results/blue-line
 
   build-android:
     name: Build Android App Bundle (API 36)
