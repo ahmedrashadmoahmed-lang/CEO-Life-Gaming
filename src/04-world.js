@@ -295,12 +295,156 @@ function onSiteHotspot(id) {
 }
 
 /* ============================ THREE.JS 3D DIORAMA ENGINE ============================ */
+var CAM_BASE_YAW = Math.PI * 0.25;
+var CAM_MAX_YAW_ACCENT = 0.14; // ~8 degrees max automatic yaw shift
+var CAM_MODES = {
+  OVERVIEW:   { zoom: 1.0,  zoomCompact: 1.0,  offsetY: 0.0,  yawOffset: 0.0,  durMs: 400 },
+  FOLLOW:     { zoom: 1.35, zoomCompact: 1.35, offsetY: 0.04, yawOffset: 0.0,  durMs: 450 },
+  EVENT_ZOOM: { zoom: 1.85, zoomCompact: 1.75, offsetY: 0.18, yawOffset: 0.0,  durMs: 550 },
+  DIALOGUE:   { zoom: 2.10, zoomCompact: 1.95, offsetY: 0.20, yawOffset: 0.08, durMs: 450 }
+};
+
 var CAM_STATE = {
-  yaw: Math.PI * 0.25, targetYaw: Math.PI * 0.25,
+  mode: 'OVERVIEW',
+  lastAutoKey: '',
+  manualOverride: false,
+  transitionDurMs: 400,
+  yaw: CAM_BASE_YAW, targetYaw: CAM_BASE_YAW,
   pitch: 0.62,
   zoom: 1.0, targetZoom: 1.0,
+  lookX: 0, lookZ: 0, targetLookX: 0, targetLookZ: 0,
+  offsetY: 0, targetOffsetY: 0,
+  followAnchorX: 0, followAnchorZ: 0,
   dragging: false, moved: 0, lastX: 0, lastY: 0,
-  pinchDist: 0, activePointers: {}
+  pinchDist: 0, activePointers: {},
+  lastRenderTs: 0,
+  lastCssW: 390, lastCssH: 740,
+  perfFrames: 0, perfElapsed: 0, perfLowElapsed: 0,
+  shadowsAutoDisabled: false
+};
+
+function cameraReducedMotion() {
+  return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function activeSceneMode() {
+  var view = (S && S.life && S.life.view) || 'city';
+  return view === 'home' ? 'home'
+    : (view === 'company' || view === 'office') ? 'office'
+    : (view === 'site' || view === 'site1' || view === 'site2') ? 'site'
+    : 'city';
+}
+
+function cameraFocusCoords(mode) {
+  var sMode = activeSceneMode();
+  if (mode === 'OVERVIEW') return { x: 0, z: 0 };
+  if (sMode === 'office') {
+    if (mode === 'FOLLOW' && WORLD.officeInterior && WORLD.officeInterior.ceo && WORLD.officeInterior.ceo.gx != null) {
+      return { x: WORLD.officeInterior.ceo.gx, z: WORLD.officeInterior.ceo.gz };
+    }
+    var rc = officeRoomCenter((S && S.life && S.life.sector) || 'ceo');
+    return { x: rc.x, z: rc.z };
+  }
+  if (sMode === 'city') {
+    if (mode === 'FOLLOW' && WORLD.city && WORLD.city.avatar) {
+      return { x: gxToW(WORLD.city.avatar.gx), z: gxToW(WORLD.city.avatar.gy) };
+    }
+    var lm = cityLandmark((S && S.life && S.life.location) || 'company');
+    return { x: gxToW(lm.gx + lm.w * 0.5), z: gxToW(lm.gy + lm.d * 0.5) };
+  }
+  if (sMode === 'home') {
+    if (mode === 'DIALOGUE') return { x: -1.8, z: 1.4 };
+    if (mode === 'EVENT_ZOOM') return (S && S.life && S.life.phase === 'night') ? { x: 2.2, z: 1.4 } : { x: -1.6, z: 1.3 };
+    return { x: 0, z: 0.4 };
+  }
+  if (sMode === 'site') {
+    if (mode === 'EVENT_ZOOM' || mode === 'DIALOGUE') return { x: -0.9, z: 2.1 };
+    return { x: -0.4, z: 0.8 };
+  }
+  return { x: 0, z: 0 };
+}
+
+function triggerReducedCamFade() {
+  var ww = document.getElementById('worldWrap');
+  if (!ww) return;
+  ww.classList.remove('cam-reduced-fade');
+  void ww.offsetWidth;
+  ww.classList.add('cam-reduced-fade');
+}
+
+function setCameraMode(mode, opts) {
+  opts = opts || {};
+  var cfg = CAM_MODES[mode] || CAM_MODES.OVERVIEW;
+  var cssW = CAM_STATE.lastCssW || (window.innerWidth || 390);
+  var cssH = CAM_STATE.lastCssH || (window.innerHeight || 844);
+  var isMobilePortrait = cssW < 1024 && cssH > cssW;
+  var isCompact = cssW <= 370;
+  var focus = (opts.x != null && opts.z != null) ? { x: opts.x, z: opts.z } : cameraFocusCoords(mode);
+  var yawOff = clamp(cfg.yawOffset || 0, -CAM_MAX_YAW_ACCENT, CAM_MAX_YAW_ACCENT);
+
+  CAM_STATE.mode = mode;
+  CAM_STATE.transitionDurMs = cameraReducedMotion() ? 180 : cfg.durMs;
+  CAM_STATE.targetZoom = isCompact ? cfg.zoomCompact : cfg.zoom;
+  CAM_STATE.targetOffsetY = isMobilePortrait ? cfg.offsetY : 0;
+  CAM_STATE.targetYaw = CAM_BASE_YAW + yawOff;
+  CAM_STATE.targetLookX = focus.x;
+  CAM_STATE.targetLookZ = focus.z;
+  CAM_STATE.followAnchorX = focus.x;
+  CAM_STATE.followAnchorZ = focus.z;
+  CAM_STATE.manualOverride = !!opts.manual;
+
+  if (opts.instant || cameraReducedMotion()) {
+    CAM_STATE.zoom = CAM_STATE.targetZoom;
+    CAM_STATE.offsetY = CAM_STATE.targetOffsetY;
+    CAM_STATE.yaw = CAM_STATE.targetYaw;
+    CAM_STATE.lookX = CAM_STATE.targetLookX;
+    CAM_STATE.lookZ = CAM_STATE.targetLookZ;
+    if (cameraReducedMotion() && !opts.silent) triggerReducedCamFade();
+  }
+}
+
+function syncAutoCameraMode(sheetState) {
+  if (!S) return;
+  var sMode = activeSceneMode();
+  var st = sheetState;
+  if (!st) {
+    var wp = document.getElementById('worldPanel');
+    st = wp ? wp.getAttribute('data-sheet-state') : 'watch';
+  }
+  var autoKey = [sMode, (S.life && S.life.sector) || '', (S.life && S.life.location) || '', st].join('|');
+  if (CAM_STATE.manualOverride && autoKey === CAM_STATE.lastAutoKey) return;
+  if (autoKey !== CAM_STATE.lastAutoKey) {
+    CAM_STATE.lastAutoKey = autoKey;
+    CAM_STATE.manualOverride = false;
+  }
+  var desired = 'OVERVIEW';
+  if (st === 'decision') desired = 'EVENT_ZOOM';
+  else if (st === 'dialogue') desired = 'DIALOGUE';
+  else if (st === 'night') desired = 'FOLLOW';
+  else if (sMode === 'office' || sMode === 'home' || sMode === 'site') desired = 'FOLLOW';
+  else if (WORLD.city && WORLD.city.avatar && WORLD.city.avatar.moving) desired = 'FOLLOW';
+  if (CAM_STATE.mode !== desired || desired === 'EVENT_ZOOM' || desired === 'DIALOGUE') {
+    setCameraMode(desired, { manual: false, silent: true });
+  }
+}
+
+window.setCameraMode = setCameraMode;
+window.syncAutoCameraMode = syncAutoCameraMode;
+window.getCameraState = function () {
+  return {
+    mode: CAM_STATE.mode,
+    zoom: +CAM_STATE.zoom.toFixed(2),
+    targetZoom: +CAM_STATE.targetZoom.toFixed(2),
+    offsetY: +CAM_STATE.offsetY.toFixed(2),
+    targetOffsetY: +CAM_STATE.targetOffsetY.toFixed(2),
+    lookX: +CAM_STATE.lookX.toFixed(2),
+    lookZ: +CAM_STATE.lookZ.toFixed(2),
+    yawAccentDeg: +(((CAM_STATE.yaw - CAM_BASE_YAW) * 180) / Math.PI).toFixed(1),
+    durMs: CAM_STATE.transitionDurMs,
+    manualOverride: CAM_STATE.manualOverride,
+    dpr: Math.min(1.5, window.devicePixelRatio || 1),
+    shadows: !!(WORLD.three && WORLD.three.renderer && WORLD.three.renderer.shadowMap.enabled)
+  };
 };
 
 function gxToW(g) { return g - CITY_GRID * 0.5; }
@@ -671,7 +815,7 @@ function buildThreeWorld() {
     console.warn('WebGL unavailable, falling back to 2D:', e);
     return null;
   }
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (THREE.ACESFilmicToneMapping) renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1349,9 +1493,36 @@ function updateWorld(dt) {
   if (!WORLD.three || !S) return;
   var T = WORLD.three, refs = T.refs;
 
-  // Smooth camera damping
-  CAM_STATE.yaw += (CAM_STATE.targetYaw - CAM_STATE.yaw) * Math.min(1, dt * 8);
-  CAM_STATE.zoom += (CAM_STATE.targetZoom - CAM_STATE.zoom) * Math.min(1, dt * 8);
+  // Smooth 4-state camera tracking & damped transitions (max 1.8x/s zoom speed)
+  if (!CAM_STATE.manualOverride && CAM_STATE.mode === 'FOLLOW') {
+    var fPos = cameraFocusCoords('FOLLOW');
+    var fDist = Math.hypot(fPos.x - CAM_STATE.followAnchorX, fPos.z - CAM_STATE.followAnchorZ);
+    if (fDist > 0.6) {
+      CAM_STATE.followAnchorX = fPos.x;
+      CAM_STATE.followAnchorZ = fPos.z;
+      CAM_STATE.targetLookX = fPos.x;
+      CAM_STATE.targetLookZ = fPos.z;
+    }
+  }
+  if (cameraReducedMotion()) {
+    CAM_STATE.yaw = CAM_STATE.targetYaw;
+    CAM_STATE.zoom = CAM_STATE.targetZoom;
+    CAM_STATE.offsetY = CAM_STATE.targetOffsetY;
+    CAM_STATE.lookX = CAM_STATE.targetLookX;
+    CAM_STATE.lookZ = CAM_STATE.targetLookZ;
+  } else {
+    var camLambda = CAM_STATE.mode === 'EVENT_ZOOM' ? 6.2 : CAM_STATE.mode === 'DIALOGUE' ? 7.0 : 4.5;
+    var kSmooth = 1 - Math.exp(-camLambda * dt);
+    CAM_STATE.yaw += (CAM_STATE.targetYaw - CAM_STATE.yaw) * kSmooth;
+    var zoomDelta = CAM_STATE.targetZoom - CAM_STATE.zoom;
+    var zoomStep = zoomDelta * kSmooth;
+    var maxZoomStep = 1.8 * dt;
+    if (Math.abs(zoomStep) > maxZoomStep) zoomStep = (zoomStep > 0 ? 1 : -1) * maxZoomStep;
+    CAM_STATE.zoom += zoomStep;
+    CAM_STATE.offsetY += (CAM_STATE.targetOffsetY - CAM_STATE.offsetY) * kSmooth;
+    CAM_STATE.lookX += (CAM_STATE.targetLookX - CAM_STATE.lookX) * kSmooth;
+    CAM_STATE.lookZ += (CAM_STATE.targetLookZ - CAM_STATE.lookZ) * kSmooth;
+  }
 
   // Cars cruising
   refs.cityCars.forEach(function (c) {
@@ -1581,7 +1752,9 @@ function drawWorld() {
   if (!cssW || !cssH) return;
 
   var T = WORLD.three, refs = T.refs;
-  var pr = Math.min(2, window.devicePixelRatio || 1);
+  CAM_STATE.lastCssW = cssW;
+  CAM_STATE.lastCssH = cssH;
+  var pr = Math.min(1.5, window.devicePixelRatio || 1);
   if (canvas.width !== Math.round(cssW * pr) || canvas.height !== Math.round(cssH * pr)) {
     T.renderer.setSize(cssW, cssH, false);
   }
@@ -1664,25 +1837,28 @@ function drawWorld() {
     updatePalletsVisual(refs.sitePallets, sp.materials);
   }
 
-  // Fit Orthographic Isometric Camera cleanly per scene
+  // Fit Orthographic Isometric Camera cleanly per scene with adaptive upward framing
   var baseSize = mode === 'city' ? 14.8 : mode === 'office' ? 14.2 : mode === 'site' ? 12.6 : 10.6;
   var aspect = cssW / cssH;
-  var frustum = baseSize / CAM_STATE.zoom;
-  if (aspect < 1.15) frustum = frustum * (1.28 / Math.max(0.65, aspect));
+  var frustum = baseSize / Math.max(0.5, CAM_STATE.zoom);
+  if (aspect < 1.15) frustum = frustum * (1.28 / Math.max(0.55, aspect));
+  var offY = CAM_STATE.offsetY || 0;
   T.camera.left = -frustum * aspect * 0.5;
   T.camera.right = frustum * aspect * 0.5;
-  T.camera.top = frustum * 0.5;
-  T.camera.bottom = -frustum * 0.5;
+  T.camera.top = frustum * (0.5 - offY);
+  T.camera.bottom = frustum * (-0.5 - offY);
   T.camera.updateProjectionMatrix();
 
   var dist = 28;
   var lookY = mode === 'city' ? 1.35 : mode === 'site' ? 1.45 : 0.65;
+  var lx = CAM_STATE.lookX || 0;
+  var lz = CAM_STATE.lookZ || 0;
   T.camera.position.set(
-    Math.cos(CAM_STATE.yaw) * dist,
+    lx + Math.cos(CAM_STATE.yaw) * dist,
     Math.sin(CAM_STATE.pitch) * dist + lookY,
-    Math.sin(CAM_STATE.yaw) * dist
+    lz + Math.sin(CAM_STATE.yaw) * dist
   );
-  T.camera.lookAt(0, lookY, 0);
+  T.camera.lookAt(lx, lookY, lz);
 
   T.renderer.render(T.scene, T.camera);
   updateWorldLabels(T, cssW, cssH, mode);
@@ -1713,9 +1889,9 @@ var SceneRouter = {
     if (this.current === scene) return;
     if (this.current) this.destroy(this.current);
     this.current = scene; this.transitions++;
-    CAM_STATE.targetYaw = Math.PI * 0.25;
-    CAM_STATE.yaw = Math.PI * 0.25 - 0.14;
-    CAM_STATE.targetZoom = 1.0;
+    CAM_STATE.manualOverride = false;
+    CAM_STATE.lastAutoKey = '';
+    setCameraMode(scene === 'city' ? 'OVERVIEW' : 'FOLLOW', { manual: false, silent: true });
     if (typeof window !== 'undefined') {
       if (!window.__pacingLog) window.__pacingLog = [];
       window.__pacingLog.push({ type: 'transition', scene: scene, at: Date.now(), durMs: 520 });
@@ -1747,8 +1923,29 @@ var SCENE_REGISTRY = {
 function worldLoop(ts) {
   SceneRouter.rafId = requestAnimationFrame(worldLoop);
   if (document.hidden || !S || document.getElementById('game').style.display === 'none') { WORLD.last = ts; return; }
-  var dt = Math.min(0.05, (ts - (WORLD.last || ts)) / 1000);
+  var wp = document.getElementById('worldPanel');
+  var isDecisionOpen = wp && wp.getAttribute('data-sheet-state') === 'decision';
+  if (isDecisionOpen && (ts - CAM_STATE.lastRenderTs) < 33) return;
+  var rawDt = (ts - (WORLD.last || ts)) / 1000;
+  var dt = Math.min(0.05, Math.max(0.001, rawDt));
   WORLD.last = ts;
+  CAM_STATE.lastRenderTs = ts;
+  // Rolling FPS guard for weak mobile GPUs (auto-disables shadow maps below 28 FPS for 2s)
+  if (!isDecisionOpen && WORLD.three && WORLD.three.renderer && !CAM_STATE.shadowsAutoDisabled && rawDt > 0 && rawDt < 0.25) {
+    CAM_STATE.perfFrames++;
+    CAM_STATE.perfElapsed += rawDt;
+    if (CAM_STATE.perfElapsed >= 1.0) {
+      var fps = CAM_STATE.perfFrames / CAM_STATE.perfElapsed;
+      if (fps < 28) CAM_STATE.perfLowElapsed += CAM_STATE.perfElapsed;
+      else CAM_STATE.perfLowElapsed = 0;
+      CAM_STATE.perfFrames = 0;
+      CAM_STATE.perfElapsed = 0;
+      if (CAM_STATE.perfLowElapsed >= 2.0) {
+        CAM_STATE.shadowsAutoDisabled = true;
+        WORLD.three.renderer.shadowMap.enabled = false;
+      }
+    }
+  }
   updateWorld(dt);
   drawWorld();
 }
@@ -1798,7 +1995,8 @@ function raycastWorld(clientX, clientY) {
       var a = CAM_STATE.activePointers[ids[0]], b = CAM_STATE.activePointers[ids[1]];
       var nd = Math.hypot(a.x - b.x, a.y - b.y);
       if (CAM_STATE.pinchDist > 10) {
-        CAM_STATE.targetZoom = clamp(CAM_STATE.targetZoom * (nd / CAM_STATE.pinchDist), 0.72, 1.85);
+        CAM_STATE.manualOverride = true;
+        CAM_STATE.targetZoom = clamp(CAM_STATE.targetZoom * (nd / CAM_STATE.pinchDist), 0.75, 2.2);
       }
       CAM_STATE.pinchDist = nd;
       return;
@@ -1807,6 +2005,7 @@ function raycastWorld(clientX, clientY) {
       var dx = e.clientX - CAM_STATE.lastX, dy = e.clientY - CAM_STATE.lastY;
       CAM_STATE.moved += Math.hypot(dx, dy);
       CAM_STATE.lastX = e.clientX; CAM_STATE.lastY = e.clientY;
+      CAM_STATE.manualOverride = true;
       CAM_STATE.targetYaw = clamp(CAM_STATE.targetYaw + dx * 0.006, Math.PI * 0.05, Math.PI * 0.48);
       return;
     }
@@ -1825,6 +2024,8 @@ function raycastWorld(clientX, clientY) {
         else if (hit.hitKind === 'office') onOfficeHotspot(hit.hitId);
         else if (hit.hitKind === 'home') onHomeHotspot(hit.hitId);
         else if (hit.hitKind === 'site') onSiteHotspot(hit.hitId);
+      } else if (S && CAM_STATE.mode !== 'OVERVIEW') {
+        setCameraMode('OVERVIEW', { manual: true });
       }
     }
     CAM_STATE.dragging = false;
@@ -1835,15 +2036,16 @@ function raycastWorld(clientX, clientY) {
   canvas.addEventListener('wheel', function (e) {
     e.preventDefault();
     var factor = e.deltaY > 0 ? 0.92 : 1.08;
-    CAM_STATE.targetZoom = clamp(CAM_STATE.targetZoom * factor, 0.72, 1.85);
+    CAM_STATE.manualOverride = true;
+    CAM_STATE.targetZoom = clamp(CAM_STATE.targetZoom * factor, 0.75, 2.2);
   }, { passive: false });
 
   var zin = document.getElementById('camZoomIn');
   var zout = document.getElementById('camZoomOut');
   var zrst = document.getElementById('camReset');
-  if (zin) zin.addEventListener('click', function () { CAM_STATE.targetZoom = clamp(CAM_STATE.targetZoom * 1.18, 0.72, 1.85); });
-  if (zout) zout.addEventListener('click', function () { CAM_STATE.targetZoom = clamp(CAM_STATE.targetZoom * 0.85, 0.72, 1.85); });
-  if (zrst) zrst.addEventListener('click', function () { CAM_STATE.targetYaw = Math.PI * 0.25; CAM_STATE.targetZoom = 1.0; });
+  if (zin) zin.addEventListener('click', function () { CAM_STATE.manualOverride = true; CAM_STATE.targetZoom = clamp(CAM_STATE.targetZoom * 1.18, 0.75, 2.2); });
+  if (zout) zout.addEventListener('click', function () { CAM_STATE.manualOverride = true; CAM_STATE.targetZoom = clamp(CAM_STATE.targetZoom * 0.85, 0.75, 2.2); });
+  if (zrst) zrst.addEventListener('click', function () { setCameraMode('OVERVIEW', { manual: true }); });
 })();
 
 /* ---- Personal Wallet & City Back Button Wiring (preserved verbatim) ---- */
