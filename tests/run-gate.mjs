@@ -414,16 +414,51 @@ true;
     var mig = migrateSaveEnvelope(env);
     S.day = 186;
     var due = syncBoardReviewQueue();
-    return mig && mig.version === '3.0-s1' && mig.schemaVersion === 3 && mig.state.day === 85 && due.length === 2 && due[0] === 90 && due[1] === 180;
+    return mig && mig.version === '3.0-s3' && mig.schemaVersion === 3 && mig.state.day === 85 && due.length === 2 && due[0] === 90 && due[1] === 180;
   })()`);
   assert(boardJumpOk, 'Save v3 migration + Board review queue jump (85 -> 186 queues [90, 180]) pass');
 
   const legacyMigOk = await mob.evaluate(`(function(){
     var legacy = { version: '2.1-s5', currentScene: 'company', state: { day: 120, cash: 420000, stage: 2, sector: { id: 'contracting' }, diff: { id: 'manager' } } };
     var mig = migrateSaveEnvelope(legacy);
-    return !!(mig && mig.version === '3.0-s1' && mig.state.schemaVersion === 3 && Array.isArray(mig.state.entities) && mig.state.entities.length >= 1 && Array.isArray(mig.state.seasonHistory) && mig.state.ma && typeof mig.state.ma === 'object');
+    return !!(mig && mig.version === '3.0-s3' && mig.state.schemaVersion === 3 && Array.isArray(mig.state.entities) && mig.state.entities.length >= 1 && Array.isArray(mig.state.seasonHistory) && mig.state.ma && typeof mig.state.ma === 'object');
   })()`);
   assert(legacyMigOk, 'Legacy v2.1-s5 save migrates cleanly to v3 schema with entities[], seasonHistory[], ma');
+
+  const unifiedSaveOk = await mob.evaluate(`(function(){
+    // 1) Corrupt SAVE_KEY falls back cleanly to SAVE_BACKUP_KEY
+    var validBackup = JSON.stringify(buildSaveEnvelope());
+    localStorage.setItem(SAVE_BACKUP_KEY, validBackup);
+    localStorage.setItem(SAVE_KEY, '{corrupt json!!!');
+    var recovered = migrateSaveEnvelope(readSaveRaw());
+    var okBackup = !!(recovered && recovered.state && recovered.state.day === S.day);
+
+    // 2) Muse 2D save migration (ceoCharId, seasons[], mergers{})
+    var muse2d = {
+      version: '3.0-seasons',
+      state: {
+        day: 140, cash: 390000, ceoCharId: 'connector', heroName: '<script>alert(1)</script>أحمد',
+        seasons: [{ seasonNumber: 1, day: 360, endingId: 'disciplined_builder', endingTitle: '<b>بناء</b>', cash: 300000, debt: 50000, valuation: 900000, lifeScore: 72, goalsMet: 3 }],
+        mergers: { targets: [{ id: 't1', name: 'شركة هدف' }], history: [] },
+        sector: { id: 'contracting' }, diff: { id: 'manager' }
+      }
+    };
+    var m2 = migrateSaveEnvelope(muse2d);
+    var okMuse2d = !!(m2 && m2.state.ceoProfile.id === 'connector'
+      && m2.state.seasonHistory.length === 1
+      && m2.state.ma.unlocked === true
+      && m2.state.ma.pipeline.length === 1);
+
+    // 3) Deep XSS plain-text sanitization
+    var okXss = !!(m2
+      && m2.state.ceoProfile.name.indexOf('<script>') < 0
+      && m2.state.entities[0].name.indexOf('<') < 0
+      && m2.state.seasonHistory[0].endingTitle.indexOf('<b>') < 0);
+
+    clearSave(true);
+    return okBackup && okMuse2d && okXss;
+  })()`);
+  assert(unifiedSaveOk, 'Unified save contract: backup recovery, Muse 2D migration & deep XSS sanitization pass');
 
   const multiSeasonOk = await mob.evaluate(`(function(){
     // 1) Legacy v2.1-s5 stuck at day 361 must stay Season 1 (awaiting season-end flow)

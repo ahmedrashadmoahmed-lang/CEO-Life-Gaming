@@ -12,15 +12,20 @@ const VALID_CEO_IDS = new Set(['heir', 'connector', 'engineer', 'accountant', 'g
 function loadBank() {
   const dataSrc = fs.readFileSync(path.join(ROOT, 'src/01-data.js'), 'utf8');
   const bankSrc = fs.readFileSync(path.join(ROOT, 'src/01c-blue-line-bank.js'), 'utf8');
+  const personaSrc = fs.readFileSync(path.join(ROOT, 'src/01d-ceo-personas.js'), 'utf8');
   const ctx = { window: {}, console };
   vm.createContext(ctx);
   vm.runInContext(dataSrc, ctx);
   vm.runInContext(bankSrc, ctx);
+  vm.runInContext(personaSrc, ctx);
   return {
     bankSrc,
+    personaSrc,
     theories: ctx.THEORIES || [],
     characters: ctx.BLUE_LINE_CHARACTERS || {},
     ceoPersonas: ctx.CEO_PERSONAS || [],
+    personaProfiles: ctx.CEO_PERSONA_PROFILES || {},
+    personaEvents: ctx.PERSONA_EVENTS || [],
     bank: ctx.BLUE_LINE_BANK || { adminEvents: [], lifeEvents: [] }
   };
 }
@@ -186,12 +191,61 @@ export function validateBank(bankObj, meta) {
     }
   }
 
+  // Validate Slice 3: 6 canonical CEO personas & 12 persona-specific events (2 each)
+  if (meta.personaSrc && RNG_RE.test(meta.personaSrc)) {
+    errors.push('RNG_IN_PERSONAS: src/01d-ceo-personas.js must contain zero RNG calls');
+  }
+  const pProfiles = meta.personaProfiles || {};
+  const pEvents = Array.isArray(meta.personaEvents) ? meta.personaEvents : [];
+  for (const pid of VALID_CEO_IDS) {
+    if (!pProfiles[pid]) errors.push(`MISSING_PERSONA_PROFILE: ${pid}`);
+  }
+  if (pEvents.length !== 12) {
+    errors.push(`PERSONA_EVENT_COUNT: expected 12 persona events (6x2), got ${pEvents.length}`);
+  }
+  const perCounts = {};
+  for (const pe of pEvents) {
+    if (!pe || !pe.id) { errors.push('PERSONA_MISSING_ID'); continue; }
+    if (seenIds.has(pe.id)) errors.push(`DUP_ID: ${pe.id}`);
+    seenIds.add(pe.id);
+    if (!VALID_CEO_IDS.has(pe.personaId)) errors.push(`BAD_PERSONA_ID [${pe.id}]: ${pe.personaId}`);
+    perCounts[pe.personaId] = (perCounts[pe.personaId] || 0) + 1;
+    if (!validSpeakers.has(pe.speakerId)) errors.push(`UNKNOWN_SPEAKER [${pe.id}]: ${pe.speakerId}`);
+    if (!validTheoryIds.has(pe.theoryId)) errors.push(`BAD_THEORY_ID [${pe.id}]: ${pe.theoryId}`);
+    if (!pe.theoryBadge || pe.theoryBadge.length > 90) errors.push(`THEORY_LEN [${pe.id}]: ${pe.theoryBadge ? pe.theoryBadge.length : 0}`);
+    if (!pe.scene || pe.scene.length > 160) errors.push(`SCENE_LEN [${pe.id}]: ${pe.scene ? pe.scene.length : 0}`);
+    if (!Array.isArray(pe.opts) || pe.opts.length !== 3) {
+      errors.push(`OPT_COUNT [${pe.id}]: expected 3`);
+    } else {
+      let tf = 0;
+      pe.opts.forEach((o, idx) => {
+        if (!o || !o.t || o.t.length > 85) errors.push(`OPT_LEN [${pe.id}#${idx}]: ${o && o.t ? o.t.length : 0}`);
+        if (!o.outcome || !o.later || !o.later.fx || !o.later.days) errors.push(`OPT_MISSING_LATER [${pe.id}#${idx}]`);
+        const bal = optionBalanceScores(o.fx);
+        if (bal.pos <= 0 || bal.neg >= 0) { tf++; errors.push(`OPT_NO_TRADEOFF [${pe.id}#${idx}]: pos=${bal.pos.toFixed(2)}, neg=${bal.neg.toFixed(2)}`); }
+      });
+      if (tf === 0) {
+        const sc = pe.opts.map(o => optionBalanceScores(o.fx));
+        for (let i = 0; i < 3; i++) {
+          if ([0, 1, 2].filter(j => j !== i).every(j => sc[i].pos > sc[j].pos && sc[i].neg > sc[j].neg)) {
+            errors.push(`OPT_DOMINANT [${pe.id}#${i}]: strictly dominates both alternatives`);
+          }
+        }
+      }
+    }
+    if (BANNED_DOMAIN_RE.test(JSON.stringify(pe))) errors.push(`BANNED_DOMAIN [${pe.id}]`);
+  }
+  for (const pid of VALID_CEO_IDS) {
+    if (perCounts[pid] !== 2) errors.push(`PERSONA_EVENT_DIST [${pid}]: expected 2, got ${perCounts[pid] || 0}`);
+  }
+
   return {
     ok: errors.length === 0,
     errors,
     summary: {
       adminCount: admin.length,
       lifeCount: life.length,
+      personaEventCount: pEvents.length,
       courseCount: courses.length,
       quarters: qCounts,
       ceoPersonaCount: meta.ceoPersonas.length,

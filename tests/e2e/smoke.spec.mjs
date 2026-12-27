@@ -12,6 +12,7 @@ if (!fs.existsSync(TARGET_FILE)) {
 const TARGET_URL = pathToFileURL(TARGET_FILE).href;
 
 const OUT_CAM_DIR = path.join(ROOT, 'test-results', 'camera-ui');
+const OUT_PER_DIR = path.join(ROOT, 'test-results', 'personas');
 
 const PRIMARY_VIEWPORTS = [
   { name: 'mobile-390x844', width: 390, height: 844, isMobile: true, hasTouch: true, expectMobileSheet: true, expectTextDiet: true },
@@ -70,6 +71,17 @@ for (const vp of PRIMARY_VIEWPORTS) {
     expect(startAxe.byImpact.critical, `Start Axe critical on ${vp.name}`).toBeLessThanOrEqual(AXE_MAX.critical);
     expect(startAxe.byImpact.serious, `Start Axe serious on ${vp.name}`).toBeLessThanOrEqual(AXE_MAX.serious);
     expect(startAxe.byImpact.moderate, `Start Axe moderate on ${vp.name}`).toBeLessThanOrEqual(AXE_MAX.moderate);
+
+    const personaPillCount = await page.locator('#personaGrid .persona-pill').count();
+    expect(personaPillCount, `All 6 CEO personas visible on start screen (${vp.name})`).toBe(6);
+    if (vp.expectMobileSheet) {
+      fs.mkdirSync(OUT_PER_DIR, { recursive: true });
+      await page.screenshot({ path: path.join(OUT_PER_DIR, vp.name === 'mobile-390x844' ? 'start-personas-390x844.png' : 'start-personas-360x740.png') });
+    }
+    if (vp.name === 'mobile-390x844') {
+      await page.locator('#personaGrid .persona-pill[data-persona="heir"]').click();
+      await page.waitForTimeout(150);
+    }
 
     await page.locator('#heroName').fill('أحمد');
     await page.locator('#companyName').fill('شركة النيل للمقاولات');
@@ -294,6 +306,8 @@ for (const vp of PRIMARY_VIEWPORTS) {
         await page.waitForTimeout(250);
         const inspOpen = await page.locator('#inspectMetricsDialog[open]').isVisible();
         expect(inspOpen, 'Tapping top bar opens inspectMetricsDialog').toBe(true);
+        const inspPerTxt = await page.locator('#inspectPersona').innerText();
+        expect(inspPerTxt, 'Selected persona (الوريث الغني) displays in inspect dialog').toContain('الوريث الغني');
         const inspAxe = summarizeAxe(await new AxeBuilder({ page }).analyze());
         console.log(`SLICE2C_INSPECT_AXE [mobile-390x844]: ${JSON.stringify(inspAxe.byImpact)} rules=${inspAxe.rules}`);
         expect(inspAxe.byImpact.critical).toBe(0);
