@@ -143,6 +143,56 @@ function renderJourney(){
   }
   el.innerHTML=html;
 }
+function renderPersonas(){
+  var grid = document.getElementById('personaGrid');
+  var sum = document.getElementById('personaSummary');
+  var cmp = document.getElementById('personaCompareList');
+  if(!grid || typeof CEO_PERSONA_LIST === 'undefined') return;
+  var cur = personaOf(typeof selectedPersonaId === 'string' ? selectedPersonaId : 'engineer');
+  grid.innerHTML = CEO_PERSONA_LIST.map(function(p){
+    var sel = p.id === cur.id;
+    return '<button type="button" class="persona-pill'+(sel?' sel':'')+'" data-persona="'+p.id+'" aria-pressed="'+sel+'">'
+      + '<b>'+esc(p.shortName)+'</b></button>';
+  }).join('');
+  if(sum){
+    sum.innerHTML = '<b>'+esc(cur.name)+':</b> <span class="up">+'+esc(cur.advantage)+'</span> <span class="down">−'+esc(cur.disadvantage)+'</span>';
+  }
+  if(cmp){
+    cmp.innerHTML = CEO_PERSONA_LIST.map(function(p){
+      var sel = p.id === cur.id;
+      return '<article class="persona-card'+(sel?' sel':'')+'">'
+        + '<div class="pc-head"><h2>'+esc(p.name)+'</h2><span class="pc-tag">'+esc(p.tagline)+'</span></div>'
+        + '<p><b class="up">الميزة:</b> '+esc(p.advantage)+'</p>'
+        + '<p><b class="down">العيب:</b> '+esc(p.disadvantage)+'</p>'
+        + '<p><b>المورد الشخصي:</b> '+esc(p.personalResource)+' ('+fmtK(p.startMods.personalCash+p.startMods.personalSavings)+')</p>'
+        + '<p><b>فصل الذمة:</b> '+esc(p.separationRule)+'</p>'
+        + '<button type="button" class="btn small'+(sel?' primary':'')+'" data-pick-persona="'+p.id+'">'+(sel?'مختارة حاليًا':'اختار '+esc(p.shortName))+'</button>'
+        + '</article>';
+    }).join('');
+    var pickBtns = cmp.querySelectorAll('[data-pick-persona]');
+    for(var pi=0; pi<pickBtns.length; pi++){
+      pickBtns[pi].addEventListener('click', function(){
+        var pid = this.getAttribute('data-pick-persona');
+        selectedPersonaId = pid;
+        if(typeof personaOf === 'function') selectedLook = personaOf(pid).lookIdx || 0;
+        renderPersonas();
+        if(typeof renderLooks === 'function') renderLooks();
+        if(typeof closeAllDrawers === 'function') closeAllDrawers();
+      });
+    }
+  }
+  var btns = grid.querySelectorAll('.persona-pill');
+  for(var i=0; i<btns.length; i++){
+    btns[i].addEventListener('click', function(){
+      var pid = this.getAttribute('data-persona');
+      selectedPersonaId = pid;
+      if(typeof personaOf === 'function') selectedLook = personaOf(pid).lookIdx || 0;
+      renderPersonas();
+      if(typeof renderLooks === 'function') renderLooks();
+      if(typeof SFX !== 'undefined') SFX.click();
+    });
+  }
+}
 function renderDiffs(){
   var el=document.getElementById('diffGrid');
   if(!el) return;
@@ -1355,6 +1405,16 @@ function compactFxShort(rawFx){
   return clampCopy(first, 23);
 }
 function ceoPersonaVoice(){
+  var per = (typeof activePersona === 'function') ? activePersona() : null;
+  if(per){
+    return {
+      id: per.id,
+      label: per.name,
+      shortName: per.shortName,
+      voice: per.voiceMotto,
+      pref: per.pref || 'quality'
+    };
+  }
   var dom = dominantStyle();
   var map = {
     cash:    { label:'حارس السيولة', voice:'الكاش أولًا قبل التوسع', pref:'cash' },
@@ -1821,6 +1881,12 @@ function renderLife(){
     + '</div>';
   var lighting=lightingForHour(L.hour);
   updateHudWarnDot();
+  var inspPer = document.getElementById('inspectPersona');
+  if(inspPer && typeof activePersona === 'function'){
+    var ap = activePersona();
+    inspPer.innerHTML = '<b>'+esc(ap.name)+'</b> · <span>'+esc(ap.voiceMotto)+'</span>'
+      + '<small>'+esc(ap.advantage)+' | '+esc(ap.separationRule)+'</small>';
+  }
   document.getElementById('cityBackBtn').style.display =
     (L.view==='city')?'none':'inline-flex';
   var stripEl = document.getElementById('companyStrip');

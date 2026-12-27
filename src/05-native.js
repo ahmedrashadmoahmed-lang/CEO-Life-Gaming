@@ -180,6 +180,7 @@ var SFX = (function(){
 
 /* ============================ SETTINGS DIALOG & WIRING ============================ */
 renderSectors();
+renderPersonas();
 renderDiffs();
 renderJourney();
 renderRoadmap(true);
@@ -428,6 +429,8 @@ function closeAllDrawers(){
   if(startInfoBtn) startInfoBtn.addEventListener('click', function(){ openDrawerDialog('startInfoDialog', this); });
   var startSectorsBtn = document.getElementById('startSectorsBtn');
   if(startSectorsBtn) startSectorsBtn.addEventListener('click', function(){ openDrawerDialog('startSectorsDialog', this); });
+  var personaCmpBtn = document.getElementById('personaCompareBtn');
+  if(personaCmpBtn) personaCmpBtn.addEventListener('click', function(){ openDrawerDialog('personaCompareDialog', this); });
   var inspectBtn = document.getElementById('inspectMetricsBtn');
   if(inspectBtn) inspectBtn.addEventListener('click', function(){ openDrawerDialog('inspectMetricsDialog', this); });
   var inspectJumps = document.querySelectorAll('[data-open-drawer-from-inspect]');

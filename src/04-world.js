@@ -2061,6 +2061,33 @@ document.getElementById('personalWallet').addEventListener('click', function (e)
   else if (act === 'buy-car-loan') buyPersonalGoal('car', true);
   else if (act === 'buy-house-cash') buyPersonalGoal('house', false);
   else if (act === 'buy-house-loan') buyPersonalGoal('house', true);
+  else if (act === 'owner-inject') {
+    var cap = (typeof activePersona === 'function' && activePersona().startMods) ? (activePersona().startMods.ownerInjectCap || 60000) : 60000;
+    var amt1 = Math.min(25000, cap);
+    var amt2 = Math.min(Math.max(50000, Math.round(cap * 0.5)), cap);
+    showModal('<h2>ضخ تمويل مالك موثق (قرض مساهم)</h2>'
+      + '<p class="sub">يُسجَّل كمعاملة تمويل مساهم منفصلة تمامًا — <b>لا يُحتسب إيرادًا تشغيليًا</b>. سقف شخصيتك (' + esc(typeof activePersona === 'function' ? activePersona().name : '') + '): ' + fmtK(cap) + '.</p>'
+      + '<div class="focus-grid">'
+      + '<button class="focus-btn" data-inject="' + amt1 + '"' + (P.personalCash < amt1 ? ' disabled' : '') + '><b>ضخ ' + fmtK(amt1) + '</b><span>من محفظتك الشخصية إلى خزينة الشركة (موثق)</span></button>'
+      + (amt2 > amt1 ? '<button class="focus-btn" data-inject="' + amt2 + '"' + (P.personalCash < amt2 ? ' disabled' : '') + '><b>ضخ ' + fmtK(amt2) + '</b><span>قرض مساهم منفصل بلا خلط ذمم</span></button>' : '')
+      + '<button class="focus-btn" id="dividendCancel"><b>إلغاء</b><span>أبقِ المال الشخصي منفصلًا الآن</span></button>'
+      + '</div>');
+    pauseForModal();
+    var ibs = document.querySelectorAll('[data-inject]');
+    for (var ii = 0; ii < ibs.length; ii++) ibs[ii].addEventListener('click', function () {
+      var val = parseInt(this.getAttribute('data-inject'), 10);
+      if (typeof recordOwnerCapitalInjection === 'function') {
+        recordOwnerCapitalInjection(val, 'ضخ تمويل مالك موثق من محفظة ' + (typeof activePersona === 'function' ? activePersona().name : 'المالك'));
+      }
+      hideModal();
+      if (modalPausedSpeed != null) { setSpeed(modalPausedSpeed); modalPausedSpeed = null; }
+      renderAll(); persistSave(true);
+    });
+    var icb = document.getElementById('dividendCancel');
+    if (icb) icb.addEventListener('click', function () {
+      hideModal(); if (modalPausedSpeed != null) { setSpeed(modalPausedSpeed); modalPausedSpeed = null; }
+    });
+  }
   else if (act === 'dividend') {
     var liq = liquiditySnapshot();
     showModal('<h2>توزيع أرباح رسمي بموافقة مجلس الإدارة</h2>'

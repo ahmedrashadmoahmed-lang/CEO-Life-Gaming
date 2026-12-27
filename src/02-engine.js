@@ -400,6 +400,7 @@ function renderPersonalWallet(){
     +'<button type="button" class="btn small" data-personal="save" '+(P.personalCash<20000?'disabled':'')+'>حوّل 20 ألف للمدخرات</button>'
     +'<button type="button" class="btn small" data-personal="unsave" '+(P.personalSavings<20000?'disabled':'')+'>اسحب 20 ألف من المدخرات</button>'
     +'<button type="button" class="btn small" data-personal="dividend" '+(liq.level!=='healthy'?'disabled title="ممنوع قبل القرار: سيولة الشركة '+liqLevelAr(liq.level)+' — التوزيع الرسمي عند سيولة آمنة فقط"':'') +'>توزيع أرباح رسمي'+(liq.level!=='healthy'?' (ممنوع: '+liqLevelAr(liq.level)+')':' بموافقة المجلس')+'</button>'
+    +'<button type="button" class="btn small" data-personal="owner-inject" '+(P.personalCash<25000?'disabled':'')+'>ضخ تمويل مالك موثق (قرض مساهم)</button>'
     +'<button type="button" class="btn small danger" data-personal="drawing">خلط ذمم: سحب مباشر</button>'
     +'</div>';
 }

@@ -42,6 +42,15 @@
 
         <div class="lookbar lookbar-compact" id="lookBar" role="group" aria-label="شكل الشخصية"><span class="lab">شكلك</span></div>
 
+        <div class="persona-block">
+          <div class="persona-head">
+            <h2>شخصية المدير التنفيذي</h2>
+            <button type="button" class="btn small persona-compare-btn" id="personaCompareBtn" aria-expanded="false" aria-controls="personaCompareDialog">مقارنة</button>
+          </div>
+          <div class="persona-grid" id="personaGrid" role="group" aria-label="اختيار شخصية المدير التنفيذي"></div>
+          <div class="persona-summary" id="personaSummary" aria-live="polite"></div>
+        </div>
+
         <div class="diffbar diffbar-inline">
           <div class="diff-head">
             <h2>مستوى الصعوبة</h2>
@@ -167,12 +176,21 @@
   <div class="sectors sectors-drawer" id="sectorGrid"></div>
 </dialog>
 
+<dialog class="modal drawer-dialog" id="personaCompareDialog" closedby="any" aria-labelledby="personaCompareTitle">
+  <div class="drawer-head">
+    <h1 id="personaCompareTitle">مقارنة شخصيات المدير التنفيذي الست</h1>
+    <button type="button" class="btn small drawer-close" data-close-drawer autofocus>إغلاق</button>
+  </div>
+  <div class="persona-compare-list" id="personaCompareList"></div>
+</dialog>
+
 <!-- ================= TAP-FOR-DETAILS INSPECT DIALOG (Closed by Default) ================= -->
 <dialog class="modal drawer-dialog inspect-dialog" id="inspectMetricsDialog" closedby="any" aria-labelledby="inspectMetricsTitle">
   <div class="drawer-head">
     <h1 id="inspectMetricsTitle">المؤشرات والسيولة</h1>
     <button type="button" class="btn small drawer-close" data-close-drawer autofocus>إغلاق</button>
   </div>
+  <div class="inspect-persona" id="inspectPersona"></div>
   <div class="inspect-section">
     <h2>حالتك الشخصية</h2>
     <div class="world-hud inspect-hud" id="worldHud"></div>
