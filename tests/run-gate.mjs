@@ -273,19 +273,36 @@ window.__v3bot = (function(){
     stats.val=Math.round(valuation()); stats.life=lifeScoreOf(); stats.burnouts=S.burnoutCount;
     stats.rngState=S.rngState; stats.seasonCompleted=S.seasonCompleted||0;
     stats.seasonHistoryLen=Array.isArray(S.seasonHistory)?S.seasonHistory.length:0;
+    var blSeen=(S.blueLine && S.blueLine.seenIds) ? Object.keys(S.blueLine.seenIds) : [];
+    var blCourseSet={}, blQuarterSet={};
+    if(typeof BLUE_LINE_BANK!=='undefined' && Array.isArray(BLUE_LINE_BANK.adminEvents)){
+      var blById={};
+      BLUE_LINE_BANK.adminEvents.forEach(function(ev){ blById[ev.id]=ev; });
+      blSeen.forEach(function(id){
+        var ev=blById[id];
+        if(ev){ blCourseSet[ev.course]=1; blQuarterSet[ev.quarter]=1; }
+      });
+    }
+    stats.blEvents=blSeen.length;
+    stats.blCourses=Object.keys(blCourseSet).length;
+    stats.blQuarters=Object.keys(blQuarterSet).length;
+    stats.blAll4Q=(stats.blQuarters===4);
     return stats;
   }
   function runBatch(strat, count, targetSeasons){
     targetSeasons = targetSeasons || 1;
     var ends={}, completed=0, burnoutsAny=0, energyPinned=0, errs=0, sumCash=0, sumVal=0, sumDays=0, sumLife=0;
+    var sumBlEvents=0, sumBlCourses=0, completedAll4Q=0;
     for(var i=0;i<count;i++){
       var r=run(2000 + i*7919, strat, targetSeasons);
       ends[r.endingId]=(ends[r.endingId]||0)+1;
-      if(r.seasonCompleted >= targetSeasons || r.finalDay > targetSeasons*360) completed++;
+      var done = (r.seasonCompleted >= targetSeasons || r.finalDay > targetSeasons*360);
+      if(done){ completed++; if(r.blAll4Q) completedAll4Q++; }
       if(r.burnouts>0) burnoutsAny++;
       if(r.days>0 && r.energyHigh/r.days>0.35) energyPinned++;
       if(r.errors.length) errs++;
       sumCash+=r.cash; sumVal+=r.val; sumDays+=r.finalDay; sumLife+=r.life;
+      sumBlEvents+=(r.blEvents||0); sumBlCourses+=(r.blCourses||0);
     }
     return {
       completed: completed,
@@ -298,6 +315,9 @@ window.__v3bot = (function(){
       avgVal: Math.round(sumVal/count),
       avgDay: Math.round(sumDays/count),
       avgLife: Math.round(sumLife/count),
+      avgBlEvents: +(sumBlEvents/count).toFixed(1),
+      avgBlCourses: +(sumBlCourses/count).toFixed(1),
+      completedAll4QPct: completed ? Math.round(100*completedAll4Q/completed) : 0,
       errs: errs,
       ends: ends
     };
@@ -614,6 +634,7 @@ true;
       'legendary:', (r.legendaryPct + '%').padEnd(5),
       'burnout>=1:', (r.burnoutsAnyPct + '%').padEnd(5),
       'avgDay:', String(r.avgDay).padEnd(4),
+      'bl:', (r.avgBlEvents + 'ev/' + r.avgBlCourses + 'c/' + r.completedAll4QPct + '%4Q').padEnd(17),
       'ends:', JSON.stringify(r.ends)
     );
   }
@@ -631,6 +652,8 @@ true;
   assert((summary.disciplined.ends.disciplined_builder || 0) > 0, 'disciplined_builder ending is achievable');
   assert(((summary.balanced.ends.legendary_ceo || 0) + (summary.disciplined.ends.legendary_ceo || 0)) > 0, 'legendary_ceo ending is achievable');
   assert(summary.workaholic.burnoutsAnyPct > 50, `Chronic overwork triggers burnout episodes >50% (got ${summary.workaholic.burnoutsAnyPct}%)`);
+  assert(summary.balanced.avgBlCourses >= 15, `Season 1 balanced covers >=15 distinct MBA courses on average (got ${summary.balanced.avgBlCourses}/20, ${summary.balanced.avgBlEvents} events)`);
+  assert(summary.balanced.completedAll4QPct >= 95, `Season 1 completed balanced runs display events from all 4 quarters (got ${summary.balanced.completedAll4QPct}%)`);
 
   console.log('\n=== PART 2C: Season 2 Multi-Season Gate (100 runs / strategy) ===');
   const s2Strats = ['balanced', 'disciplined', 'cash', 'soft', 'workaholic', 'ignore'];
@@ -652,7 +675,9 @@ true;
   assert(s2Summary.ignore.completedPct === 0, `Season 2 ignore completion === 0% (got ${s2Summary.ignore.completedPct}%)`);
   assert(s2Summary.workaholic.burnoutsAnyPct > 50, `Season 2 workaholic burnout >50% (got ${s2Summary.workaholic.burnoutsAnyPct}%)`);
   assert(s2Summary.disciplined.completedPct >= 25, `Season 2 disciplined remains viable >=25% (got ${s2Summary.disciplined.completedPct}%)`);
-  assert(s2Summary.balanced.completedPct >= 15, `Season 2 balanced remains viable >=15% (got ${s2Summary.balanced.completedPct}%)`);
+  assert(s2Summary.balanced.completedPct >= 20, `Season 2 balanced remains viable >=20% (got ${s2Summary.balanced.completedPct}%)`);
+  assert(s2Summary.cash.completedPct >= 10, `Season 2 cash remains viable >=10% (got ${s2Summary.cash.completedPct}%)`);
+  assert(s2Summary.cash.completedPct < s2Summary.disciplined.completedPct, `Season 2 cash does not dominate disciplined (${s2Summary.cash.completedPct}% < ${s2Summary.disciplined.completedPct}%)`);
   await sim.close();
   console.log(`BALANCE_GATE_SECONDS=${((Date.now() - balStartMs) / 1000).toFixed(1)}`);
   }

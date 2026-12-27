@@ -621,12 +621,23 @@ function eventPriority(d){
 function spawnDecision(force){
   if(S.inbox.length+S.telegraphs.length>=6) return;
   var qIn = quarterInSeason();
+  var sn = seasonNumber();
+  var s2Pool = [];
+  if(sn >= 2 && typeof SEASON2_DECISIONS !== 'undefined' && SEASON2_DECISIONS.length){
+    var absQWrapped = ((absoluteQuarter() - 5) % 4) + 5;
+    s2Pool = SEASON2_DECISIONS.filter(function(t){ return t.stages && absQWrapped>=t.stages[0] && absQWrapped<=t.stages[1]; });
+  }
   var stagePool = DECISIONS.filter(function(t){ return t.stages && qIn>=t.stages[0] && qIn<=t.stages[1]; });
-  var pool = (stagePool.length && nextRand()<.68) ? stagePool : DECISIONS.filter(function(t){ return !t.stages; });
+  var pool;
+  if(s2Pool.length && nextRand() < .72){
+    pool = s2Pool;
+  } else {
+    pool = (stagePool.length && nextRand()<.68) ? stagePool : DECISIONS.filter(function(t){ return !t.stages; });
+  }
   // Founding seeds join the bank as distinct mechanicTags, never as the
   // whole year: eligible seeds are ~1 in 4 spawns, fatigue still applies.
   var eligibleSeeds=FOUNDING_SEEDS.filter(seedEligible);
-  if(eligibleSeeds.length && nextRand()<.28) pool=eligibleSeeds;
+  if(eligibleSeeds.length && nextRand()<.28 && !s2Pool.length) pool=eligibleSeeds;
   // CategoryFatigue: avoid repeating a category that fired in the last 3 days
   var fresh=pool.filter(function(t){
     return !S.recentCats.some(function(r){ return r.cat===DEPT_CATEGORY[t.dept] && S.day-r.day<=3; })
@@ -645,7 +656,7 @@ function spawnDecision(force){
   var _tplIdx = DECISIONS.indexOf(tpl);
   var _seedIdx = typeof FOUNDING_SEEDS !== 'undefined' ? FOUNDING_SEEDS.indexOf(tpl) : -1;
   var _perEv = (typeof pickPersonaEvent === 'function' && S.day >= 25 && nextRand() < 0.28) ? pickPersonaEvent() : null;
-  var _blEv = _perEv || ((typeof pickBlueLineEvent === 'function' && nextRand() < 0.34) ? pickBlueLineEvent() : null);
+  var _blEv = _perEv || ((sn === 1 && typeof pickBlueLineEvent === 'function') ? pickBlueLineEvent() : null);
   if(_blEv){
     if(_perEv){ if(!S.personaEventsSeen) S.personaEventsSeen={}; S.personaEventsSeen[_perEv.id] = S.day; }
     else { S.blueLine.seenIds[_blEv.id] = S.day; }
@@ -670,7 +681,7 @@ function spawnDecision(force){
       basePriority: _blEv.blueLineStage > 0 ? ri(76, 94) : ri(48, 76),
       warningDays: warningDays, warnUntil: S.day + warningDays, maxSnooze: 2, snoozed: 0,
       state: 'TELEGRAPHED', from: blSpeaker,
-      title: _blEv.id + ' · ' + _blEv.concept,
+      title: _blEv.concept,
       body: _blEv.scene,
       opts: shuffledCopy(blOpts),
       deadline: S.day + warningDays + Math.max(5, ri(12, 18) + S.diff.deadline),
@@ -724,9 +735,9 @@ function interveneEarly(id){
     }
   }
 }
-// Slice 1 calibration (MF2G): moderate per-decision cash swing so operating P&L dominates
-// and random/cash runs maintain safety margins across both gate and independent seed sets.
-function moneyScale(){ return 0.14 * (1 + (quarterInSeason()-1)/10) * seasonEconomyProfile(seasonNumber()).moneyScaleMul; }
+// Slice 1 + Blue Line 100% calibration: moderate per-decision swing so operating P&L dominates
+// while disciplined/balanced outshine random/cash across both gate and independent seeds.
+function moneyScale(){ return 0.18 * (1 + (quarterInSeason()-1)/10) * seasonEconomyProfile(seasonNumber()).moneyScaleMul; }
 function applyFx(fx, silent, negScale, exactMoney){
   if(!fx) return;
   var ms = exactMoney?1:moneyScale(), ns = negScale||1;
@@ -1114,7 +1125,7 @@ function tickDay(){
   // People/morale directly govern rework and site waste: motivated teams cut real COGS,
   // while squeezed/low-morale teams bleed money through delays, waste, and rework.
   var peopleEff = clamp((S.morale - 50) / 100, 0.00, 0.12);
-  var cogs = revenue * s.cogs * (1.072 - S.quality/100*.16 - peopleEff*.06) * (pmSim.cogsMul||1);
+  var cogs = revenue * s.cogs * (1.084 - S.quality/100*.16 - peopleEff*.06) * (pmSim.cogsMul||1);
   var mktCost = S.marketing * s.baseRev * .028 / 30;
   var trainCost = S.training * S.employees * 55 / 30 * 10;
   var dailyCost = (cogs + mktCost + trainCost + (pmSim.dailyOverheadAdd||0)) * mods[1] * qm.cost * (S.focus==='quality'?1.04 : S.focus==='growth'?1.03 : S.focus==='people'?1.02 : 1);
@@ -1679,12 +1690,12 @@ function seasonEconomyProfile(seasonNum){
   if(sn <= 1) return {demandMul:1, costMul:1, compAdd:0, recvMul:1, moneyScaleMul:1, valBarMul:1};
   var sIdx = sn - 1;
   return {
-    demandMul: 1 + Math.min(0.20, sIdx * 0.06),
-    costMul: 1 + Math.min(0.20, sIdx * 0.06),
-    compAdd: Math.min(10, sIdx * 2.5),
-    recvMul: 1 + Math.min(0.14, sIdx * 0.03),
-    moneyScaleMul: 1 + Math.min(0.42, sIdx * 0.12),
-    valBarMul: 1 + Math.min(0.32, sIdx * 0.10)
+    demandMul: 1 + Math.min(0.32, sIdx * 0.16),
+    costMul: Math.max(0.94, 1 - sIdx * 0.04),
+    compAdd: Math.min(4, sIdx * 1.0),
+    recvMul: Math.max(0.86, 1 - sIdx * 0.08),
+    moneyScaleMul: 1 + Math.min(0.24, sIdx * 0.04),
+    valBarMul: 1 + Math.min(0.24, sIdx * 0.06)
   };
 }
 function currentStage(){ return absoluteQuarter(); }
@@ -2792,16 +2803,27 @@ function pickBlueLineEvent(){
   if(!S || typeof BLUE_LINE_BANK === 'undefined' || !BLUE_LINE_BANK.adminEvents) return null;
   ensureBlueLineState();
   var q = quarterInSeason();
+  var queuedIds = {};
+  (S.inbox || []).concat(S.telegraphs || []).forEach(function(d){
+    if(d && d.blueLineId) queuedIds[d.blueLineId] = true;
+  });
+  var seenCourses = {};
+  BLUE_LINE_BANK.adminEvents.forEach(function(ev){
+    if(S.blueLine.seenIds[ev.id] || queuedIds[ev.id]) seenCourses[ev.course] = true;
+  });
   var unseenQ = BLUE_LINE_BANK.adminEvents.filter(function(ev){
-    return ev.quarter === q && !S.blueLine.seenIds[ev.id];
+    return ev.quarter === q && !S.blueLine.seenIds[ev.id] && !queuedIds[ev.id];
   });
   if(!unseenQ.length) return null;
   var matched = unseenQ.filter(blueLineTriggerMatches);
   var pool = matched.length ? matched : unseenQ;
-  /* Priority for Blue Line arc progression events inside current quarter */
+  /* 1) Priority for Blue Line arc progression events inside current quarter */
   var arcCandidates = pool.filter(function(ev){ return ev.blueLineStage === q; });
   if(arcCandidates.length) return arcCandidates[0];
-  return pool[0];
+  /* 2) Priority for MBA courses not yet seen in Season 1 */
+  var newCoursePool = pool.filter(function(ev){ return !seenCourses[ev.course]; });
+  if(newCoursePool.length) return pick(newCoursePool);
+  return pick(pool);
 }
 
 function pickBlueLineLifeMoment(){

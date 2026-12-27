@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BANNED_DOMAIN_RE = /مغسل|مغاسل|فندق|فنادق|مفروشات|غسيل ملابس|مغسلة/;
 const RNG_RE = /\b(rnd|pick|ri|chance|nextRand|Math\.random)\s*\(/;
+const HEDGED_RE = /(^|[\s،.:«"؛(])(قد|ربما)([\s،.:»"؛)]|$)/;
 const EXPECTED_QUARTERS = { 1: 15, 2: 16, 3: 15, 4: 14 };
 const VALID_CEO_IDS = new Set(['heir', 'connector', 'engineer', 'accountant', 'gambler', 'street']);
 
@@ -22,6 +23,8 @@ function loadBank() {
     bankSrc,
     personaSrc,
     theories: ctx.THEORIES || [],
+    decisions: ctx.DECISIONS || [],
+    season2Decisions: ctx.SEASON2_DECISIONS || [],
     characters: ctx.BLUE_LINE_CHARACTERS || {},
     ceoPersonas: ctx.CEO_PERSONAS || [],
     personaProfiles: ctx.CEO_PERSONA_PROFILES || {},
@@ -143,6 +146,8 @@ export function validateBank(bankObj, meta) {
         }
         if (!o.outcome || typeof o.outcome !== 'string') {
           errors.push(`OPT_MISSING_OUTCOME [${id}#${idx}]`);
+        } else if (o.chance == null && HEDGED_RE.test(o.outcome)) {
+          errors.push(`HEDGED_OUTCOME [${id}#${idx}]: deterministic outcome must not use قد/ربما ("${o.outcome}")`);
         }
         if (!o.later || !o.later.fx || !o.later.days) {
           errors.push(`OPT_MISSING_LATER [${id}#${idx}]`);
@@ -221,6 +226,9 @@ export function validateBank(bankObj, meta) {
       pe.opts.forEach((o, idx) => {
         if (!o || !o.t || o.t.length > 85) errors.push(`OPT_LEN [${pe.id}#${idx}]: ${o && o.t ? o.t.length : 0}`);
         if (!o.outcome || !o.later || !o.later.fx || !o.later.days) errors.push(`OPT_MISSING_LATER [${pe.id}#${idx}]`);
+        if (o.outcome && o.chance == null && HEDGED_RE.test(o.outcome)) {
+          errors.push(`HEDGED_OUTCOME [${pe.id}#${idx}]: deterministic outcome must not use قد/ربما ("${o.outcome}")`);
+        }
         const bal = optionBalanceScores(o.fx);
         if (bal.pos <= 0 || bal.neg >= 0) { tf++; errors.push(`OPT_NO_TRADEOFF [${pe.id}#${idx}]: pos=${bal.pos.toFixed(2)}, neg=${bal.neg.toFixed(2)}`); }
       });
@@ -239,6 +247,22 @@ export function validateBank(bankObj, meta) {
     if (perCounts[pid] !== 2) errors.push(`PERSONA_EVENT_DIST [${pid}]: expected 2, got ${perCounts[pid] || 0}`);
   }
 
+  // Muse Fix #2: Reachability gate for legacy DECISIONS (Season 1) and SEASON2_DECISIONS (Season 2+)
+  const decPool = Array.isArray(meta.decisions) ? meta.decisions : [];
+  const s2Pool = Array.isArray(meta.season2Decisions) ? meta.season2Decisions : [];
+  decPool.forEach((d, idx) => {
+    if (d && d.stages != null) {
+      if (!Array.isArray(d.stages) || d.stages.length !== 2 || d.stages[0] < 1 || d.stages[0] > 4 || d.stages[1] < d.stages[0]) {
+        errors.push(`UNREACHABLE_DECISION [DECISIONS#${idx}:${d.title || ''}]: stages=${JSON.stringify(d.stages)}`);
+      }
+    }
+  });
+  s2Pool.forEach((d, idx) => {
+    if (!d || !Array.isArray(d.stages) || d.stages.length !== 2 || d.stages[0] < 5 || d.stages[0] > 8 || d.stages[1] < d.stages[0]) {
+      errors.push(`UNREACHABLE_S2_DECISION [SEASON2_DECISIONS#${idx}:${d && d.title || ''}]: stages=${JSON.stringify(d && d.stages)}`);
+    }
+  });
+
   return {
     ok: errors.length === 0,
     errors,
@@ -246,6 +270,8 @@ export function validateBank(bankObj, meta) {
       adminCount: admin.length,
       lifeCount: life.length,
       personaEventCount: pEvents.length,
+      legacyS1Count: decPool.length,
+      legacyS2Count: s2Pool.length,
       courseCount: courses.length,
       quarters: qCounts,
       ceoPersonaCount: meta.ceoPersonas.length,
@@ -281,11 +307,12 @@ function main() {
       triggerText: 'اختبار',
       trigger: { quarter: 1 },
       scene: 'مغسلة الفندق ' + 'س'.repeat(165),
-      opts: [{ t: 'خيار واحد فقط', outcome: 'نتيجة', fx: { cash: 10000 }, later: { days: 5, fx: { cash: 1 } } }],
+      opts: [{ t: 'خيار واحد فقط', outcome: 'قد يرتفع الكاش لاحقًا', fx: { cash: 10000 }, later: { days: 5, fx: { cash: 1 } } }],
       aftermath: 'اختبار',
       ceoVariations: { heir: 'نص' }
     });
-    const negRes = validateBank(poisoned, loaded);
+    const poisonedMeta = { ...loaded, decisions: [...loaded.decisions, { title: 'قرار اختبار غير قابل للظهور', stages: [11, 12] }] };
+    const negRes = validateBank(poisoned, poisonedMeta);
     if (negRes.ok) {
       console.error('SELF_TEST_FAILED: validator erroneously passed a poisoned bank!');
       process.exit(1);
