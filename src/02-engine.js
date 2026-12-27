@@ -616,8 +616,10 @@ function spawnDecision(force){
     tpl = pick(pool);
   }
   var warningDays=ri(5,7);
+  var _tplIdx = DECISIONS.indexOf(tpl);
+  var _seedIdx = typeof FOUNDING_SEEDS !== 'undefined' ? FOUNDING_SEEDS.indexOf(tpl) : -1;
   var d = {
-    id:uid++, tpl:tpl, dept:tpl.dept, theory:tpl.theory, urgent:!!tpl.urgent,
+    id:uid++, tpl:tpl, tplIdx:_tplIdx, seedIdx:_seedIdx>=0?_seedIdx:null, dept:tpl.dept, theory:tpl.theory, urgent:!!tpl.urgent,
     category:tpl.subject||DEPT_CATEGORY[tpl.dept]||'ops', place:DEPT_PLACE[tpl.dept]||'company',
     mechanicTag:tpl.mechanicTag||null, theoryMeta:tpl.theoryMeta||null,
     channel:(tpl.dept==='ops'||tpl.dept==='supply')?'site':'office',
