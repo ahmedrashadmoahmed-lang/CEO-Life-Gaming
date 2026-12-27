@@ -80,8 +80,13 @@ function makeNpc(kind, x, y, extra) {
   if (extra) for (var k in extra) n[k] = extra[k];
   return n;
 }
+function bubbleDurationMs(text) {
+  var len = String(text || '').length;
+  return clamp(Math.round(len * 75), 1200, 3500);
+}
 function sayBubble(text, who) {
-  WORLD.bubble = { text: text, who: who || 'avatar', until: WORLD.t + 4.4 };
+  var durSec = bubbleDurationMs(text) / 1000;
+  WORLD.bubble = { text: text, who: who || 'avatar', until: WORLD.t + durSec, durMs: Math.round(durSec * 1000) };
 }
 function bubblePool() {
   var pool = [];
@@ -1520,8 +1525,15 @@ function updateWorldLabels(T, cssW, cssH, mode) {
       }
     });
     var q = roomDialogueQueue(op.sector || 'ceo');
-    var turn = Math.floor(WORLD.t / 3.4) % q.length;
-    var activeMsg = q[turn];
+    var totalDur = 0, slot = 0, curSec = 0;
+    var durs = q.map(function (m) { return bubbleDurationMs(m.txt) / 1000; });
+    for (var qi = 0; qi < durs.length; qi++) totalDur += durs[qi];
+    var modT = totalDur > 0 ? (WORLD.t % totalDur) : 0;
+    for (var qj = 0; qj < durs.length; qj++) {
+      if (modT < curSec + durs[qj]) { slot = qj; break; }
+      curSec += durs[qj];
+    }
+    var activeMsg = q[slot];
     var spkArr = refs.officeStaffBySector && refs.officeStaffBySector[op.sector || 'ceo'];
     var spkObj = activeMsg.who === 'ceo' ? refs.officeCeo : (spkArr ? spkArr[activeMsg.who === 'staff0' ? 0 : 1] : refs.officeCeo);
     if (WORLD.bubble.text && WORLD.t < WORLD.bubble.until && refs.officeCeo) {
@@ -1702,7 +1714,18 @@ var SceneRouter = {
     if (this.current) this.destroy(this.current);
     this.current = scene; this.transitions++;
     CAM_STATE.targetYaw = Math.PI * 0.25;
+    CAM_STATE.yaw = Math.PI * 0.25 - 0.14;
     CAM_STATE.targetZoom = 1.0;
+    if (typeof window !== 'undefined') {
+      if (!window.__pacingLog) window.__pacingLog = [];
+      window.__pacingLog.push({ type: 'transition', scene: scene, at: Date.now(), durMs: 520 });
+      var ww = document.getElementById('worldWrap');
+      if (ww) {
+        ww.classList.remove('scene-transitioning');
+        void ww.offsetWidth;
+        ww.classList.add('scene-transitioning');
+      }
+    }
   },
   sync: function () { this.propsVersion++; },
   startLoop: function () {

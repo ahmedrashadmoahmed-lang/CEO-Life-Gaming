@@ -485,7 +485,10 @@ function newGame(explicitSeed){
       bookValue:startCashInit, debt:s.debt, status:'operating'
     }],
     ma:{unlocked:false, pipeline:[], completedDeals:[], synergyBonus:0, integrationDebt:0},
-    ceoProfile:{id:'default', name:heroName},
+    ceoProfile:{id:'engineer', name:heroName},
+    blueLine:{seenIds:{}, stage:0, flags:{}, departedChars:{}, replacements:{}, arcLog:[], pendingConfrontation:null},
+    promises:[],
+    familyMemory:{kept:0, broken:0, history:[], seenLifeIds:{}, pendingConfrontation:null},
     cash:startCashInit, debt:s.debt, employees:s.employees,
     morale:s.morale, rep:s.rep, quality:s.quality, sat:60, share:s.share, trust:65,
     price:1.0, marketing:1, training:1, hiringPace:0,
@@ -512,6 +515,7 @@ function newGame(explicitSeed){
     personal:{personalCash:95000,personalSavings:0,monthlySalary:32000,
       monthlyFamilyExpenses:22000,personalDebt:0,comminglingCount:0,
       drawings:0,lastDrawingDay:-999,separationMonths:0,lastDividendDay:-999,
+      ownerInjections:[],
       assets:{carTier:0,homeTier:1},loans:{car:0,house:0},obligations:[]},
     materialsLevel:DAY14_ECONOMICS.materials.startingLevel,
     subcontractor:{reliability:DAY14_ECONOMICS.mall.subcontract.reliability,dependency:35},
@@ -618,6 +622,47 @@ function spawnDecision(force){
   var warningDays=ri(5,7);
   var _tplIdx = DECISIONS.indexOf(tpl);
   var _seedIdx = typeof FOUNDING_SEEDS !== 'undefined' ? FOUNDING_SEEDS.indexOf(tpl) : -1;
+  var _blEv = (typeof pickBlueLineEvent === 'function' && nextRand() < 0.34) ? pickBlueLineEvent() : null;
+  if(_blEv){
+    S.blueLine.seenIds[_blEv.id] = S.day;
+    var blSpeaker = activeCharacterName(_blEv.speakerId);
+    var blOpts = _blEv.opts.map(function(o){
+      return {
+        t: o.t, logic: o.logic, outcome: o.outcome, fx: cloneDelta(o.fx),
+        later: o.later ? { days: o.later.days, fx: cloneDelta(o.later.fx), msg: o.later.msg } : null,
+        promise: o.promise || null,
+        ownerInjectionEligible: !!o.ownerInjectionEligible
+      };
+    });
+    var dBl = {
+      id: uid++, blueLineId: _blEv.id, blueLineStage: _blEv.blueLineStage || 0,
+      tpl: _blEv, tplIdx: -1, seedIdx: null, dept: _blEv.dept === 'life' ? 'hr' : _blEv.dept,
+      theory: _blEv.theoryId, theoryBadge: _blEv.theoryBadge,
+      speakerId: _blEv.speakerId, speakerName: blSpeaker, location: _blEv.location,
+      aftermath: _blEv.aftermath, ceoVariations: _blEv.ceoVariations,
+      urgent: _blEv.blueLineStage > 0, category: _blEv.course,
+      place: DEPT_PLACE[_blEv.dept] || 'company',
+      channel: (_blEv.dept === 'ops' || _blEv.dept === 'supply') ? 'site' : 'office',
+      basePriority: _blEv.blueLineStage > 0 ? ri(76, 94) : ri(48, 76),
+      warningDays: warningDays, warnUntil: S.day + warningDays, maxSnooze: 2, snoozed: 0,
+      state: 'TELEGRAPHED', from: blSpeaker,
+      title: _blEv.id + ' · ' + _blEv.concept,
+      body: _blEv.scene,
+      opts: shuffledCopy(blOpts),
+      deadline: S.day + warningDays + Math.max(5, ri(12, 18) + S.diff.deadline),
+      born: S.day
+    };
+    if(S.blueLine.departedChars && S.blueLine.departedChars[_blEv.speakerId]){
+      dBl.speakerId = S.blueLine.departedChars[_blEv.speakerId].replacementId || 'star_alt';
+      dBl.speakerName = activeCharacterName(dBl.speakerId);
+      dBl.from = dBl.speakerName;
+      dBl.replacementNote = 'البديل لا يرث معرفة أو تاريخ من سبقه.';
+    }
+    if(force || dBl.basePriority > 90){ dBl.state = 'ACTIVE'; S.inbox.unshift(dBl); }
+    else { S.telegraphs.push(dBl); }
+    if(!force) renderInbox();
+    return;
+  }
   var d = {
     id:uid++, tpl:tpl, tplIdx:_tplIdx, seedIdx:_seedIdx>=0?_seedIdx:null, dept:tpl.dept, theory:tpl.theory, urgent:!!tpl.urgent,
     category:tpl.subject||DEPT_CATEGORY[tpl.dept]||'ops', place:DEPT_PLACE[tpl.dept]||'company',
@@ -739,6 +784,24 @@ function chooseOption(decId, optIdx){
   var present = S.life && typeof presentInSector==='function' && presentInSector(sectorOfDept(d.dept));
   if(present){ bump('morale',.6); }
   // your management style forms, and characters notice that you decided
+  if(d.blueLineId && typeof ensureBlueLineState === 'function'){
+    ensureBlueLineState();
+    if(d.blueLineStage && d.blueLineStage > S.blueLine.stage){
+      S.blueLine.stage = d.blueLineStage;
+    }
+    S.blueLine.arcLog.push({ id: d.blueLineId, day: S.day, choice: o.t, stage: d.blueLineStage || 0 });
+    if(S.blueLine.arcLog.length > 40) S.blueLine.arcLog.shift();
+    if(o.outcome) outcome = o.outcome + (outcome ? ' ' + outcome : '');
+    if(o.promise){
+      recordPromise({
+        domain: o.promise.domain || 'company',
+        charId: d.speakerId || o.promise.charId || 'cfo',
+        text: o.promise.text,
+        dueInDays: o.promise.dueInDays || 14,
+        statusHint: o.promise.statusHint || 'open'
+      });
+    }
+  }
   if(/خصم|خفض السعر|طابق الخصم|حرب أسعار/.test(o.t)) S.style.price+=2;
   if(o.style && S.style[o.style]!=null) S.style[o.style]+=2;
   else {
@@ -1284,6 +1347,7 @@ function tickDay(){
   tickSnapshot.materialsAfter=S.materialsLevel;
   tickSnapshot.liquidityDays=liquidityDays();
   S.lastTick=tickSnapshot;
+  if(typeof resolveDuePromises === 'function') resolveDuePromises();
   S.day++;
   var activeSeason = S.seasonNumber || seasonOfDay(Math.max(1, S.day-1));
   S.quarterInSeason = quarterInSeasonOf(S.day);
@@ -2198,8 +2262,16 @@ function sanitizeState(st){
     st.ma.integrationDebt=saveNum(st.ma.integrationDebt,0,0);
   }
   if(!st.ceoProfile || typeof st.ceoProfile!=='object'){
-    st.ceoProfile={id:'default', name:st.heroName};
+    st.ceoProfile={id:'engineer', name:st.heroName};
   }
+  if(!st.blueLine || typeof st.blueLine!=='object'){
+    st.blueLine={seenIds:{}, stage:0, flags:{}, departedChars:{}, replacements:{}, arcLog:[], pendingConfrontation:null};
+  }
+  if(!Array.isArray(st.promises)) st.promises=[];
+  if(!st.familyMemory || typeof st.familyMemory!=='object'){
+    st.familyMemory={kept:0, broken:0, history:[], seenLifeIds:{}, pendingConfrontation:null};
+  }
+  if(st.personal && !Array.isArray(st.personal.ownerInjections)) st.personal.ownerInjections=[];
   st.over=!!st.over; st.warnedCash=!!st.warnedCash; st.warnedBankruptcy=!!st.warnedBankruptcy; st.everNegative=!!st.everNegative;
   st.bankrupt=!!st.bankrupt;
   st.terminalReason=['bankrupt','fired','reputation','burnout'].indexOf(st.terminalReason)>=0?st.terminalReason:null;
@@ -2449,4 +2521,200 @@ function restoreSave(){
   toast('رجعنا للموسم '+seasonNumber()+' · يوم '+S.day+' · '+sceneLabel(env.currentScene));
   return true;
 }
+
+/* ============================ BLUE LINE RUNTIME: TRIGGERS, PROMISES, DEPARTED STAFF & CAPITAL ============================ */
+function ensureBlueLineState(){
+  if(!S) return null;
+  if(!S.blueLine || typeof S.blueLine !== 'object'){
+    S.blueLine = { seenIds:{}, stage:0, flags:{}, departedChars:{}, replacements:{}, arcLog:[], pendingConfrontation:null };
+  }
+  if(!Array.isArray(S.promises)) S.promises = [];
+  if(!S.familyMemory || typeof S.familyMemory !== 'object'){
+    S.familyMemory = { kept:0, broken:0, history:[], seenLifeIds:{}, pendingConfrontation:null };
+  }
+  if(S.personal && !Array.isArray(S.personal.ownerInjections)) S.personal.ownerInjections = [];
+  return S.blueLine;
+}
+
+/* Strict personal vs company money separation: shareholder injection NEVER alters revenue or profit! */
+function recordOwnerCapitalInjection(amount, reason){
+  if(!S) return false;
+  ensureBlueLineState();
+  var amt = Math.max(0, Math.round(Number(amount) || 0));
+  if(!amt || !S.personal || S.personal.personalCash < amt) return false;
+  S.personal.personalCash -= amt;
+  S.cash += amt;
+  var entry = {
+    id: 'INJ-' + S.day + '-' + (S.personal.ownerInjections.length + 1),
+    day: S.day, amount: amt, type: 'shareholder_loan_separate',
+    reason: String(reason || 'ضخ سيولة شخصي موثق')
+  };
+  S.personal.ownerInjections.push(entry);
+  addLog('<b>ضخ مال شخصي موثق (منفصل عن الإيرادات):</b> '+fmtK(amt)+' — '+esc(entry.reason)+'. لم يُسجّل كإيراد أو كاش تشغيلي.','');
+  return entry;
+}
+
+function activeCharacterName(charId){
+  if(!S) return charId;
+  ensureBlueLineState();
+  var dep = S.blueLine.departedChars && S.blueLine.departedChars[charId];
+  if(dep){
+    var repId = dep.replacementId || 'star_alt';
+    var repDef = (typeof BLUE_LINE_CHARACTERS !== 'undefined' && BLUE_LINE_CHARACTERS[repId]);
+    return repDef ? repDef.name : 'المهندس البديل';
+  }
+  if(S.chars && S.chars[charId] && S.chars[charId].name) return S.chars[charId].name;
+  var def = (typeof BLUE_LINE_CHARACTERS !== 'undefined' && BLUE_LINE_CHARACTERS[charId]);
+  return def ? def.name : charId;
+}
+
+function departCharacter(charId, reason){
+  if(!S || !charId) return false;
+  ensureBlueLineState();
+  if(S.blueLine.departedChars[charId]) return false;
+  var repId = (typeof BLUE_LINE_CHARACTERS !== 'undefined' && BLUE_LINE_CHARACTERS[charId] && BLUE_LINE_CHARACTERS[charId].replacementId) || 'star_alt';
+  S.blueLine.departedChars[charId] = {
+    day: S.day,
+    reason: String(reason || 'مغادرة بعد كسر وعود متكرر'),
+    replacementId: repId
+  };
+  /* Replacement starts fresh with ZERO inherited knowledge or history */
+  S.blueLine.replacements[repId] = { hiredDay: S.day, replaces: charId, inheritedKnowledge: false, history: [], score: 50 };
+  if(S.chars && S.chars[charId]){
+    S.chars[charId].departed = true;
+    S.chars[charId].name = activeCharacterName(charId);
+    S.chars[charId].score = 50;
+  }
+  addLog('<b>مغادرة موظف:</b> غادر '+esc(charId)+' ('+esc(reason||'تراكم الخلاف')+'). وصل بديل جديد بدون وراثة تاريخه أو معرفته.','bad');
+  return true;
+}
+
+function recordPromise(opts){
+  if(!S || !opts) return null;
+  ensureBlueLineState();
+  var domain = opts.domain === 'family' ? 'family' : 'company';
+  var status = opts.statusHint === 'kept' ? 'kept' : 'open';
+  var p = {
+    id: 'PRM-' + (S.promises.length + 1) + '-' + S.day,
+    domain: domain,
+    charId: opts.charId || (domain === 'family' ? 'family' : 'cfo'),
+    text: String(opts.text || 'التزام متفق عليه'),
+    createdDay: S.day,
+    dueDay: S.day + Math.max(1, Number(opts.dueInDays) || 10),
+    status: status,
+    relationDelta: 0
+  };
+  S.promises.push(p);
+  if(status === 'kept' && domain === 'family'){
+    S.familyMemory.kept++;
+    S.familyMemory.history.push({ id: p.id, day: S.day, status: 'kept', text: p.text });
+  }
+  return p;
+}
+
+function resolvePromiseStatus(promiseId, kept){
+  if(!S) return false;
+  ensureBlueLineState();
+  var p = null;
+  for(var i=0;i<S.promises.length;i++) if(S.promises[i].id === promiseId) { p = S.promises[i]; break; }
+  if(!p || p.status !== 'open') return false;
+  p.status = kept ? 'kept' : 'broken';
+  if(p.domain === 'family'){
+    if(kept){
+      S.familyMemory.kept++;
+      p.relationDelta = 2;
+      S.life.family = clamp(S.life.family + 2, 0, 100);
+    } else {
+      S.familyMemory.broken++;
+      p.relationDelta = S.familyMemory.broken >= 2 ? -5 : -2;
+      S.life.family = clamp(S.life.family + p.relationDelta, 0, 100);
+      S.familyMemory.pendingConfrontation = {
+        promiseId: p.id, text: p.text, day: S.day,
+        scene: 'البيت: «إنت مش بس اتأخرت — الوعد ('+p.text+') اتكسر للمرة '+S.familyMemory.broken+'.»'
+      };
+    }
+    S.familyMemory.history.push({ id: p.id, day: S.day, status: p.status, text: p.text });
+  } else {
+    if(S.chars && S.chars[p.charId]){
+      p.relationDelta = kept ? 3 : -5;
+      S.chars[p.charId].score = clamp(S.chars[p.charId].score + p.relationDelta, 0, 100);
+    }
+    if(!kept){
+      S.blueLine.pendingConfrontation = {
+        promiseId: p.id, charId: p.charId, text: p.text, day: S.day,
+        scene: activeCharacterName(p.charId)+': «الوعد المكتوب ('+p.text+') عدّى ميعاده من غير تنفيذ.»'
+      };
+      if(p.charId === 'star'){
+        var starBroken = S.promises.filter(function(x){ return x.charId === 'star' && x.status === 'broken'; }).length;
+        if(starBroken >= 2) departCharacter('star', 'تكرار كسر وعود الاحتفاظ');
+      }
+    }
+  }
+  return true;
+}
+
+function resolveDuePromises(){
+  if(!S) return;
+  ensureBlueLineState();
+  S.promises.forEach(function(p){
+    if(p.status === 'open' && S.day >= p.dueDay){
+      resolvePromiseStatus(p.id, false);
+    }
+  });
+}
+
+function blueLineTriggerMatches(ev){
+  if(!S || !ev || !ev.trigger) return false;
+  var tr = ev.trigger;
+  var q = quarterInSeason();
+  if(tr.quarter && tr.quarter !== q) return false;
+  if(tr.minBlueLineStage != null && (S.blueLine.stage || 0) < tr.minBlueLineStage) return false;
+  if(tr.cashPressure && S.cash >= payroll() * 1.35) return false;
+  if(tr.lowMorale && S.morale >= 65) return false;
+  if(tr.materialsLow && S.materialsLevel >= 55) return false;
+  if(tr.duePromise){
+    var hasDue = (S.promises || []).some(function(p){ return p.status === 'open' || p.status === 'broken'; });
+    if(!hasDue) return false;
+  }
+  return true;
+}
+
+function pickBlueLineEvent(){
+  if(!S || typeof BLUE_LINE_BANK === 'undefined' || !BLUE_LINE_BANK.adminEvents) return null;
+  ensureBlueLineState();
+  var q = quarterInSeason();
+  var unseenQ = BLUE_LINE_BANK.adminEvents.filter(function(ev){
+    return ev.quarter === q && !S.blueLine.seenIds[ev.id];
+  });
+  if(!unseenQ.length) return null;
+  var matched = unseenQ.filter(blueLineTriggerMatches);
+  var pool = matched.length ? matched : unseenQ;
+  /* Priority for Blue Line arc progression events inside current quarter */
+  var arcCandidates = pool.filter(function(ev){ return ev.blueLineStage === q; });
+  if(arcCandidates.length) return arcCandidates[0];
+  return pool[0];
+}
+
+function pickBlueLineLifeMoment(){
+  if(!S || typeof BLUE_LINE_BANK === 'undefined' || !BLUE_LINE_BANK.lifeEvents) return null;
+  ensureBlueLineState();
+  var q = quarterInSeason();
+  var unseen = BLUE_LINE_BANK.lifeEvents.filter(function(ev){
+    return ev.quarter === q && !S.familyMemory.seenLifeIds[ev.id];
+  });
+  if(!unseen.length) return null;
+  var matched = unseen.filter(blueLineTriggerMatches);
+  return (matched.length ? matched[0] : unseen[0]);
+}
+
+window.ensureBlueLineState = ensureBlueLineState;
+window.recordOwnerCapitalInjection = recordOwnerCapitalInjection;
+window.activeCharacterName = activeCharacterName;
+window.departCharacter = departCharacter;
+window.recordPromise = recordPromise;
+window.resolvePromiseStatus = resolvePromiseStatus;
+window.resolveDuePromises = resolveDuePromises;
+window.pickBlueLineEvent = pickBlueLineEvent;
+window.pickBlueLineLifeMoment = pickBlueLineLifeMoment;
+
 

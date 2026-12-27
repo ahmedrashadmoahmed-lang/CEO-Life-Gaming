@@ -969,7 +969,8 @@ function goSector(sectorId, silent){
 }
 function arriveSector(sectorId){
   var sec=sectorOf(sectorId), dlg=sectorDialogue(sectorId);
-  sayBubble(sec.leadShort+': '+(alertCountForSector(sectorId)?'عندنا مشكلة مستنياك':'أهلًا بيك في '+sec.short),'avatar');
+  var nm=(typeof activeCharacterName==='function'&&sec.charId)?activeCharacterName(sec.charId):sec.leadShort;
+  sayBubble(nm+': '+(alertCountForSector(sectorId)?'اقفل الباب يا ريس، في مستجد':'أهلًا بيك في '+sec.short),'avatar');
   worldInfoHtml='<b>وصلت '+esc(sec.name)+'.</b> '+esc(dlg.who)+': '+esc(dlg.text);
   lastLifePhase='';
 }
@@ -1478,26 +1479,83 @@ function attendeeHtml(name, role, color, score){
   return '<span class="attendee"><span class="av av-svg">'+avatarSvg(name, role, color)+'</span>'
     + '<span>'+esc(name)+'<small>'+esc(role)+(score!=null?' · علاقة '+Math.round(score)+'/100':'')+'</small></span></span>';
 }
+function openTheoryDetailModal(theoryId, contextLink, ceoNote){
+  var t = (typeof theoryObjById === 'function') ? theoryObjById(theoryId) : null;
+  if(!t){
+    for(var i=0;i<THEORIES.length;i++) if(THEORIES[i].id===theoryId) t=THEORIES[i];
+  }
+  if(!t) return;
+  if(typeof unlockTheory === 'function') unlockTheory(theoryId, true);
+  var ex = (typeof THEORY_EXAMPLES !== 'undefined' && THEORY_EXAMPLES[theoryId]) || '';
+  var ceoHtml = ceoNote ? '<br><b>زاوية شخصيتك:</b> '+esc(ceoNote) : '';
+  var ctxHtml = contextLink ? '<br><b>ربطها بالموقف الحالي:</b> '+esc(contextLink) : '';
+  showModal(
+    '<div class="stage-meta"><span class="stage-no">'+esc(t.subj||'إدارة أعمال')+'</span>'
+    +'<span class="chip"><bdi dir="ltr">'+esc(t.en||'')+'</bdi></span></div>'
+    +'<h1>'+esc(t.name)+'</h1>'
+    +'<p class="sub">'+esc(t.desc)+'</p>'
+    +'<div class="verdict">'+(ex?'<b>مثال واقعي:</b> '+esc(ex):'')+ctxHtml+ceoHtml+'</div>'
+    +'<button type="button" class="btn primary" id="modalOk" style="width:100%" autofocus>رجوع للمشهد</button>'
+  );
+  pauseForModal();
+}
+function theoryChipHtml(theoryId, theoryLink, maxLen){
+  var t = (typeof theoryObjById === 'function') ? theoryObjById(theoryId) : null;
+  var name = t ? t.name : 'مبدأ إداري';
+  var budget = maxLen || 60;
+  var shortName = clampCopy(name, 20);
+  var rem = Math.max(12, budget - shortName.length - 5);
+  var shortLink = clampCopy(theoryLink || (t ? t.desc : ''), rem);
+  return '<button type="button" class="theory-chip" data-open-theory="'+esc(theoryId||'')+'" data-theory-link="'+esc(theoryLink||'')+'">'
+    +'<b>📘 '+esc(shortName)+'</b><span>— '+esc(shortLink)+'</span></button>';
+}
+function bindTheoryChips(root){
+  if(!root) return;
+  var chips = root.querySelectorAll('[data-open-theory]');
+  for(var i=0;i<chips.length;i++){
+    chips[i].addEventListener('click', function(ev){
+      ev.stopPropagation();
+      openTheoryDetailModal(this.getAttribute('data-open-theory'), this.getAttribute('data-theory-link')||'', this.getAttribute('data-ceo-note')||'');
+    });
+  }
+}
 function agendaDecisionHtml(d){
   var sec=sectorOf(sectorOfDept(d.dept)), left=d.deadline-S.day;
   var staff = staffFor(d.dept);
-  var bodyShort = clampCopy(d.body, 84);
+  var sp = (!d.blueLineId && typeof storyPackForDecision === 'function') ? storyPackForDecision(d) : null;
+  var spkLabel = d.blueLineId ? (d.speakerName || staff.name) : (sp ? sp.speaker : staff.name);
+  var sceneText = d.blueLineId ? d.body : (sp ? expandStoryTokens(sp.lines.join(' ')) : d.body);
+  var bodyShort = clampCopy(sceneText, 128);
+  var thLink = d.blueLineId
+    ? String(d.theoryBadge||'').replace(/^شارة\s*«[^»]+»\s*[—\-]?\s*/,'').trim()
+    : (sp ? sp.theoryLink : ((theoryObjById(d.theory)||{}).desc||''));
+  var spkNote = '';
+  if(d.blueLineId && S.ceoProfile && d.ceoVariations && d.ceoVariations[S.ceoProfile.id]){
+    spkNote = d.ceoVariations[S.ceoProfile.id];
+  }
+  var thChip = theoryChipHtml(d.theory, thLink, 48).replace('data-open-theory=', (spkNote?'data-ceo-note="'+esc(spkNote)+'" ':'')+'data-open-theory=');
   var optsHtml = d.opts.map(function(o,i){
     var attr = choiceAttributionAndConsistency(o, d.dept);
-    var titleShort = clampCopy(o.t, 34);
+    var op = (!d.blueLineId && typeof storyOptPackForDecision === 'function') ? storyOptPackForDecision(d, o) : null;
+    var dispTitle = d.blueLineId ? o.t : (op && op.voice ? op.voice : o.t);
+    var dispLogic = (d.blueLineId && o.logic) ? o.logic : (op && op.logic ? op.logic : attr.cue);
+    var titleShort = clampCopy(dispTitle, 38);
     var fxShort = compactFxShort(fxSummary(o, d));
     return '<button type="button" class="opt" data-meeting-dec="'+d.id+'" data-opt="'+i+'">'
       + '<span class="opt-title">'+esc(titleShort)+'</span>'
       + '<span class="opt-meta"><span class="opt-fx-short">'+bdiSigned(esc(fxShort))+'</span>'
-      + '<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(attr.cue)+'</span></span></button>';
+      + '<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(clampCopy(dispLogic, 22))+'</span></span></button>';
   }).join('');
   var snoozeHtml = d.escalated
     ? '<button type="button" class="opt" disabled style="opacity:.5"><span class="opt-title">لا تأجيل بعد التصعيد</span><span class="opt-meta"><span class="opt-fx-short">الحل أغلى 25%</span></span></button>'
-    : '<button type="button" class="opt" data-meeting-snooze="'+d.id+'"><span class="opt-title">أجّل الحسم ('+((d.snoozed||0)+1)+'/2)</span><span class="opt-meta"><span class="opt-fx-short">ثقة −'+(d.snoozed?2:1)+' · ضغط +'+(d.snoozed?6:3)+'</span><span class="consistency-tag warn">⚠ تأجيل</span></span></button>';
+    : '<button type="button" class="opt" data-meeting-snooze="'+d.id+'"><span class="opt-title">أجّل ('+((d.snoozed||0)+1)+'/2)</span><span class="opt-meta"><span class="opt-fx-short">ثقة −'+(d.snoozed?2:1)+' · ضغط +'+(d.snoozed?6:3)+'</span><span class="consistency-tag warn">⚠ تأجيل</span></span></button>';
   return '<article class="agenda-item'+(d.urgent||left<=3?' urgent':'')+'">'
-    + '<div class="meta"><span class="dept-tag" style="background:'+sec.color+'22;color:'+sec.color+'">'+esc(staff.name)+'</span>'
+    + '<div class="meta"><span class="dept-tag" style="background:'+sec.color+'22;color:'+sec.color+'">'+esc(spkLabel)+'</span>'
+    + (d.blueLineStage ? '<span class="dept-tag" style="background:rgba(96,165,250,.18);color:#93c5fd">الخط الأزرق Q'+d.blueLineStage+'</span>' : '')
     + '<span class="deadline '+(left<=3?'down':left<=7?'warn':'')+'">مهلة '+left+' يوم</span></div>'
-    + '<h4>'+esc(clampCopy(d.title, 42))+'</h4><p>'+esc(bodyShort)+'</p>'
+    + '<h2>'+esc(clampCopy(sp && sp.title ? expandStoryTokens(sp.title) : d.title, 42))+'</h2>'
+    + '<p>'+esc(bodyShort)+'</p>'
+    + thChip
     + '<div class="opts">'+optsHtml+snoozeHtml+'</div></article>';
 }
 function agendaTelegraphHtml(d){
@@ -1585,14 +1643,14 @@ function meetingPanelHtml(){
   if(sec.id==='ceo' && isBoardReviewDue()){
     boardHtml='<article class="agenda-item urgent"><div class="meta"><span class="dept-tag" style="background:var(--amber);color:#241a02">مجلس الإدارة</span>'
       + '<span class="deadline down">جلسة مستحقة · اجتماع ساعتين · طاقة −5</span></div>'
-      + '<h5>جلسة مجلس الإدارة على طاولتك</h5><p>رئيس المجلس مستنيك بتقارير الربع. الحكم ثقة وحرية إدارة، مش كاش مكافأة.</p>'
+      + '<h2>جلسة مجلس الإدارة على طاولتك</h2><p>رئيس المجلس مستنيك بتقارير الربع. الحكم ثقة وحرية إدارة، مش كاش مكافأة.</p>'
       + '<div class="opts"><button type="button" class="opt" data-board-meeting="1">ابدأ جلسة المجلس دلوقتي'
       + '<span class="fx">'+esc(meetingTimeLabel(2))+' · تقييم ربع كامل قدام المجلس</span></button></div></article>';
   }
   if(sec.id==='fin' && liquiditySnapshot().needsEmergencyValve){
     boardHtml+='<article class="agenda-item urgent"><div class="meta"><span class="dept-tag" style="background:var(--red);color:#241a02">سيولة حرجة</span>'
       + '<span class="deadline down">صمام طوارئ ('+(S.valveUses+1)+' من 3)</span></div>'
-      + '<h5>الخزينة في المنطقة الحمراء الحرجة</h5><p>تقدر تفك الاختناق دلوقتي بتسييل مستخلصات بخصم 15% أو سحب طوارئ قبل ما توصل لحد الإفلاس.</p>'
+      + '<h2>الخزينة في المنطقة الحمراء الحرجة</h2><p>تقدر تفك الاختناق دلوقتي بتسييل مستخلصات بخصم 15% أو سحب طوارئ قبل ما توصل لحد الإفلاس.</p>'
       + '<div class="opts"><button type="button" class="opt" data-open-valve="1">افتح صمام سيولة الطوارئ'
       + '<span class="fx">حل إنقاذ مكلف · متاح '+(3-S.valveUses)+' مرات في السنة</span></button></div></article>';
   }
@@ -1603,11 +1661,13 @@ function meetingPanelHtml(){
       +'</span><button type="button" class="btn small primary" data-finish-work="1">إنهاء اليوم (6م)</button></div>';
   }
   var staff = staffFor(sec.id);
-  return '<div class="meeting"><div class="meeting-head"><h3>'+esc(sec.name)+' · '+esc(staff.name)+'</h3>'
+  var hasActiveCard = decs2.length > 0;
+  var wp = document.querySelector('#game .world-panel');
+  if(wp) wp.classList.toggle('is-decision-open', hasActiveCard);
+  return '<div class="meeting"><div class="meeting-head'+(hasActiveCard?' is-compact':'')+'"><h3>'+esc(sec.name)+' · '+esc(staff.name)+'</h3>'
     + '<span class="when">'+fmtHour(L.hour)+'</span></div>'
     + quietHtml
-    + boardHtml
-    + (decs2.length ? decs2.slice(0,1).map(agendaDecisionHtml).join('') : teles2.slice(0,1).map(agendaTelegraphHtml).join(''))
+    + (decs2.length ? decs2.slice(0,1).map(agendaDecisionHtml).join('') : (boardHtml || teles2.slice(0,1).map(agendaTelegraphHtml).join('')))
     + (!decs2.length ? '<div class="meeting-actions">'
       + (routine?routineButtonHtml(routine):'')
       + talkButtonHtml(talk[0],talk[1],talk[2])
@@ -1631,6 +1691,7 @@ function sectorBarHtml(){
 function bindMeetingPanel(){
   var root=document.getElementById('meetingPanel');
   var bar=document.getElementById('sectorBar');
+  bindTheoryChips(root);
   [root,bar].forEach(function(scope){
     if(!scope) return;
     var chips=scope.querySelectorAll('[data-gosector]');
@@ -1731,7 +1792,7 @@ function renderLife(){
       : PLACES[L.location].label;
   document.getElementById('worldClock').innerHTML =
     '<div class="wc-time"><b class="mono">'+fmtHour(L.hour)+'</b><span class="wc-light">'+lighting.label+'</span></div>'
-    + '<div class="wc-meta"><span>يوم '+S.day+' · '+weekdayOf(S.day)+(isFriday(S.day)?' (إجازة)':isSaturday(S.day)?' (سبت أخف)':'')+'</span><span class="place">'+esc(placeLabel)+'</span></div>';
+    + '<div class="wc-meta"><span>يوم '+S.day+' · '+weekdayOf(S.day)+'</span><span class="place">'+esc(placeLabel)+'</span></div>';
   var mainProject=S.projects[0];
   if(stripEl){
     stripEl.innerHTML =
@@ -1750,21 +1811,43 @@ function renderLife(){
   if(threadEl) threadEl.textContent=dailyStoryThreadCue();
   if(S.scenario){
     var step=SCENARIO_STEPS[S.scenario.step];
-    var scShort=shortScenarioScene(S.scenario.step);
+    var scPack=(typeof storyPackForDay14==='function')?storyPackForDay14(S.scenario.step):null;
+    var scShort=scPack?clampCopy(scPack.lines.join(' '), 155):shortScenarioScene(S.scenario.step);
     document.getElementById('lifeTitle').textContent = clampCopy((S.scenario.step+1)+'/7 · '+step.title.replace(/^\d+:\d+\s*·\s*/,''), 44);
-    document.getElementById('lifeScene').textContent = scShort;
+    var lsEl=document.getElementById('lifeScene');
+    lsEl.textContent = scShort;
+    var oldScChip=document.getElementById('lifeTheoryChip');
+    if(oldScChip) oldScChip.remove();
+    if(scPack && scPack.theoryId){
+      var tmpDiv=document.createElement('div');
+      tmpDiv.id='lifeTheoryChip';
+      tmpDiv.innerHTML=theoryChipHtml(scPack.theoryId, scPack.theoryLink, 46);
+      lsEl.parentNode.appendChild(tmpDiv);
+      bindTheoryChips(tmpDiv);
+    }
+    var wpSc=document.querySelector('#game .world-panel');
+    if(wpSc) wpSc.classList.remove('is-decision-open');
     var scStaff = staffFor(SCENARIO_SECTORS[S.scenario.step]||'ceo');
     setSceneDetail(step.title, '<h1>'+esc(step.title)+'</h1><p class="sub">'+esc(step.scene)+'</p>'
       +'<div class="verdict"><b>المسؤول:</b> '+esc(scStaff.name)+' ('+esc(scStaff.role)+')<br>'
       +'<b>الدافع:</b> '+esc(scStaff.motive)+'<br><b>الخط الأحمر:</b> '+esc(scStaff.redLine)+'<br>'
       +'<b>أسلوبك الحالي:</b> '+esc(voice.label)+' — '+esc(voice.voice)+'</div>');
   } else if(story){
+    var oldScChip2=document.getElementById('lifeTheoryChip');
+    if(oldScChip2) oldScChip2.remove();
+    var wpSt=document.querySelector('#game .world-panel');
+    if(wpSt) wpSt.classList.remove('is-decision-open');
+    var famConf = (S.familyMemory && S.familyMemory.pendingConfrontation && L.phase==='evening') ? S.familyMemory.pendingConfrontation : null;
+    var spPool = (typeof storyPackForPool==='function')?storyPackForPool(story.id):null;
+    var storyLine = famConf ? famConf.scene : (spPool ? spPool.lines.join(' ') : story.scene);
     document.getElementById('lifeTitle').textContent = clampCopy(info.label+' · '+story.title, 44);
-    document.getElementById('lifeScene').textContent = clampCopy(story.scene, 155);
+    document.getElementById('lifeScene').textContent = clampCopy(storyLine, 155);
     setSceneDetail(story.title, '<h1>'+esc(story.title)+'</h1><p class="sub">'+esc(story.scene)+'</p>'
       +'<div class="verdict"><b>خيط اليوم:</b> '+esc(dailyStoryThreadCue())+'<br>'
       +'<b>صوتك القيادي:</b> '+esc(voice.label)+' — '+esc(voice.voice)+'</div>');
   } else {
+    var oldScChip3=document.getElementById('lifeTheoryChip');
+    if(oldScChip3) oldScChip3.remove();
     document.getElementById('lifeTitle').textContent = clampCopy(placeLabel+' · '+voice.label, 44);
     var workShort = L.phase==='work'
       ? (totalAlertCount()?totalAlertCount()+' تنبيه ينتظرك. المس أي غرفة للانتقال.':'القطاعات هادية. المس أي غرفة أو أسرع الزمن.')
@@ -1818,22 +1901,28 @@ function renderLife(){
       var scSec = SCENARIO_SECTORS[S.scenario.step]||'ceo';
       document.getElementById('lifeActions').innerHTML = curStep.choices.map(function(_,i){
         var a=scenarioChoiceAt(curStep,i);
+        var cp=(typeof storyChoicePackForDay14==='function')?storyChoicePackForDay14(S.scenario.step, a):null;
         var attr=choiceAttributionAndConsistency(a, scSec);
+        var dispT=(cp&&cp.voice)?cp.voice:a.title;
+        var dispTag=(cp&&cp.logic)?cp.logic:attr.cue;
         return '<button type="button" class="life-action" data-scenario="'+i+'">'
-          +'<b>'+esc(clampCopy(a.title, 36))+'</b>'
+          +'<b>'+esc(clampCopy(dispT, 38))+'</b>'
           +'<span class="opt-meta"><span class="opt-fx-short">'+bdiSigned(esc(compactFxShort(a.fx)))+'</span>'
-          +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(attr.cue)+'</span></span></button>';
+          +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(clampCopy(dispTag, 22))+'</span></span></button>';
       }).join('');
       var sbs=document.querySelectorAll('#lifeActions [data-scenario]');
       for(var k=0;k<sbs.length;k++) sbs[k].addEventListener('click', function(){ doScenarioChoice(parseInt(this.getAttribute('data-scenario'),10)); });
     } else if(story){
       document.getElementById('lifeActions').innerHTML = story.choices.map(function(_,i){
         var a=storyChoiceAt(story,i);
+        var cp2=(typeof storyChoicePackForPool==='function')?storyChoicePackForPool(story, a):null;
         var attr=choiceAttributionAndConsistency(a, L.phase==='work'?L.sector:'ceo');
+        var dispT2=(cp2&&cp2.voice)?cp2.voice:a.title;
+        var dispTag2=(cp2&&cp2.logic)?cp2.logic:attr.cue;
         return '<button type="button" class="life-action" data-story="'+i+'">'
-          +'<b>'+esc(clampCopy(a.title, 36))+'</b>'
+          +'<b>'+esc(clampCopy(dispT2, 38))+'</b>'
           +'<span class="opt-meta"><span class="opt-fx-short">'+bdiSigned(esc(compactFxShort(a.fx)))+'</span>'
-          +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(attr.cue)+'</span></span></button>';
+          +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(clampCopy(dispTag2, 22))+'</span></span></button>';
       }).join('');
       var sbs2=document.querySelectorAll('#lifeActions [data-story]');
       for(var k2=0;k2<sbs2.length;k2++) sbs2[k2].addEventListener('click', function(){ doStoryChoice(parseInt(this.getAttribute('data-story'),10)); });
