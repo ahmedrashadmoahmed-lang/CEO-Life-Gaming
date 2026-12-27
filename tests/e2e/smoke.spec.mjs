@@ -127,6 +127,12 @@ for (const vp of PRIMARY_VIEWPORTS) {
         const st = getComputedStyle(el);
         return st.display !== 'none' && el.getBoundingClientRect().height > 0;
       })();
+      const camEl = document.querySelector('#game .cam-controls');
+      const cr = camEl && camEl.offsetParent !== null ? camEl.getBoundingClientRect() : null;
+      const homeBubbleHits = cr ? Array.from(document.querySelectorAll('#worldLabels .wbubble')).filter(b => {
+        const br = b.getBoundingClientRect();
+        return br.width > 0 && br.right > cr.left && br.left < cr.right && br.bottom > cr.top && br.top < cr.bottom;
+      }).length : 0;
       return {
         gameVisible: gameEl && gameEl.style.display !== 'none',
         hasCanvas: !!canvas,
@@ -146,6 +152,7 @@ for (const vp of PRIMARY_VIEWPORTS) {
         sheetState: panelEl ? panelEl.getAttribute('data-sheet-state') : '',
         panelHeight: Math.round(pRect.height),
         panelInternalScroll: panelEl ? (panelEl.scrollHeight - panelEl.clientHeight) : 0,
+        homeBubbleHits,
         sceneFontPx: sceneEl ? parseFloat(getComputedStyle(sceneEl).fontSize) : 0,
         choiceTitleFontPx: choiceTitleEl ? parseFloat(getComputedStyle(choiceTitleEl).fontSize) : 0,
         choiceMetaFontPx: choiceMetaEl ? parseFloat(getComputedStyle(choiceMetaEl).fontSize) : 0,
@@ -188,6 +195,7 @@ for (const vp of PRIMARY_VIEWPORTS) {
     expect(gameMetrics.scrollWidth, `Game horizontal overflow on ${vp.name}`).toBeLessThanOrEqual(gameMetrics.clientWidth + 1);
     expect(gameMetrics.scrollHeight - gameMetrics.innerHeight, `Game excess vertical scroll on ${vp.name}`).toBeLessThanOrEqual(0);
     expect(gameMetrics.panelInternalScroll, `Zero internal panel scroll on ${vp.name}`).toBeLessThanOrEqual(2);
+    expect(gameMetrics.homeBubbleHits, `Zero home bubble/cam-controls overlap on ${vp.name}`).toBe(0);
     expect(gameMetrics.openDrawers, `Drawers must be closed by default on ${vp.name}`).toBe(0);
     expect(gameMetrics.speedsVisible, `Speed controls must be visible outside settings on ${vp.name}`).toBe(true);
     expect(gameMetrics.wlabelCount, `At most one active world label pill on ${vp.name}`).toBeLessThanOrEqual(1);
@@ -243,7 +251,7 @@ for (const vp of PRIMARY_VIEWPORTS) {
           speakerId: ev.speakerId, speakerName: window.activeCharacterName(ev.speakerId),
           location: ev.location, aftermath: ev.aftermath, ceoVariations: ev.ceoVariations,
           urgent: true, state: 'ACTIVE', from: window.activeCharacterName(ev.speakerId),
-          title: ev.id + ' · ' + ev.concept, body: ev.scene,
+          title: ev.concept, body: ev.scene,
           opts: ev.opts.map(o => ({ t: o.t, logic: o.logic, outcome: o.outcome, fx: { ...o.fx }, later: o.later })),
           deadline: 35, born: 25
         }];
@@ -256,13 +264,30 @@ for (const vp of PRIMARY_VIEWPORTS) {
       const decCheck = await page.evaluate(() => {
         const p = document.getElementById('worldPanel');
         const chip = document.querySelector('#meetingPanel .theory-chip');
+        const h2El = document.querySelector('#meetingPanel .agenda-item h2');
         const snz = document.querySelector('#meetingPanel .snooze-chip-btn');
         const opts = Array.from(document.querySelectorAll('#meetingPanel .opts button'));
+        const overflowEls = Array.from(p.querySelectorAll('*'))
+          .filter(el => el.offsetParent !== null && el.clientWidth > 0 && getComputedStyle(el).display !== 'inline' && el.scrollWidth > el.clientWidth + 1)
+          .map(el => `${el.tagName}.${el.className}(${el.scrollWidth}>${el.clientWidth})`);
+        const chipClipped = !!(chip && chip.innerText.includes('…'));
+        const tagClipped = Array.from(p.querySelectorAll('.consistency-tag')).some(el => el.innerText.includes('…'));
+        const camEl = document.querySelector('#game .cam-controls');
+        const cr = camEl && camEl.offsetParent !== null ? camEl.getBoundingClientRect() : null;
+        const bubbleHits = cr ? Array.from(document.querySelectorAll('#worldLabels .wbubble')).filter(b => {
+          const br = b.getBoundingClientRect();
+          return br.width > 0 && br.right > cr.left && br.left < cr.right && br.bottom > cr.top && br.top < cr.bottom;
+        }).length : 0;
         return {
+          titleText: (h2El?.innerText || '').trim(),
           internalScroll: p.scrollHeight - p.clientHeight,
           panelH: Math.round(p.getBoundingClientRect().height),
           panelRatio: +(p.getBoundingClientRect().height / window.innerHeight).toFixed(3),
           chipFontPx: chip ? parseFloat(getComputedStyle(chip).fontSize) : 0,
+          overflowEls,
+          chipClipped,
+          tagClipped,
+          bubbleHits,
           optCount: opts.length,
           minOptH: opts.reduce((m, b) => Math.min(m, Math.round(b.getBoundingClientRect().height)), 999),
           snoozeH: snz ? Math.round(snz.getBoundingClientRect().height) : 0,
@@ -281,7 +306,12 @@ for (const vp of PRIMARY_VIEWPORTS) {
         };
       });
       console.log(`SLICE2C_DECISION [${vp.name}]: ${JSON.stringify(decCheck)}`);
+      expect(decCheck.titleText, `No leaked internal ID prefix (${vp.name})`).not.toMatch(/^[A-Z]+-Q\d-\d+/);
       expect(decCheck.internalScroll, `Zero internal scroll on Q1 decision (${vp.name})`).toBeLessThanOrEqual(2);
+      expect(decCheck.overflowEls, `Zero horizontal overflow inside worldPanel (${vp.name})`).toEqual([]);
+      expect(decCheck.chipClipped, `Zero ellipsis clipping on theory chip (${vp.name})`).toBe(false);
+      expect(decCheck.tagClipped, `Zero ellipsis clipping on consistency tags (${vp.name})`).toBe(false);
+      expect(decCheck.bubbleHits, `Zero bubble/cam-controls overlap on decision (${vp.name})`).toBe(0);
       expect(decCheck.optCount, 'Max 3 choice buttons in .opts (snooze moved to header)').toBeLessThanOrEqual(3);
       expect(decCheck.minOptH, `Decision choice height >= 48px (${vp.name})`).toBeGreaterThanOrEqual(48);
       expect(decCheck.snoozeH, `Header snooze button >= 44px (${vp.name})`).toBeGreaterThanOrEqual(44);

@@ -1395,14 +1395,38 @@ function clampCopy(str, max){
   if(sp > Math.floor(max * 0.55)) cut = cut.slice(0, sp);
   return cut.replace(/[،,.·:؛\-]+$/, '').trim() + '…';
 }
+function trimNoEllipsis(str, max){
+  var s = String(str || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  if(s.length <= max) return s;
+  var clause = s.split(/[،؛.]/)[0].trim();
+  if(clause && clause.length <= max && clause.length >= 6) return clause;
+  var cut = s.slice(0, max);
+  var sp = cut.lastIndexOf(' ');
+  if(sp > Math.floor(max * 0.45)) cut = cut.slice(0, sp);
+  return cut.replace(/[،,.·:؛\-]+$/, '').trim();
+}
+function shortTagLabel(str, max){
+  var s = String(str || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  if(s.length <= max) return s;
+  var byComma = s.split(/[،؛·]/)[0].trim();
+  if(byComma && byComma.length <= max) return byComma;
+  var words = s.split(' ').filter(Boolean);
+  var out = '';
+  for(var i = 0; i < words.length; i++){
+    var cand = out ? (out + ' ' + words[i]) : words[i];
+    if(cand.length > max) break;
+    out = cand;
+  }
+  return out || s.slice(0, max);
+}
 function compactFxShort(rawFx){
   var parts = String(rawFx || '').replace(/<[^>]+>/g, '').split('·').map(function(x){
     return x.replace(/000\b/g, 'أ').replace(/,000\b/g, 'أ').replace(/\s+/g, ' ').trim();
   }).filter(Boolean);
   if(!parts.length) return '';
   var first = parts[0];
-  if(parts.length > 1 && (first + ' · ' + parts[1]).length <= 23) return first + ' · ' + parts[1];
-  return clampCopy(first, 23);
+  if(parts.length > 1 && (first + ' · ' + parts[1]).length <= 21) return first + ' · ' + parts[1];
+  return trimNoEllipsis(first, 21);
 }
 function ceoPersonaVoice(){
   var per = (typeof activePersona === 'function') ? activePersona() : null;
@@ -1562,13 +1586,13 @@ function openTheoryDetailModal(theoryId, contextLink, ceoNote){
 }
 function theoryChipHtml(theoryId, theoryLink, maxLen){
   var t = (typeof theoryObjById === 'function') ? theoryObjById(theoryId) : null;
-  var name = t ? t.name : 'مبدأ إداري';
-  var budget = maxLen || 60;
-  var shortName = clampCopy(name, 20);
-  var rem = Math.max(12, budget - shortName.length - 5);
-  var shortLink = clampCopy(theoryLink || (t ? t.desc : ''), rem);
-  return '<button type="button" class="theory-chip" data-open-theory="'+esc(theoryId||'')+'" data-theory-link="'+esc(theoryLink||'')+'">'
-    +'<b>📘 '+esc(shortName)+'</b><span>— '+esc(shortLink)+'</span></button>';
+  var name = t ? String(t.name).trim() : 'مبدأ إداري';
+  var rawLink = String(theoryLink || (t ? t.desc : '')).replace(/^شارة\s*«[^»]+»\s*[—\-]?\s*/, '').trim();
+  var budget = Math.max(maxLen || 96, 96);
+  var rem = Math.max(36, budget - name.length - 3);
+  var cleanLink = trimNoEllipsis(rawLink, rem);
+  return '<button type="button" class="theory-chip" data-open-theory="'+esc(theoryId||'')+'" data-theory-link="'+esc(rawLink)+'">'
+    +'<b>📘 '+esc(name)+'</b> <span>— '+esc(cleanLink)+'</span></button>';
 }
 function bindTheoryChips(root){
   if(!root) return;
@@ -1621,32 +1645,34 @@ function agendaDecisionHtml(d){
   if(d.blueLineId && S.ceoProfile && d.ceoVariations && d.ceoVariations[S.ceoProfile.id]){
     spkNote = d.ceoVariations[S.ceoProfile.id];
   }
-  var thChip = theoryChipHtml(d.theory, thLink, 56).replace('data-open-theory=', (spkNote?'data-ceo-note="'+esc(spkNote)+'" ':'')+'data-open-theory=');
+  var thChip = theoryChipHtml(d.theory, thLink, 96).replace('data-open-theory=', (spkNote?'data-ceo-note="'+esc(spkNote)+'" ':'')+'data-open-theory=');
   var optsHtml = d.opts.slice(0,3).map(function(o,i){
     var attr = choiceAttributionAndConsistency(o, d.dept);
     var op = (!d.blueLineId && typeof storyOptPackForDecision === 'function') ? storyOptPackForDecision(d, o) : null;
     var dispTitle = d.blueLineId ? o.t : (op && op.voice ? op.voice : o.t);
     var dispLogic = (d.blueLineId && o.logic) ? o.logic : (op && op.logic ? op.logic : attr.cue);
-    var titleShort = clampCopy(dispTitle, 42);
+    var titleShort = trimNoEllipsis(dispTitle, 44);
+    var tagShort = shortTagLabel(dispLogic, 16);
     var fxShort = compactFxShort(fxSummary(o, d));
     return '<button type="button" class="opt" data-meeting-dec="'+d.id+'" data-opt="'+i+'">'
       + '<span class="opt-title">'+esc(titleShort)+'</span>'
       + '<span class="opt-meta"><span class="opt-fx-short">'+bdiSigned(esc(fxShort))+'</span>'
-      + '<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(clampCopy(dispLogic, 18))+'</span></span></button>';
+      + '<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(tagShort)+'</span></span></button>';
   }).join('');
   var snoozeHeaderBtn = d.escalated
     ? '<button type="button" class="snooze-chip-btn" disabled title="لا تأجيل بعد التصعيد">مُصعّد</button>'
     : '<button type="button" class="snooze-chip-btn" data-meeting-snooze="'+d.id+'" title="تأجيل القرار ('+((d.snoozed||0)+1)+' من 2)">أجّل</button>';
+  var cleanTitle = sp && sp.title ? expandStoryTokens(sp.title) : d.title;
   return '<article class="agenda-item'+(d.urgent||left<=3?' urgent':'')+'">'
     + '<div class="meta">'
     + '<div class="meta-tags">'
-    + '<span class="dept-tag" style="background:'+sec.color+'22;color:'+sec.color+'">'+esc(clampCopy(spkLabel, 18))+'</span>'
+    + '<span class="dept-tag" style="background:'+sec.color+'22;color:'+sec.color+'">'+esc(shortTagLabel(spkLabel, 20))+'</span>'
     + (d.blueLineStage ? '<span class="dept-tag" style="background:rgba(96,165,250,.18);color:#93c5fd">Q'+d.blueLineStage+'</span>' : '')
     + '<span class="deadline '+(left<=3?'down':left<=7?'warn':'')+'">'+left+'ي</span>'
     + '</div>'
     + snoozeHeaderBtn
     + '</div>'
-    + '<h2>'+esc(clampCopy(sp && sp.title ? expandStoryTokens(sp.title) : d.title, 38))+'</h2>'
+    + '<h2>'+esc(trimNoEllipsis(cleanTitle, 52))+'</h2>'
     + '<p>'+esc(bodyShort)+'</p>'
     + thChip
     + '<div class="opts">'+optsHtml+'</div></article>';
@@ -2014,9 +2040,9 @@ function renderLife(){
         var dispT=(cp&&cp.voice)?cp.voice:a.title;
         var dispTag=(cp&&cp.logic)?cp.logic:attr.cue;
         return '<button type="button" class="life-action" data-scenario="'+i+'">'
-          +'<b>'+esc(clampCopy(dispT, 38))+'</b>'
+          +'<b>'+esc(trimNoEllipsis(dispT, 40))+'</b>'
           +'<span class="opt-meta"><span class="opt-fx-short">'+bdiSigned(esc(compactFxShort(a.fx)))+'</span>'
-          +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(clampCopy(dispTag, 22))+'</span></span></button>';
+          +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(shortTagLabel(dispTag, 18))+'</span></span></button>';
       }).join('');
       var sbs=document.querySelectorAll('#lifeActions [data-scenario]');
       for(var k=0;k<sbs.length;k++) sbs[k].addEventListener('click', function(ev){
@@ -2032,9 +2058,9 @@ function renderLife(){
         var dispT2=(cp2&&cp2.voice)?cp2.voice:a.title;
         var dispTag2=(cp2&&cp2.logic)?cp2.logic:attr.cue;
         return '<button type="button" class="life-action" data-story="'+i+'">'
-          +'<b>'+esc(clampCopy(dispT2, 36))+'</b>'
+          +'<b>'+esc(trimNoEllipsis(dispT2, 40))+'</b>'
           +'<span class="opt-meta"><span class="opt-fx-short">'+bdiSigned(esc(compactFxShort(a.fx)))+'</span>'
-          +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(clampCopy(dispTag2, 18))+'</span></span></button>';
+          +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(shortTagLabel(dispTag2, 16))+'</span></span></button>';
       }).join('');
       var sbs2=document.querySelectorAll('#lifeActions [data-story]');
       for(var k2=0;k2<sbs2.length;k2++) sbs2[k2].addEventListener('click', function(ev){

@@ -1648,7 +1648,20 @@ function updateWorldLabels(T, cssW, cssH, mode) {
   function addSingleLabel(wx, wy, wz, text, cls, alerts) {
     var p = projectToScreen(wx, wy, wz, T.camera, cssW, cssH);
     if (!p.inView) return;
+    var boxRect = box.getBoundingClientRect();
     var lx = clamp(p.x, 58, cssW - 58), ly = clamp(p.y, 28, cssH - 40);
+    var camEl = document.querySelector('#game .cam-controls');
+    if (camEl && camEl.offsetParent !== null) {
+      var cr = camEl.getBoundingClientRect();
+      var cLeft = cr.left - boxRect.left - 8;
+      var cRight = cr.right - boxRect.left + 8;
+      var cTop = cr.top - boxRect.top - 8;
+      var cBottom = cr.bottom - boxRect.top + 8;
+      if (lx + 54 > cLeft && lx - 54 < cRight && ly + 16 > cTop && ly - 16 < cBottom) {
+        if (cr.left - boxRect.left < cssW * 0.5) lx = clamp(cRight + 56, 58, cssW - 58);
+        else lx = clamp(cLeft - 56, 58, cssW - 58);
+      }
+    }
     html.push('<span class="wlabel ' + (cls || '') + '" style="left:' + lx.toFixed(1) + 'px;top:' + ly.toFixed(1) + 'px">'
       + esc(text) + (alerts ? '<span class="walert">!' + alerts + '</span>' : '') + '</span>');
   }
@@ -1664,7 +1677,41 @@ function updateWorldLabels(T, cssW, cssH, mode) {
     obj.getWorldPosition(wp);
     var bp = projectToScreen(wp.x, wp.y + wy, wp.z, T.camera, cssW, cssH);
     if (!bp.inView) return;
-    html.push('<div class="wbubble" style="left:' + clamp(bp.x, 96, cssW - 96).toFixed(1) + 'px;top:' + clamp(bp.y, 46, cssH - 48).toFixed(1) + 'px">' + esc(text) + '</div>');
+    var boxRect = box.getBoundingClientRect();
+    var bw = Math.min(200, Math.round(cssW * 0.54));
+    var halfW = Math.ceil(bw / 2);
+    var bh = 36;
+    var panelEl = document.getElementById('worldPanel');
+    var maxBottom = cssH - 48;
+    if (panelEl && panelEl.offsetParent !== null) {
+      var pr = panelEl.getBoundingClientRect();
+      if (pr.top > boxRect.top + 64) maxBottom = Math.min(maxBottom, Math.round(pr.top - boxRect.top - 10));
+    }
+    var bx = clamp(bp.x, halfW + 8, Math.max(halfW + 8, cssW - halfW - 8));
+    var by = clamp(bp.y, bh + 12, Math.max(bh + 12, maxBottom));
+    var camEl = document.querySelector('#game .cam-controls');
+    if (camEl && camEl.offsetParent !== null) {
+      var cr = camEl.getBoundingClientRect();
+      var cLeft = cr.left - boxRect.left - 8;
+      var cRight = cr.right - boxRect.left + 8;
+      var cTop = cr.top - boxRect.top - 8;
+      var cBottom = cr.bottom - boxRect.top + 8;
+      var bLeft = bx - halfW, bRight = bx + halfW, bTop = by - bh, bBottom = by;
+      var hitX = bRight > cLeft && bLeft < cRight;
+      var hitY = bBottom > cTop && bTop < cBottom;
+      if (hitX && hitY) {
+        if (cr.left - boxRect.left < cssW * 0.5) {
+          bx = clamp(cRight + halfW + 4, halfW + 8, Math.max(halfW + 8, cssW - halfW - 8));
+        } else {
+          bx = clamp(cLeft - halfW - 4, halfW + 8, Math.max(halfW + 8, cssW - halfW - 8));
+        }
+        bLeft = bx - halfW; bRight = bx + halfW;
+        if (bRight > cLeft && bLeft < cRight && bBottom > cTop && bTop < cBottom) {
+          if (cBottom + bh + 6 <= maxBottom) by = cBottom + bh + 6;
+        }
+      }
+    }
+    html.push('<div class="wbubble" style="left:' + bx.toFixed(1) + 'px;top:' + by.toFixed(1) + 'px">' + esc(text) + '</div>');
   }
 
   var refs = T.refs;

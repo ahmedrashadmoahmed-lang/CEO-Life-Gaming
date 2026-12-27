@@ -162,7 +162,7 @@ test('Blue Line Phase 4: 4-quarter arc, promises, departed staff, owner capital 
         urgent: true,
         state: 'ACTIVE',
         from: window.activeCharacterName(ev.speakerId),
-        title: ev.id + ' · ' + ev.concept,
+        title: ev.concept,
         body: ev.scene,
         opts: ev.opts.map(o => ({ t: o.t, logic: o.logic, outcome: o.outcome, fx: { ...o.fx }, later: o.later })),
         deadline: cfg.day + 10,
@@ -177,16 +177,33 @@ test('Blue Line Phase 4: 4-quarter arc, promises, departed staff, owner capital 
       const pEl = document.getElementById('worldPanel');
       const pRect = pEl.getBoundingClientRect();
       const chip = document.querySelector('#meetingPanel .theory-chip');
+      const h2El = document.querySelector('#meetingPanel .agenda-item h2');
       const sceneP = document.querySelector('#meetingPanel .agenda-item p');
       const opts = Array.from(document.querySelectorAll('#meetingPanel .opts button'));
+      const overflowEls = Array.from(pEl.querySelectorAll('*'))
+        .filter(el => el.offsetParent !== null && el.clientWidth > 0 && getComputedStyle(el).display !== 'inline' && el.scrollWidth > el.clientWidth + 1)
+        .map(el => `${el.tagName}.${el.className}(${el.scrollWidth}>${el.clientWidth})`);
+      const chipClipped = !!(chip && chip.innerText.includes('…'));
+      const tagClipped = Array.from(pEl.querySelectorAll('.consistency-tag')).some(el => el.innerText.includes('…'));
+      const camEl = document.querySelector('#game .cam-controls');
+      const cr = camEl && camEl.offsetParent !== null ? camEl.getBoundingClientRect() : null;
+      const bubbleHits = cr ? Array.from(document.querySelectorAll('#worldLabels .wbubble')).filter(b => {
+        const br = b.getBoundingClientRect();
+        return br.width > 0 && br.right > cr.left && br.left < cr.right && br.bottom > cr.top && br.top < cr.bottom;
+      }).length : 0;
       return {
         missing: false,
+        titleText: (h2El?.innerText || '').trim(),
         scrollExcess: document.documentElement.scrollHeight - window.innerHeight,
         panelInternalScroll: pEl.scrollHeight - pEl.clientHeight,
         canvasRatio: +(cRect.height / window.innerHeight).toFixed(3),
         visibleSceneAboveSheetRatio: +((pRect.top - cRect.top) / window.innerHeight).toFixed(3),
         hasTheoryChip: !!chip,
         theoryChipText: chip ? chip.innerText.trim() : '',
+        overflowEls,
+        chipClipped,
+        tagClipped,
+        bubbleHits,
         sceneFontPx: sceneP ? parseFloat(getComputedStyle(sceneP).fontSize) : 0,
         minOptH: opts.reduce((m, b) => Math.min(m, Math.round(b.getBoundingClientRect().height)), 999),
         sceneChars: (sceneP?.innerText || '').trim().length,
@@ -201,7 +218,12 @@ test('Blue Line Phase 4: 4-quarter arc, promises, departed staff, owner capital 
     console.log(`BLUE_LINE_Q${item.q} [${item.id}]: ${JSON.stringify(metrics)} axe=${JSON.stringify(axe.byImpact)} rules=${axe.rules}`);
 
     expect(metrics.missing).toBe(false);
+    expect(metrics.titleText, `No leaked internal ID in title on ${item.id}`).not.toMatch(/^[A-Z]+-Q\d-\d+/);
     expect(metrics.hasTheoryChip, `Theory chip must be visible on ${item.id}`).toBe(true);
+    expect(metrics.overflowEls, `Zero horizontal overflow inside worldPanel on ${item.id}`).toEqual([]);
+    expect(metrics.chipClipped, `Zero ellipsis clipping on theory chip (${item.id})`).toBe(false);
+    expect(metrics.tagClipped, `Zero ellipsis clipping on consistency tags (${item.id})`).toBe(false);
+    expect(metrics.bubbleHits, `Zero bubble/cam-controls overlap on ${item.id}`).toBe(0);
     expect(metrics.scrollExcess, `Zero excess scroll on ${item.id}`).toBeLessThanOrEqual(0);
     expect(metrics.panelInternalScroll, `Zero internal scroll on ${item.id}`).toBeLessThanOrEqual(2);
     expect(metrics.canvasRatio, `Full-bleed canvas >= 80% on ${item.id}`).toBeGreaterThanOrEqual(0.80);
@@ -214,6 +236,23 @@ test('Blue Line Phase 4: 4-quarter arc, promises, departed staff, owner capital 
     expect(axe.byImpact.serious).toBe(0);
     expect(axe.byImpact.moderate).toBe(0);
   }
+
+  // Also verify real spawnDecision(true) in Season 1 picks a Blue Line event with NO leaked ID in title
+  const spawnedCheck = await page.evaluate(() => {
+    window.S.day = 20;
+    window.S.quarterInSeason = 1;
+    window.S.absoluteQuarter = 1;
+    window.S.seasonNumber = 1;
+    window.S.inbox = [];
+    window.S.telegraphs = [];
+    window.S.blueLine.seenIds = {};
+    window.spawnDecision(true);
+    const d = window.S.inbox[0];
+    return d ? { blueLineId: d.blueLineId || null, title: d.title } : null;
+  });
+  console.log('BLUE_LINE_REAL_SPAWN=' + JSON.stringify(spawnedCheck));
+  expect(spawnedCheck && spawnedCheck.blueLineId, 'Real spawnDecision(true) in S1 must pull Blue Line event').toBeTruthy();
+  expect(spawnedCheck.title, 'Real spawned decision title must not leak internal ID').not.toMatch(/^[A-Z]+-Q\d-\d+/);
 
   // Test opening optional theory modal on Q4 card
   await page.locator('#meetingPanel .theory-chip').click();
@@ -327,7 +366,7 @@ test('Blue Line day walkthrough video & timestamped timeline (390x844)', async (
       speakerId: ev.speakerId, speakerName: window.activeCharacterName(ev.speakerId),
       location: ev.location, aftermath: ev.aftermath, ceoVariations: ev.ceoVariations,
       urgent: true, state: 'ACTIVE', from: window.activeCharacterName(ev.speakerId),
-      title: ev.id + ' · ' + ev.concept, body: ev.scene,
+      title: ev.concept, body: ev.scene,
       opts: ev.opts.map(o => ({ t: o.t, logic: o.logic, outcome: o.outcome, fx: { ...o.fx }, later: o.later, promise: o.promise })),
       deadline: window.S.day + 10, born: window.S.day
     }];
