@@ -219,9 +219,10 @@ function renderKpis(){
     + kpiCard('سيولة ثابتة تكفي', Math.floor(liquidityDays())+' <small>يوم</small>', '<span style="color:var(--muted)">كاش ÷ '+fmt(Math.round(dailyFixedCost()))+' ج.م/يوم التزامات ثابتة (مرتبات+إيجار+فائدة ÷30)، قبل التحصيل وتكلفة الخامات المتغيرة</span>', clamp(liquidityDays()/30*100,0,100));
   var topCash = document.getElementById('topCashBadge');
   if(topCash){
-    topCash.textContent = 'كاش ' + fmtK(S.cash) + ' · ' + Math.floor(liquidityDays()) + ' يوم';
+    topCash.textContent = fmtK(S.cash) + ' · ' + Math.floor(liquidityDays()) + 'ي';
     topCash.className = 'top-cash' + (S.cash<0 || liquidityDays()<10 ? ' bad' : '');
   }
+  updateHudWarnDot();
   var banner = document.getElementById('alertBanner');
   if(liquiditySnapshot().needsEmergencyValve){
     banner.innerHTML = '<span class="alert-txt"><b>سيولة حرجة:</b> الكاش '+fmtK(S.cash)+' ومتوقع 14 يوم '+fmtK(projectedCash(14))+'. حد الإفلاس النقدي عند −600 ألف.</span>'
@@ -1519,13 +1520,40 @@ function bindTheoryChips(root){
     });
   }
 }
+function updateHudWarnDot(){
+  var dot = document.getElementById('hudWarnDot');
+  if(!dot || !S) return;
+  var L = S.life || {};
+  var danger = L.energy<30 || L.family<35 || L.stress>70 || L.health<45 || S.cash<0 || S.trust<35 || liquidityDays()<10;
+  dot.hidden = !danger;
+}
+function armDecisionGuard(scopeEl){
+  window.__decisionMountedAt = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  if(!scopeEl) return;
+  scopeEl.classList.add('is-arming');
+  clearTimeout(window.__decisionArmTimer);
+  window.__decisionArmTimer = setTimeout(function(){
+    if(scopeEl) scopeEl.classList.remove('is-arming');
+  }, 350);
+}
+function isDecisionTapDebounced(ev){
+  if(!ev || !ev.isTrusted) return false;
+  var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  return (now - (window.__decisionMountedAt || 0)) < 350;
+}
+function setSheetState(state){
+  var wp = document.getElementById('worldPanel');
+  if(!wp) return;
+  wp.setAttribute('data-sheet-state', state);
+  if(typeof syncAutoCameraMode === 'function') syncAutoCameraMode(state);
+}
 function agendaDecisionHtml(d){
   var sec=sectorOf(sectorOfDept(d.dept)), left=d.deadline-S.day;
   var staff = staffFor(d.dept);
   var sp = (!d.blueLineId && typeof storyPackForDecision === 'function') ? storyPackForDecision(d) : null;
   var spkLabel = d.blueLineId ? (d.speakerName || staff.name) : (sp ? sp.speaker : staff.name);
   var sceneText = d.blueLineId ? d.body : (sp ? expandStoryTokens(sp.lines.join(' ')) : d.body);
-  var bodyShort = clampCopy(sceneText, 128);
+  var bodyShort = clampCopy(sceneText, 122);
   var thLink = d.blueLineId
     ? String(d.theoryBadge||'').replace(/^شارة\s*«[^»]+»\s*[—\-]?\s*/,'').trim()
     : (sp ? sp.theoryLink : ((theoryObjById(d.theory)||{}).desc||''));
@@ -1533,30 +1561,35 @@ function agendaDecisionHtml(d){
   if(d.blueLineId && S.ceoProfile && d.ceoVariations && d.ceoVariations[S.ceoProfile.id]){
     spkNote = d.ceoVariations[S.ceoProfile.id];
   }
-  var thChip = theoryChipHtml(d.theory, thLink, 48).replace('data-open-theory=', (spkNote?'data-ceo-note="'+esc(spkNote)+'" ':'')+'data-open-theory=');
-  var optsHtml = d.opts.map(function(o,i){
+  var thChip = theoryChipHtml(d.theory, thLink, 44).replace('data-open-theory=', (spkNote?'data-ceo-note="'+esc(spkNote)+'" ':'')+'data-open-theory=');
+  var optsHtml = d.opts.slice(0,3).map(function(o,i){
     var attr = choiceAttributionAndConsistency(o, d.dept);
     var op = (!d.blueLineId && typeof storyOptPackForDecision === 'function') ? storyOptPackForDecision(d, o) : null;
     var dispTitle = d.blueLineId ? o.t : (op && op.voice ? op.voice : o.t);
     var dispLogic = (d.blueLineId && o.logic) ? o.logic : (op && op.logic ? op.logic : attr.cue);
-    var titleShort = clampCopy(dispTitle, 38);
+    var titleShort = clampCopy(dispTitle, 36);
     var fxShort = compactFxShort(fxSummary(o, d));
     return '<button type="button" class="opt" data-meeting-dec="'+d.id+'" data-opt="'+i+'">'
       + '<span class="opt-title">'+esc(titleShort)+'</span>'
       + '<span class="opt-meta"><span class="opt-fx-short">'+bdiSigned(esc(fxShort))+'</span>'
-      + '<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(clampCopy(dispLogic, 22))+'</span></span></button>';
+      + '<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(clampCopy(dispLogic, 18))+'</span></span></button>';
   }).join('');
-  var snoozeHtml = d.escalated
-    ? '<button type="button" class="opt" disabled style="opacity:.5"><span class="opt-title">لا تأجيل بعد التصعيد</span><span class="opt-meta"><span class="opt-fx-short">الحل أغلى 25%</span></span></button>'
-    : '<button type="button" class="opt" data-meeting-snooze="'+d.id+'"><span class="opt-title">أجّل ('+((d.snoozed||0)+1)+'/2)</span><span class="opt-meta"><span class="opt-fx-short">ثقة −'+(d.snoozed?2:1)+' · ضغط +'+(d.snoozed?6:3)+'</span><span class="consistency-tag warn">⚠ تأجيل</span></span></button>';
+  var snoozeHeaderBtn = d.escalated
+    ? '<button type="button" class="snooze-chip-btn" disabled title="لا تأجيل بعد التصعيد">مُصعّد</button>'
+    : '<button type="button" class="snooze-chip-btn" data-meeting-snooze="'+d.id+'" aria-label="تأجيل القرار ('+((d.snoozed||0)+1)+' من 2)">أجّل</button>';
   return '<article class="agenda-item'+(d.urgent||left<=3?' urgent':'')+'">'
-    + '<div class="meta"><span class="dept-tag" style="background:'+sec.color+'22;color:'+sec.color+'">'+esc(spkLabel)+'</span>'
-    + (d.blueLineStage ? '<span class="dept-tag" style="background:rgba(96,165,250,.18);color:#93c5fd">الخط الأزرق Q'+d.blueLineStage+'</span>' : '')
-    + '<span class="deadline '+(left<=3?'down':left<=7?'warn':'')+'">مهلة '+left+' يوم</span></div>'
-    + '<h2>'+esc(clampCopy(sp && sp.title ? expandStoryTokens(sp.title) : d.title, 42))+'</h2>'
+    + '<div class="meta">'
+    + '<div class="meta-tags">'
+    + '<span class="dept-tag" style="background:'+sec.color+'22;color:'+sec.color+'">'+esc(clampCopy(spkLabel, 18))+'</span>'
+    + (d.blueLineStage ? '<span class="dept-tag" style="background:rgba(96,165,250,.18);color:#93c5fd">Q'+d.blueLineStage+'</span>' : '')
+    + '<span class="deadline '+(left<=3?'down':left<=7?'warn':'')+'">'+left+'ي</span>'
+    + '</div>'
+    + snoozeHeaderBtn
+    + '</div>'
+    + '<h2>'+esc(clampCopy(sp && sp.title ? expandStoryTokens(sp.title) : d.title, 38))+'</h2>'
     + '<p>'+esc(bodyShort)+'</p>'
     + thChip
-    + '<div class="opts">'+optsHtml+snoozeHtml+'</div></article>';
+    + '<div class="opts">'+optsHtml+'</div></article>';
 }
 function agendaTelegraphHtml(d){
   var sec=sectorOf(sectorOfDept(d.dept)), left=Math.max(0,d.warnUntil-S.day);
@@ -1664,6 +1697,9 @@ function meetingPanelHtml(){
   var hasActiveCard = decs2.length > 0;
   var wp = document.querySelector('#game .world-panel');
   if(wp) wp.classList.toggle('is-decision-open', hasActiveCard);
+  if(hasActiveCard || boardHtml || teles2.length) setSheetState('decision');
+  else if(Date.now() < (window.__outcomeBeatUntil || 0)) setSheetState('dialogue');
+  else setSheetState('watch');
   return '<div class="meeting"><div class="meeting-head'+(hasActiveCard?' is-compact':'')+'"><h3>'+esc(sec.name)+' · '+esc(staff.name)+'</h3>'
     + '<span class="when">'+fmtHour(L.hour)+'</span></div>'
     + quietHtml
@@ -1701,7 +1737,9 @@ function bindMeetingPanel(){
   });
   if(!root) return;
   var decs=root.querySelectorAll('[data-meeting-dec]');
-  for(var a=0;a<decs.length;a++) decs[a].addEventListener('click', function(){
+  for(var a=0;a<decs.length;a++) decs[a].addEventListener('click', function(ev){
+    if(isDecisionTapDebounced(ev)) return;
+    window.__outcomeBeatUntil = Date.now() + 2400;
     doMeetingChoice(parseInt(this.getAttribute('data-meeting-dec'),10), parseInt(this.getAttribute('data-opt'),10));
   });
   var snz=root.querySelectorAll('[data-meeting-snooze]');
@@ -1763,6 +1801,7 @@ function renderSectorMeeting(){
   bar.style.display=barHtml?'flex':'none';
   panel.innerHTML=meetingPanelHtml();
   bindMeetingPanel();
+  if(panel.querySelector('[data-meeting-dec]')) armDecisionGuard(panel);
 }
 function renderLife(){
   if(!S) return;
@@ -1781,6 +1820,7 @@ function renderLife(){
     + miniMeter('صحة', L.health, '#8fa6bd', L.health<45)
     + '</div>';
   var lighting=lightingForHour(L.hour);
+  updateHudWarnDot();
   document.getElementById('cityBackBtn').style.display =
     (L.view==='city')?'none':'inline-flex';
   var stripEl = document.getElementById('companyStrip');
@@ -1791,8 +1831,10 @@ function renderLife(){
       ? S.projects[L.location==='site1'?0:1].name.split('—')[0].trim()
       : PLACES[L.location].label;
   document.getElementById('worldClock').innerHTML =
-    '<div class="wc-time"><b class="mono">'+fmtHour(L.hour)+'</b><span class="wc-light">'+lighting.label+'</span></div>'
-    + '<div class="wc-meta"><span>يوم '+S.day+' · '+weekdayOf(S.day)+'</span><span class="place">'+esc(placeLabel)+'</span></div>';
+    '<b class="mono">'+fmtHour(L.hour)+'</b>'
+    + '<span class="wc-sep">·</span>'
+    + '<span class="wc-day">ي'+S.day+'</span>'
+    + '<span class="wc-light">'+lighting.label+'</span>';
   var mainProject=S.projects[0];
   if(stripEl){
     stripEl.innerHTML =
@@ -1911,7 +1953,11 @@ function renderLife(){
           +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(clampCopy(dispTag, 22))+'</span></span></button>';
       }).join('');
       var sbs=document.querySelectorAll('#lifeActions [data-scenario]');
-      for(var k=0;k<sbs.length;k++) sbs[k].addEventListener('click', function(){ doScenarioChoice(parseInt(this.getAttribute('data-scenario'),10)); });
+      for(var k=0;k<sbs.length;k++) sbs[k].addEventListener('click', function(ev){
+        if(isDecisionTapDebounced(ev)) return;
+        doScenarioChoice(parseInt(this.getAttribute('data-scenario'),10));
+      });
+      armDecisionGuard(document.getElementById('lifeActions'));
     } else if(story){
       document.getElementById('lifeActions').innerHTML = story.choices.map(function(_,i){
         var a=storyChoiceAt(story,i);
@@ -1920,12 +1966,16 @@ function renderLife(){
         var dispT2=(cp2&&cp2.voice)?cp2.voice:a.title;
         var dispTag2=(cp2&&cp2.logic)?cp2.logic:attr.cue;
         return '<button type="button" class="life-action" data-story="'+i+'">'
-          +'<b>'+esc(clampCopy(dispT2, 38))+'</b>'
+          +'<b>'+esc(clampCopy(dispT2, 36))+'</b>'
           +'<span class="opt-meta"><span class="opt-fx-short">'+bdiSigned(esc(compactFxShort(a.fx)))+'</span>'
-          +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(clampCopy(dispTag2, 22))+'</span></span></button>';
+          +'<span class="consistency-tag'+(attr.warn?' warn':'')+'">'+esc(clampCopy(dispTag2, 18))+'</span></span></button>';
       }).join('');
       var sbs2=document.querySelectorAll('#lifeActions [data-story]');
-      for(var k2=0;k2<sbs2.length;k2++) sbs2[k2].addEventListener('click', function(){ doStoryChoice(parseInt(this.getAttribute('data-story'),10)); });
+      for(var k2=0;k2<sbs2.length;k2++) sbs2[k2].addEventListener('click', function(ev){
+        if(isDecisionTapDebounced(ev)) return;
+        doStoryChoice(parseInt(this.getAttribute('data-story'),10));
+      });
+      armDecisionGuard(document.getElementById('lifeActions'));
     } else if(L.phase==='work'){
       document.getElementById('lifeActions').innerHTML='';
     } else {
@@ -1949,6 +1999,9 @@ function renderLife(){
   } else {
     nightPanel.className='night-panel'; nightPanel.innerHTML='';
   }
+  if(S.scenario || story) setSheetState('decision');
+  else if(!S.scenario && L.phase==='night') setSheetState('night');
+  else if(L.phase!=='work') setSheetState(Date.now() < (window.__outcomeBeatUntil || 0) ? 'dialogue' : 'watch');
   if(worldInfoHtml) document.getElementById('worldInfo').innerHTML = worldInfoHtml;
 }
 

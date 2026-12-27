@@ -72,7 +72,14 @@ function toast(msg){
 var __autoDirectedKey = null;
 function setSpeed(v){
   speed=v;
-  var btns=document.querySelectorAll('.speeds button');
+  var cycleBtn=document.getElementById('speedCycleBtn');
+  if(cycleBtn){
+    cycleBtn.setAttribute('data-speed', String(v));
+    cycleBtn.classList.add('on');
+    cycleBtn.textContent = v===0 ? '⏸' : (v===6||v===20) ? '3×' : '1×';
+    cycleBtn.setAttribute('aria-label', v===0 ? 'سرعة الزمن: متوقف' : (v===6||v===20) ? 'سرعة الزمن: سريع 3×' : 'سرعة الزمن: عادي 1×');
+  }
+  var btns=document.querySelectorAll('#settingsDialog .speeds button');
   for(var i=0;i<btns.length;i++) btns[i].classList.toggle('on', parseInt(btns[i].getAttribute('data-speed'),10)===v);
   if(timer){ clearInterval(timer); timer=null; }
   if(v>0 && S && !S.over){
@@ -274,7 +281,16 @@ document.addEventListener('visibilitychange', function(){
 });
 window.addEventListener('pagehide', function(){ persistSave(true); });
 
-var speedBtns=document.querySelectorAll('.speeds button');
+var speedCycleBtn = document.getElementById('speedCycleBtn');
+if(speedCycleBtn){
+  speedCycleBtn.addEventListener('click', function(){
+    if(S && S.over) return;
+    var next = speed === 1 ? 6 : (speed === 6 || speed === 20) ? 0 : 1;
+    setSpeed(next);
+    SFX.click();
+  });
+}
+var speedBtns=document.querySelectorAll('#settingsDialog .speeds button');
 for(var i=0;i<speedBtns.length;i++){
   speedBtns[i].addEventListener('click', function(){
     if(S && S.over) return;
@@ -412,6 +428,16 @@ function closeAllDrawers(){
   if(startInfoBtn) startInfoBtn.addEventListener('click', function(){ openDrawerDialog('startInfoDialog', this); });
   var startSectorsBtn = document.getElementById('startSectorsBtn');
   if(startSectorsBtn) startSectorsBtn.addEventListener('click', function(){ openDrawerDialog('startSectorsDialog', this); });
+  var inspectBtn = document.getElementById('inspectMetricsBtn');
+  if(inspectBtn) inspectBtn.addEventListener('click', function(){ openDrawerDialog('inspectMetricsDialog', this); });
+  var inspectJumps = document.querySelectorAll('[data-open-drawer-from-inspect]');
+  for(var ij=0;ij<inspectJumps.length;ij++){
+    inspectJumps[ij].addEventListener('click', function(){
+      var targetId = this.getAttribute('data-open-drawer-from-inspect');
+      closeAllDrawers();
+      openDrawerDialog(targetId, document.querySelector('[data-drawer="'+targetId+'"]'));
+    });
+  }
   var dlgs = document.querySelectorAll('dialog.drawer-dialog');
   for(var j=0;j<dlgs.length;j++){
     (function(dlg){
