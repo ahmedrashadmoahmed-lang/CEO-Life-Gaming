@@ -26,7 +26,7 @@ function summarizeAxe(axeResults) {
   for (const v of axeResults.violations) {
     byImpact[v.impact || 'minor'] = (byImpact[v.impact || 'minor'] || 0) + 1;
   }
-  const rules = axeResults.violations.map(v => `${v.id}(${v.impact}:${v.nodes.length})`).join(', ') || 'none';
+  const rules = axeResults.violations.map(v => `${v.id}(${v.impact}:${v.nodes.length}:${v.nodes[0]?.target?.join('>') || ''})`).join(', ') || 'none';
   return { byImpact, rules };
 }
 
@@ -255,7 +255,17 @@ for (const vp of PRIMARY_VIEWPORTS) {
           minOptH: opts.reduce((m, b) => Math.min(m, Math.round(b.getBoundingClientRect().height)), 999),
           snoozeH: snz ? Math.round(snz.getBoundingClientRect().height) : 0,
           cam: window.getCameraState(),
-          mountedAt: window.__decisionMountedAt || 0
+          mountedAt: window.__decisionMountedAt || 0,
+          debouncedImmediately: (() => {
+            if (typeof window.isDecisionTapDebounced !== 'function') return null;
+            const prev = window.__decisionMountedAt;
+            window.__decisionMountedAt = performance.now();
+            const blocked = window.isDecisionTapDebounced({ isTrusted: true });
+            window.__decisionMountedAt = prev - 400;
+            const allowed = !window.isDecisionTapDebounced({ isTrusted: true });
+            window.__decisionMountedAt = prev;
+            return blocked && allowed;
+          })()
         };
       });
       console.log(`SLICE2C_DECISION [${vp.name}]: ${JSON.stringify(decCheck)}`);
@@ -266,6 +276,7 @@ for (const vp of PRIMARY_VIEWPORTS) {
       expect(decCheck.chipFontPx, `Theory chip >= 12px (${vp.name})`).toBeGreaterThanOrEqual(12);
       expect(decCheck.cam.mode).toBe('EVENT_ZOOM');
       expect(decCheck.mountedAt).toBeGreaterThan(0);
+      expect(decCheck.debouncedImmediately, '350ms trusted-tap guard blocks premature tap and allows after 400ms').toBe(true);
 
       await page.screenshot({ path: path.join(OUT_CAM_DIR, vp.name === 'mobile-390x844' ? 'after-decision-390x844.png' : 'after-decision-360x740.png') });
 
@@ -284,6 +295,7 @@ for (const vp of PRIMARY_VIEWPORTS) {
         const inspOpen = await page.locator('#inspectMetricsDialog[open]').isVisible();
         expect(inspOpen, 'Tapping top bar opens inspectMetricsDialog').toBe(true);
         const inspAxe = summarizeAxe(await new AxeBuilder({ page }).analyze());
+        console.log(`SLICE2C_INSPECT_AXE [mobile-390x844]: ${JSON.stringify(inspAxe.byImpact)} rules=${inspAxe.rules}`);
         expect(inspAxe.byImpact.critical).toBe(0);
         expect(inspAxe.byImpact.serious).toBe(0);
         expect(inspAxe.byImpact.moderate).toBe(0);

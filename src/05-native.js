@@ -77,7 +77,7 @@ function setSpeed(v){
     cycleBtn.setAttribute('data-speed', String(v));
     cycleBtn.classList.add('on');
     cycleBtn.textContent = v===0 ? '⏸' : (v===6||v===20) ? '3×' : '1×';
-    cycleBtn.setAttribute('aria-label', v===0 ? 'سرعة الزمن: متوقف' : (v===6||v===20) ? 'سرعة الزمن: سريع 3×' : 'سرعة الزمن: عادي 1×');
+    cycleBtn.setAttribute('aria-label', v===0 ? '⏸ إيقاف مؤقت' : (v===6||v===20) ? '3× سرعة سريعة' : '1× سرعة عادية');
   }
   var btns=document.querySelectorAll('#settingsDialog .speeds button');
   for(var i=0;i<btns.length;i++) btns[i].classList.toggle('on', parseInt(btns[i].getAttribute('data-speed'),10)===v);

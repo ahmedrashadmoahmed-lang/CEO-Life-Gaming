@@ -1284,12 +1284,14 @@
     box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: nowrap;
-    gap: 4px;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
     transform: none !important;
+    overflow: hidden;
     z-index: 20;
   }
   .hud-inspect-btn{
@@ -1309,7 +1311,17 @@
     overflow: hidden;
   }
   .hud-inspect-btn:hover{ border-color: var(--amber); }
-  .co-h1-wrap{ display: none; min-width: 0; }
+  .co-h1-wrap{
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    white-space: nowrap;
+  }
   .co-h1{
     margin: 0;
     font-size: 13px;
@@ -1348,7 +1360,7 @@
     flex-direction: row;
     align-items: center;
     gap: 4px;
-    padding: 4px 8px;
+    padding: 4px 6px;
     min-height: 36px;
     border-radius: 9px;
     background: var(--panel);
@@ -1480,6 +1492,7 @@
     bottom: auto;
     display: flex;
     flex-direction: column;
+    align-items: flex-end;
     gap: 6px;
     z-index: 6;
   }
@@ -1557,11 +1570,12 @@
 
   /* Sheet state heights & chrome decluttering */
   #game .world-panel[data-sheet-state="watch"]{
-    padding: 8px 12px;
-    gap: 4px;
-    max-height: 150px;
+    padding: 8px 12px 10px;
+    gap: 6px;
+    max-height: 34dvh;
   }
-  #game .world-panel[data-sheet-state="watch"] .day-thread{ display: none; }
+  #game .world-panel[data-sheet-state="watch"] .day-thread,
+  #game .world-panel[data-sheet-state="watch"] .scene{ display: none; }
   #game .world-panel[data-sheet-state="dialogue"]{
     padding: 10px 12px;
     max-height: 30dvh;
@@ -1854,17 +1868,21 @@
   .drawer-bar{
     flex: 0 0 44px;
     height: 44px;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
-    padding: 0 6px max(0px, env(safe-area-inset-bottom, 0px));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    padding: 0 4px max(0px, env(safe-area-inset-bottom, 0px));
     background: #1a1612;
     border-top: 1px solid var(--line);
+    overflow: hidden;
     z-index: 12;
   }
   .drawer-trigger{
+    flex: 1 1 auto;
+    min-width: 0;
     min-height: 44px !important;
-    padding: 0 4px;
+    padding: 0 3px;
     border-radius: 8px;
     border: 0;
     background: transparent;
@@ -1874,7 +1892,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 3px;
     white-space: nowrap;
   }
   .drawer-trigger:hover{ color: var(--amber2); background: rgba(224,163,62,.08); }
@@ -1995,7 +2013,16 @@
 
   /* Desktop 1024px+ Side-by-Side 100dvh Zero-Scroll */
   @media (min-width: 1024px){
-    .co-h1-wrap{ display: inline-flex; }
+    .co-h1-wrap{
+      position: static;
+      clip-path: none;
+      overflow: visible;
+      width: auto;
+      height: auto;
+      margin: 0;
+      display: inline-flex;
+      min-width: 0;
+    }
     .hud-inspect-btn{ max-width: none; }
     #game .world-stage-grid{
       display: grid;
@@ -2041,6 +2068,12 @@
       max-width: 860px;
     }
     .drawer-grid{ grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  }
+
+  /* Hide sun/sunset word only on very narrow <400px screens so 48px single top bar breathes comfortably */
+  @media (max-width: 400px){
+    #game .world-clock .wc-light{ display: none; }
+    #game .hud-inspect-btn{ padding: 0 6px; max-width: 44%; }
   }
 
   /* Landscape Short-Height Exception: explicitly allow vertical scroll instead of crushing scene */

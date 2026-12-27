@@ -25,7 +25,7 @@ function summarizeAxe(axeResults) {
   for (const v of axeResults.violations) {
     byImpact[v.impact || 'minor'] = (byImpact[v.impact || 'minor'] || 0) + 1;
   }
-  return { byImpact, rules: axeResults.violations.map(v => `${v.id}(${v.impact}:${v.nodes.length})`).join(', ') || 'none' };
+  return { byImpact, rules: axeResults.violations.map(v => `${v.id}(${v.impact}:${v.nodes.length}:${v.nodes[0]?.target?.join('>') || ''})`).join(', ') || 'none' };
 }
 
 test('Blue Line Phase 4: 4-quarter arc, promises, departed staff, owner capital separation & 5x 390x844 screenshots', async ({ browser }) => {
@@ -198,7 +198,7 @@ test('Blue Line Phase 4: 4-quarter arc, promises, departed staff, owner capital 
     await page.waitForTimeout(600);
     await page.screenshot({ path: path.join(OUT_DIR, item.file) });
     const axe = summarizeAxe(await new AxeBuilder({ page }).analyze());
-    console.log(`BLUE_LINE_Q${item.q} [${item.id}]: ${JSON.stringify(metrics)} axe=${JSON.stringify(axe.byImpact)}`);
+    console.log(`BLUE_LINE_Q${item.q} [${item.id}]: ${JSON.stringify(metrics)} axe=${JSON.stringify(axe.byImpact)} rules=${axe.rules}`);
 
     expect(metrics.missing).toBe(false);
     expect(metrics.hasTheoryChip, `Theory chip must be visible on ${item.id}`).toBe(true);

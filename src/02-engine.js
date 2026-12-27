@@ -899,7 +899,8 @@ var MVP_THEORIES = ['wc','ccc','pareto','breakeven','stp','clv','elasticity','he
 function renderTheories(){
   var list = THEORIES.filter(function(t){ return MVP_THEORIES.indexOf(t.id)>=0; });
   var got = S? list.filter(function(t){ return S.theories[t.id]; }).length : 0;
-  document.getElementById('theoryBadge').textContent = got + ' / ' + list.length;
+  var tb = document.getElementById('theoryBadge');
+  if (tb) { tb.textContent = String(got); tb.style.display = got ? '' : 'none'; }
   document.getElementById('theories').innerHTML = list.map(function(t){
     var has = S && S.theories[t.id];
     return '<div class="theory'+(has?' got':'')+'">'

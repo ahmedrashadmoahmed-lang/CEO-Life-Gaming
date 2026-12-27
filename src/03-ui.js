@@ -1561,13 +1561,13 @@ function agendaDecisionHtml(d){
   if(d.blueLineId && S.ceoProfile && d.ceoVariations && d.ceoVariations[S.ceoProfile.id]){
     spkNote = d.ceoVariations[S.ceoProfile.id];
   }
-  var thChip = theoryChipHtml(d.theory, thLink, 44).replace('data-open-theory=', (spkNote?'data-ceo-note="'+esc(spkNote)+'" ':'')+'data-open-theory=');
+  var thChip = theoryChipHtml(d.theory, thLink, 56).replace('data-open-theory=', (spkNote?'data-ceo-note="'+esc(spkNote)+'" ':'')+'data-open-theory=');
   var optsHtml = d.opts.slice(0,3).map(function(o,i){
     var attr = choiceAttributionAndConsistency(o, d.dept);
     var op = (!d.blueLineId && typeof storyOptPackForDecision === 'function') ? storyOptPackForDecision(d, o) : null;
     var dispTitle = d.blueLineId ? o.t : (op && op.voice ? op.voice : o.t);
     var dispLogic = (d.blueLineId && o.logic) ? o.logic : (op && op.logic ? op.logic : attr.cue);
-    var titleShort = clampCopy(dispTitle, 36);
+    var titleShort = clampCopy(dispTitle, 42);
     var fxShort = compactFxShort(fxSummary(o, d));
     return '<button type="button" class="opt" data-meeting-dec="'+d.id+'" data-opt="'+i+'">'
       + '<span class="opt-title">'+esc(titleShort)+'</span>'
@@ -1576,7 +1576,7 @@ function agendaDecisionHtml(d){
   }).join('');
   var snoozeHeaderBtn = d.escalated
     ? '<button type="button" class="snooze-chip-btn" disabled title="لا تأجيل بعد التصعيد">مُصعّد</button>'
-    : '<button type="button" class="snooze-chip-btn" data-meeting-snooze="'+d.id+'" aria-label="تأجيل القرار ('+((d.snoozed||0)+1)+' من 2)">أجّل</button>';
+    : '<button type="button" class="snooze-chip-btn" data-meeting-snooze="'+d.id+'" title="تأجيل القرار ('+((d.snoozed||0)+1)+' من 2)">أجّل</button>';
   return '<article class="agenda-item'+(d.urgent||left<=3?' urgent':'')+'">'
     + '<div class="meta">'
     + '<div class="meta-tags">'
