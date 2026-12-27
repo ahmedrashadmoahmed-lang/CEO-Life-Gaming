@@ -59,6 +59,7 @@ async function main() {
   const jsModules = [
     'src/01-data.js',
     'src/01b-story-pack.js',
+    'src/01c-blue-line-bank.js',
     'src/02-engine.js',
     'src/03-ui.js',
     'src/04-world.js',
