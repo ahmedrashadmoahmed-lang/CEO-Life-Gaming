@@ -123,7 +123,7 @@ function renderRoadmap(force){
   if(!force && roadmapRenderedKey===key) return;
   roadmapRenderedKey=key;
   var html='';
-  html+='<div class="rm-year"><h4><span>الموسم '+sn+'</span>'+esc(yearTheme(sn))+'</h4>';
+  html+='<div class="rm-year"><h3><span>الموسم '+sn+'</span>'+esc(yearTheme(sn))+'</h3>';
   for(var q=0;q<4;q++){
     var absQ=(sn-1)*4+q+1, st=stageData(absQ);
     var cls = absQ<cur?'done':absQ===cur?'now':'';
@@ -1366,7 +1366,7 @@ function finishScenario(lastResult){
   showModal('<div class="stage-meta"><span class="stage-no">حصيلة اليوم 14</span><span class="chip">يوم كامل عشته</span></div>'
     +'<h2>أنقذت اليوم، وزرعت مشكلة لبكرة</h2>'
     +'<p class="sub">'+summary+'</p>'
-    +'<div class="verdict">من بكره اللعبة مفتوحة: يومك 8ص–10م بين البيت والشركة والموقع، إشارات مبكرة قبل الأزمات بـ5–7 أيام، وقرار رئيسي كل يوم. كمل السنة الأولى: 12 شهرًا و12 نظرية.</div>'
+    +'<div class="verdict">من بكره اللعبة مفتوحة: يومك 8ص–10م بين البيت والشركة والموقع، إشارات مبكرة قبل الأزمات بـ5–7 أيام، وقرار رئيسي كل يوم. كمل السنة الأولى: 12 شهرًا و20 مادة و40 نظرية و60 هدف تعلم.</div>'
     +'<button class="btn primary" id="scenarioDone" style="width:100%">ابدأ يوم 15</button>');
   persistSave(true);
   document.getElementById('scenarioDone').addEventListener('click', function(){
@@ -1571,15 +1571,38 @@ function openTheoryDetailModal(theoryId, contextLink, ceoNote){
   }
   if(!t) return;
   if(typeof unlockTheory === 'function') unlockTheory(theoryId, true);
+  var rich = (typeof RICH_THEORY_CARDS !== 'undefined' && RICH_THEORY_CARDS[theoryId]) || null;
   var ex = (typeof THEORY_EXAMPLES !== 'undefined' && THEORY_EXAMPLES[theoryId]) || '';
-  var ceoHtml = ceoNote ? '<br><b>زاوية شخصيتك:</b> '+esc(ceoNote) : '';
-  var ctxHtml = contextLink ? '<br><b>ربطها بالموقف الحالي:</b> '+esc(contextLink) : '';
+  var mastered = !!(S && S.curriculum && S.curriculum.masteredTheories && S.curriculum.masteredTheories[theoryId]);
+  var statusPill = mastered
+    ? '<span class="theory-status-pill mastered">مُتقَنة ★</span>'
+    : '<span class="theory-status-pill">مُختبَرة · تُتقن بإعادة اختبار</span>';
+  var richHtml = '';
+  if(rich){
+    richHtml = '<div class="theory-rich-grid">'
+      + '<div><b>الدليل الواقعي</b><p>'+esc(rich.evidence)+'</p></div>'
+      + '<div><b>حدود النظرية</b><p>'+esc(rich.limits)+'</p></div>'
+      + '<div><b>سوء الاستخدام الشائع</b><p>'+esc(rich.misuse)+'</p></div>'
+      + '<div><b>في سوق المقاولات</b><p>'+esc(rich.localLink)+'</p></div>'
+      + '</div>';
+  } else if(ex){
+    richHtml = '<div class="verdict"><b>مثال واقعي:</b> '+esc(ex)+'</div>';
+  }
+  var extraCtx = '';
+  if(contextLink || ceoNote){
+    extraCtx = '<div class="verdict">'
+      + (contextLink ? '<b>ربطها بالموقف الحالي:</b> '+esc(contextLink) : '')
+      + (ceoNote ? (contextLink?'<br>':'')+'<b>زاوية شخصيتك:</b> '+esc(ceoNote) : '')
+      + '</div>';
+  }
   showModal(
     '<div class="stage-meta"><span class="stage-no">'+esc(t.subj||'إدارة أعمال')+'</span>'
-    +'<span class="chip"><bdi dir="ltr">'+esc(t.en||'')+'</bdi></span></div>'
+    +'<span class="chip"><bdi dir="ltr">'+esc(t.en||'')+'</bdi></span>'
+    +statusPill+'</div>'
     +'<h1>'+esc(t.name)+'</h1>'
     +'<p class="sub">'+esc(t.desc)+'</p>'
-    +'<div class="verdict">'+(ex?'<b>مثال واقعي:</b> '+esc(ex):'')+ctxHtml+ceoHtml+'</div>'
+    +richHtml
+    +extraCtx
     +'<button type="button" class="btn primary" id="modalOk" style="width:100%" autofocus>رجوع للمشهد</button>'
   );
   pauseForModal();

@@ -203,14 +203,25 @@
   .log-item .when{color:var(--faint);font-size:.76rem;display:block}
   .log-item.good{color:#c3d4a8}.log-item.bad{color:#e3b3a6}
 
-  /* Theories */
+  /* Theories & Slice 4 Rich Curriculum Mastery Cards */
   .theories{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
-  .theory{border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:var(--bg2);opacity:.5}
-  .theory.got{opacity:1;border-color:var(--line2)}
-  .theory .subj{font-size:.76rem;font-weight:500;color:var(--muted)}
-  .theory h4{margin:4px 0 2px;font-size:.92rem;font-weight:500}
-  .theory .en{color:var(--faint);font-size:.76rem;font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;direction:ltr;text-align:end;unicode-bidi:isolate}
-  .theory p{margin:8px 0 0;color:var(--muted);font-size:.82rem;line-height:1.8}
+  .theory{border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:var(--bg2);opacity:.72;text-align:start;width:100%;color:var(--ink)}
+  .theory.got{opacity:1;border-color:var(--line2);cursor:pointer}
+  .theory.got:hover{border-color:var(--amber)}
+  .theory.mastered{border-color:rgba(224,163,62,.72);background:rgba(224,163,62,.08)}
+  .theory .subj{font-size:12px;font-weight:600;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .theory .theory-title{display:block;margin:4px 0 2px;font-size:14px;font-weight:600;color:var(--ink)}
+  .theory .en{display:block;color:var(--muted);font-size:12px;font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;direction:ltr;text-align:end;unicode-bidi:isolate}
+  .theory p,.theory .theory-desc{display:block;margin:6px 0 0;color:var(--muted);font-size:12.5px;line-height:1.6}
+  .curriculum-summary{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line2);font-size:12.5px;color:var(--ink);margin-bottom:4px}
+  .curriculum-summary b{color:var(--amber2)}
+  .theory-status-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(255,255,255,.08);color:var(--muted);border:1px solid var(--line2)}
+  .theory-status-pill.mastered{background:rgba(224,163,62,.18);color:#ffe09e;border-color:rgba(224,163,62,.55)}
+  .theory-rich-grid{display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0}
+  @media(min-width:600px){.theory-rich-grid{grid-template-columns:1fr 1fr}}
+  .theory-rich-grid > div{background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:10px 12px}
+  .theory-rich-grid b{display:block;font-size:12.5px;color:var(--amber2);margin-bottom:3px}
+  .theory-rich-grid p{margin:0;font-size:13px;line-height:1.6;color:var(--ink)}
 
   canvas#chart{width:100%;height:150px;display:block}
   .legend{display:flex;gap:16px;font-size:.78rem;color:var(--muted);margin-top:8px;flex-wrap:wrap}
@@ -486,8 +497,8 @@
   /* ---------- Roadmap ---------- */
   .roadmap{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
   .rm-year{border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:var(--bg2)}
-  .rm-year h4{margin:0 0 8px;font-size:.88rem;font-weight:500}
-  .rm-year h4 span{color:var(--faint);font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.76rem;display:block;direction:ltr;unicode-bidi:isolate;text-align:end}
+  .rm-year h3{margin:0 0 8px;font-size:.88rem;font-weight:500}
+  .rm-year h3 span{color:var(--faint);font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.76rem;display:block;direction:ltr;unicode-bidi:isolate;text-align:end}
   .rm-stage{display:flex;gap:8px;align-items:baseline;font-size:.8rem;color:var(--faint);padding:4px 8px;border-radius:6px;line-height:1.6}
   .rm-stage .n{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.74rem;flex:none;width:20px;direction:ltr;unicode-bidi:isolate}
   .rm-stage.done{color:var(--muted)}

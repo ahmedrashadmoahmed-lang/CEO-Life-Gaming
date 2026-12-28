@@ -494,6 +494,7 @@ function newGame(explicitSeed, explicitPersonaId){
     ma:{unlocked:false, pipeline:[], completedDeals:[], synergyBonus:0, integrationDebt:0},
     ceoProfile:{id:per.id, name:heroName},
     personaEventsSeen:{},
+    curriculum:{seenTheories:{}, masteredTheories:{}, objectivesDone:{}, seenMasteryIds:{}},
     blueLine:{seenIds:{}, stage:0, flags:{}, departedChars:{}, replacements:{}, arcLog:[], pendingConfrontation:null},
     promises:[],
     familyMemory:{kept:0, broken:0, history:[], seenLifeIds:{}, pendingConfrontation:null},
@@ -656,9 +657,13 @@ function spawnDecision(force){
   var _tplIdx = DECISIONS.indexOf(tpl);
   var _seedIdx = typeof FOUNDING_SEEDS !== 'undefined' ? FOUNDING_SEEDS.indexOf(tpl) : -1;
   var _perEv = (typeof pickPersonaEvent === 'function' && S.day >= 25 && nextRand() < 0.28) ? pickPersonaEvent() : null;
-  var _blEv = _perEv || ((sn === 1 && typeof pickBlueLineEvent === 'function') ? pickBlueLineEvent() : null);
+  var _mastMax = sn === 1 ? 3 : 5;
+  var _mastSeen = (S.curriculum && S.curriculum.seenMasteryIds) ? Object.keys(S.curriculum.seenMasteryIds).length : 0;
+  var _mastEv = (!_perEv && typeof pickMasteryEvent === 'function' && S.decisionsMade >= 4 && _mastSeen < _mastMax && nextRand() < (sn === 1 ? 0.14 : 0.22)) ? pickMasteryEvent() : null;
+  var _blEv = _perEv || _mastEv || ((sn === 1 && typeof pickBlueLineEvent === 'function') ? pickBlueLineEvent() : null);
   if(_blEv){
     if(_perEv){ if(!S.personaEventsSeen) S.personaEventsSeen={}; S.personaEventsSeen[_perEv.id] = S.day; }
+    else if(_mastEv){ ensureCurriculumState(); S.curriculum.seenMasteryIds[_mastEv.id] = S.day; }
     else { S.blueLine.seenIds[_blEv.id] = S.day; }
     var blSpeaker = activeCharacterName(_blEv.speakerId);
     var blOpts = _blEv.opts.map(function(o){
@@ -671,6 +676,7 @@ function spawnDecision(force){
     });
     var dBl = {
       id: uid++, blueLineId: _blEv.id, blueLineStage: _blEv.blueLineStage || 0,
+      isMasteryRetest: !!_mastEv, masteryId: _mastEv ? _mastEv.id : null, objectiveId: _mastEv ? _mastEv.objectiveId : null,
       tpl: _blEv, tplIdx: -1, seedIdx: null, dept: _blEv.dept === 'life' ? 'hr' : _blEv.dept,
       theory: _blEv.theoryId, theoryBadge: _blEv.theoryBadge,
       speakerId: _blEv.speakerId, speakerName: blSpeaker, location: _blEv.location,
@@ -854,6 +860,7 @@ function chooseOption(decId, optIdx){
   if(d.dept==='sales') S.chars.competitor.score = clamp(S.chars.competitor.score+1,0,100);
   addLog('<b>اجتماع '+esc(sectorOf(sectorOfDept(d.dept)).name)+': '+esc(d.title)+'</b> — اخترت: '+esc(o.t)+'.'+(outcome?' '+esc(outcome):'')+(present?' حسمتها وانت قاعد مع ناس القطاع، فالتنفيذ بدأ قدامك.':''), outcome && o.chance!=null ? '' : '');
   showTheoryCard(d.theory);
+  if(typeof recordCurriculumProgress === 'function') recordCurriculumProgress(d, o);
   if(d.theoryMeta){
     worldInfoHtml += '<br><b>تجربة واقعية:</b> '+esc(d.theoryMeta.evidence)
       + '<br><b>حدودها:</b> '+esc(d.theoryMeta.limits)
@@ -931,19 +938,90 @@ function showTheoryCard(id){
   toast('بطاقة إدارة أعمال: '+t.name+' — عشتها في شركتك، مش حفظتها.');
 }
 var MVP_THEORIES = ['wc','ccc','pareto','breakeven','stp','clv','elasticity','herzberg','tuckman','bsc','swot','toc'];
+function activeTheoryList(){
+  return (typeof ACTIVE_THEORIES_40 !== 'undefined' && Array.isArray(ACTIVE_THEORIES_40) && ACTIVE_THEORIES_40.length)
+    ? ACTIVE_THEORIES_40 : MVP_THEORIES;
+}
+function ensureCurriculumState(){
+  if(!S) return { seenTheories:{}, masteredTheories:{}, objectivesDone:{}, seenMasteryIds:{} };
+  if(!S.curriculum || typeof S.curriculum !== 'object' || Array.isArray(S.curriculum)){
+    S.curriculum = { seenTheories:{}, masteredTheories:{}, objectivesDone:{}, seenMasteryIds:{} };
+  }
+  ['seenTheories','masteredTheories','objectivesDone','seenMasteryIds'].forEach(function(k){
+    if(!S.curriculum[k] || typeof S.curriculum[k] !== 'object' || Array.isArray(S.curriculum[k])) S.curriculum[k] = {};
+  });
+  return S.curriculum;
+}
+function recordCurriculumProgress(d){
+  if(!S || !d || !d.theory) return;
+  var cur = ensureCurriculumState();
+  unlockTheory(d.theory, true);
+  cur.seenTheories[d.theory] = (cur.seenTheories[d.theory] || 0) + 1;
+  if(d.isMasteryRetest || cur.seenTheories[d.theory] >= 2){
+    cur.masteredTheories[d.theory] = true;
+  }
+  if(typeof MBA_OBJECTIVES !== 'undefined' && Array.isArray(MBA_OBJECTIVES)){
+    var evId = d.masteryId || d.blueLineId || '';
+    MBA_OBJECTIVES.forEach(function(obj){
+      if(obj.id === d.objectiveId || (evId && Array.isArray(obj.eventIds) && obj.eventIds.indexOf(evId) >= 0)){
+        cur.objectivesDone[obj.id] = true;
+      } else if(obj.theoryId === d.theory && (obj.tier === 'apply' || (cur.masteredTheories[d.theory] && obj.tier === 'master'))){
+        cur.objectivesDone[obj.id] = true;
+      }
+    });
+  }
+  renderTheories();
+}
+function pickMasteryEvent(){
+  if(!S || typeof CURRICULUM_MASTERY_EVENTS === 'undefined' || !Array.isArray(CURRICULUM_MASTERY_EVENTS)) return null;
+  var cur = ensureCurriculumState();
+  var q = quarterInSeason();
+  var queued = {};
+  (S.inbox || []).concat(S.telegraphs || []).forEach(function(d){ if(d && d.blueLineId) queued[d.blueLineId] = true; });
+  var unseenQ = CURRICULUM_MASTERY_EVENTS.filter(function(ev){
+    return ev.quarter === q && !cur.seenMasteryIds[ev.id] && !queued[ev.id];
+  });
+  if(!unseenQ.length) return null;
+  var unmastered = unseenQ.filter(function(ev){ return !cur.masteredTheories[ev.theoryId]; });
+  var pool = unmastered.length ? unmastered : unseenQ;
+  return pick(pool);
+}
 function renderTheories(){
-  var list = THEORIES.filter(function(t){ return MVP_THEORIES.indexOf(t.id)>=0; });
-  var got = S? list.filter(function(t){ return S.theories[t.id]; }).length : 0;
+  var activeIds = activeTheoryList();
+  var list = THEORIES.filter(function(t){ return activeIds.indexOf(t.id)>=0; });
+  var cur = S ? ensureCurriculumState() : { masteredTheories:{}, objectivesDone:{} };
+  var got = S ? list.filter(function(t){ return !!S.theories[t.id]; }).length : 0;
+  var masteredCount = S ? list.filter(function(t){ return !!cur.masteredTheories[t.id]; }).length : 0;
+  var objTotal = (typeof MBA_OBJECTIVES !== 'undefined' && Array.isArray(MBA_OBJECTIVES)) ? MBA_OBJECTIVES.length : 60;
+  var objDone = S ? Object.keys(cur.objectivesDone || {}).length : 0;
   var tb = document.getElementById('theoryBadge');
   if (tb) { tb.textContent = String(got); tb.style.display = got ? '' : 'none'; }
-  document.getElementById('theories').innerHTML = list.map(function(t){
+  var box = document.getElementById('theories');
+  if(!box) return;
+  var summaryHtml = '<div class="curriculum-summary">'
+    + '<span>النظريات النشطة: <b>'+got+' / '+list.length+'</b></span>'
+    + '<span>مُتقَنة: <b>'+masteredCount+'</b></span>'
+    + '<span>أهداف المنهج: <b>'+objDone+' / '+objTotal+'</b></span>'
+    + '</div>';
+  box.innerHTML = summaryHtml + list.map(function(t){
     var has = S && S.theories[t.id];
-    return '<div class="theory'+(has?' got':'')+'">'
-      + '<div class="subj">'+t.subj+(has?'':' · لسه ما عشتهاش')+'</div>'
-      + '<h4>'+(has? t.name : '؟؟؟')+'</h4>'
-      + '<div class="en">'+(has? t.en : 'لسه مقفولة')+'</div>'
-      + '<p>'+(has? t.desc : 'هتتفتح لما تواجه الموقف ده في شركتك وتاخد قرار فيه.')+'</p></div>';
+    var mast = S && !!cur.masteredTheories[t.id];
+    var pill = mast ? '<span class="theory-status-pill mastered">مُتقَنة ★</span>'
+      : (has ? '<span class="theory-status-pill">مُختبَرة</span>' : '<span class="theory-status-pill">مقفولة</span>');
+    if(has){
+      return '<button type="button" class="theory got'+(mast?' mastered':'')+'" data-open-theory="'+esc(t.id)+'">'
+        + '<span class="subj"><span>'+esc(t.subj)+'</span>'+pill+'</span>'
+        + '<span class="theory-title">'+esc(t.name)+'</span>'
+        + '<span class="en">'+esc(t.en)+'</span>'
+        + '<span class="theory-desc">'+esc(t.desc)+'</span></button>';
+    }
+    return '<div class="theory">'
+      + '<div class="subj"><span>'+esc(t.subj)+'</span>'+pill+'</div>'
+      + '<span class="theory-title">؟؟؟</span>'
+      + '<div class="en">لسه مقفولة</div>'
+      + '<p>تُفتح عند مواجهة الموقف في شركتك واتخاذ القرار.</p></div>';
   }).join('');
+  if(typeof bindTheoryChips === 'function') bindTheoryChips(box);
 }
 
 /* ============================ LEVERS ============================ */
@@ -1430,7 +1508,7 @@ function yearEnd(y){
     + '<div><div class="lab">قيمة الشركة التقديرية</div><div class="val">'+fmtK(val)+'</div></div>'
     + '<div><div class="lab">ثقة المجلس</div><div class="val">'+Math.round(S.trust)+'%</div></div>'
     + '</div>'
-    + '<div class="verdict">قرارات اتخذتها: <b>'+S.decisionsMade+'</b> · قرارات تجاهلتها: <b>'+S.decisionsIgnored+'</b> · بطاقات نظريات جمعتها: <b>'+Object.keys(S.theories).filter(function(id){return MVP_THEORIES.indexOf(id)>=0;}).length+' / 12</b></div>'
+    + '<div class="verdict">قرارات اتخذتها: <b>'+S.decisionsMade+'</b> · قرارات تجاهلتها: <b>'+S.decisionsIgnored+'</b> · بطاقات نظريات جمعتها: <b>'+Object.keys(S.theories).filter(function(id){return activeTheoryList().indexOf(id)>=0;}).length+' / '+activeTheoryList().length+'</b></div>'
     + '<button class="btn primary" id="modalOk" style="width:100%">كمّل السنة '+(y+1)+'</button>'
   );
   S.yearRev=0; S.yearProfit=0;
@@ -1474,8 +1552,9 @@ function completeSeason(seasonNum){
     S.entities[0].debt = Math.round(S.debt);
     S.entities[0].name = S.name;
   }
-  var got = Object.keys(S.theories||{}).filter(function(id){return MVP_THEORIES.indexOf(id)>=0;}).length;
-  var grade = got>=10?'إتقان نظريات ممتاز':got>=7?'فهم عملي قوي':got>=4?'بداية كويسة':'لسه في أول الطريق';
+  var _actTh = activeTheoryList();
+  var got = Object.keys(S.theories||{}).filter(function(id){return _actTh.indexOf(id)>=0;}).length;
+  var grade = got>=28?'إتقان نظريات ممتاز':got>=16?'فهم عملي قوي':got>=8?'بداية كويسة':'لسه في أول الطريق';
   var dom = dominantStyle();
   persistSave(true); /* live seasonal game: NEVER delete save on season completion */
   showModal(
@@ -1496,7 +1575,7 @@ function completeSeason(seasonNum){
     +'<div><div class="lab">محفظتك الشخصية / خلط ذمم</div><div class="val">'+fmtK(personalTotal())+' · ×'+comm+'</div></div>'
     +'<div><div class="lab">الكيانات المملوكة</div><div class="val">'+(Array.isArray(S.entities)?S.entities.length:1)+'</div></div>'
     +'</div>'
-    +'<div class="verdict">بطاقات نظريات إدارة الأعمال: <b>'+got+' / 12</b> — '+grade+'. '
+    +'<div class="verdict">بطاقات نظريات إدارة الأعمال: <b>'+got+' / '+_actTh.length+'</b> — '+grade+'. '
     +'اللعبة ممتدة بمواسم سنوية: تقدر تكمل للموسم '+(sn+1)+' بنفس الشركة والحفظ بدون فقدان أي تقدم.</div>'
     +'<button type="button" class="btn primary" id="continueNextSeason" style="width:100%;margin-bottom:8px">انتقل إلى الموسم '+(sn+1)+' بنفس المسيرة والحفظ</button>'
     +'<button type="button" class="btn" id="modalCopyReport" style="width:100%;margin-bottom:8px">نسخ ملخص مسيرتك للاختبار</button>'
@@ -1568,8 +1647,9 @@ function endGame(reason){
   S.endingId=profile.id;
   var qp=ensureQuarterPlan();
   var val=valuation();
-  var got=Object.keys(S.theories).filter(function(id){return MVP_THEORIES.indexOf(id)>=0;}).length;
-  var grade=got>=10?'إتقان نظريات ممتاز':got>=7?'فهم عملي قوي':got>=4?'بداية كويسة':'لسه في أول الطريق';
+  var _actTh = activeTheoryList();
+  var got=Object.keys(S.theories).filter(function(id){return _actTh.indexOf(id)>=0;}).length;
+  var grade=got>=28?'إتقان نظريات ممتاز':got>=16?'فهم عملي قوي':got>=8?'بداية كويسة':'لسه في أول الطريق';
   var lifeScore=lifeScoreOf();
   var dom=dominantStyle();
   clearSave(true); /* a finished run does not resurrect from Continue */
@@ -1591,7 +1671,7 @@ function endGame(reason){
     +'<div><div class="lab">توازن حياتك (عائلة/صحة/طاقة/ضغط)</div><div class="val '+(lifeScore>=60?'up':lifeScore<38?'down':'warn')+'">'+lifeScore+' / 100</div></div>'
     +'<div><div class="lab">محفظتك الشخصية / خلط ذمم</div><div class="val">'+fmtK(personalTotal())+' · ×'+S.personal.comminglingCount+'</div></div>'
     +'</div>'
-    +'<div class="verdict">بطاقات نظريات إدارة الأعمال: <b>'+got+' / 12</b> — '+grade+'. '
+    +'<div class="verdict">بطاقات نظريات إدارة الأعمال: <b>'+got+' / '+_actTh.length+'</b> — '+grade+'. '
     +(reason==='completed'
       ?'أنهيت الموسم '+sn+' كاملًا وحضرت حكم مجلس يوم '+(sn*360)+'.'
       :'المسيرة وقفت في الموسم '+sn+' (يوم '+S.day+'). العب تاني وحاول تبني شركة تعيش من غيرك.')
@@ -1614,7 +1694,8 @@ function endGame(reason){
 function buildPlaytestReport(){
   if(!S) return '';
   var qp = ensureQuarterPlan();
-  var unlocked = Object.keys(S.theories||{}).filter(function(id){ return MVP_THEORIES.indexOf(id)>=0; });
+  var _actIds = activeTheoryList();
+  var unlocked = Object.keys(S.theories||{}).filter(function(id){ return _actIds.indexOf(id)>=0; });
   var status = S.over ? ('منتهية — ' + (S.endingId||'completed')) : (S.awaitingSeasonTransition ? ('ختام موسم ' + S.awaitingSeasonTransition) : ('جارية — ' + (S.life?S.life.phase:'work')));
   var comm = S.personal ? S.personal.comminglingCount : 0;
   var sn = S.seasonNumber || seasonOfDay(S.day);
@@ -1626,7 +1707,7 @@ function buildPlaytestReport(){
     'المؤشرات: سمعة ' + Math.round(S.rep) + ' | ثقة مجلس ' + Math.round(S.trust) + ' | معنويات ' + Math.round(S.morale) + ' | جودة ' + Math.round(S.quality) + ' | رضا ' + Math.round(S.sat) + ' | حصة ' + S.share.toFixed(1) + '%',
     'الحياة والحوكمة: توازن حياة ' + lifeScoreOf() + '/100 | احتراق ×' + (S.burnoutCount||0) + ' | خلط ذمم ×' + comm,
     'القرارات: قرارات محسومة ' + S.decisionsMade + ' | متجاهَلة ' + S.decisionsIgnored + ' | صمام طوارئ ' + (S.valveUses||0) + '/3 | جلسات مجلس ' + (qp?qp.boardReviewsCompleted:0) + ' | أهداف أرباع ' + S.goalsMet,
-    'النظريات المفتوحة (' + unlocked.length + '/12): ' + (unlocked.length ? unlocked.join(', ') : 'لا يوجد بعد')
+    'النظريات المفتوحة (' + unlocked.length + '/' + _actIds.length + '): ' + (unlocked.length ? unlocked.join(', ') : 'لا يوجد بعد')
   ].join('\n');
 }
 function copyPlaytestReport(){
@@ -2358,6 +2439,12 @@ function sanitizeState(st){
   if(!st.personaEventsSeen || typeof st.personaEventsSeen!=='object' || Array.isArray(st.personaEventsSeen)){
     st.personaEventsSeen={};
   }
+  if(!st.curriculum || typeof st.curriculum!=='object' || Array.isArray(st.curriculum)){
+    st.curriculum={seenTheories:{}, masteredTheories:{}, objectivesDone:{}, seenMasteryIds:{}};
+  }
+  ['seenTheories','masteredTheories','objectivesDone','seenMasteryIds'].forEach(function(k){
+    if(!st.curriculum[k] || typeof st.curriculum[k]!=='object' || Array.isArray(st.curriculum[k])) st.curriculum[k]={};
+  });
   if(!st.blueLine || typeof st.blueLine!=='object'){
     st.blueLine={seenIds:{}, stage:0, flags:{}, departedChars:{}, replacements:{}, arcLog:[], pendingConfrontation:null};
   }
@@ -2847,5 +2934,8 @@ window.resolvePromiseStatus = resolvePromiseStatus;
 window.resolveDuePromises = resolveDuePromises;
 window.pickBlueLineEvent = pickBlueLineEvent;
 window.pickBlueLineLifeMoment = pickBlueLineLifeMoment;
+window.ensureCurriculumState = ensureCurriculumState;
+window.recordCurriculumProgress = recordCurriculumProgress;
+window.pickMasteryEvent = pickMasteryEvent;
 
 
