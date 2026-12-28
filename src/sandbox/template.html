@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#141817" />
+  <title>إمبراطورية CEO — CEO Empire</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <!--__APP_STYLES__-->
+</head>
+<body>
+  <!-- Start Screen (100dvh, zero scroll) -->
+  <main id="startScreen" class="start-screen" aria-labelledby="brandTitle">
+    <div class="start-card">
+      <div class="brand-badge">نسخة R1 · خريطة القيادة الحرة</div>
+      <h1 id="brandTitle" class="brand-title">إمبراطورية <span class="brand-en" dir="ltr">CEO</span></h1>
+      <p class="start-sub">عمرك 25 سنة، أعزب، ومعك شركة مقاولات صغيرة وذمة مالية منفصلة. حرّك خريطتك بنفسك: سوق، مواقع، تفاوض، مقر ثانٍ، وأسبوع يتفاعل مع أفعالك.</p>
+      <div class="start-meta">
+        <span><b>12</b> أسبوعًا (ربع أول)</span>
+        <span><b>6</b> عقد خريطة</span>
+        <span><b>8</b> أفعال حرة</span>
+        <span><b>40</b> نظرية MBA</span>
+      </div>
+      <div class="start-actions">
+        <button type="button" id="startNewBtn" class="btn primary lg">ابدأ الإمبراطورية</button>
+        <button type="button" id="resumeBtn" class="btn ghost lg" hidden>استكمال الجولة المحفوظة</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Main Game Shell (100dvh grid: 48px HUD / 1fr 3D Map / 56px Command Bar) -->
+  <div id="game" class="game-shell" hidden>
+    <header id="topHud" class="top-hud" role="banner">
+      <div class="hud-item hud-week" id="hudWeek" aria-label="الأسبوع والعمر">
+        <strong id="hudWeekVal">أ1/12</strong>
+        <span class="hud-sub" id="hudAgeVal">25س</span>
+      </div>
+      <div class="hud-item hud-ap" id="hudAp" aria-label="نقاط الحركة">
+        <strong id="hudApVal">6/6</strong>
+        <span class="hud-sub">AP</span>
+      </div>
+      <div class="hud-item" id="hudEnergy" aria-label="الطاقة الشخصية">
+        <strong id="hudEnergyVal">85%</strong>
+        <span class="hud-sub">طاقة</span>
+      </div>
+      <div class="hud-item hud-company" id="hudCompany" aria-label="كاش الشركة">
+        <strong id="hudCompanyVal">120K</strong>
+        <span class="hud-sub">شركة</span>
+      </div>
+      <div class="hud-item hud-personal" id="hudPersonal" aria-label="الحساب الشخصي">
+        <strong id="hudPersonalVal">24K</strong>
+        <span class="hud-sub">شخصي</span>
+      </div>
+      <button type="button" id="openDrawerBtn" class="hud-drawer-btn" aria-label="دفتر الذمم والنظريات" title="دفتر الذمم والنظريات">
+        <span aria-hidden="true">📒</span>
+      </button>
+    </header>
+
+    <main id="mapStage" class="map-stage" aria-label="خريطة المدينة التفاعلية">
+      <h1 class="sr-only">إمبراطورية CEO — خريطة القيادة الحرة</h1>
+      <canvas id="world" aria-label="مشهد مدينة ثلاثي الأبعاد بست عقد تفاعلية"></canvas>
+      <div id="mapPins" class="map-pins" role="group" aria-label="عقد المدينة التفاعلية"></div>
+
+      <div id="mapStatusChip" class="map-status-chip" aria-live="polite">
+        اختر أي مبنى أو باب قيادة للتحرك
+      </div>
+
+      <div id="camControls" class="cam-controls" role="group" aria-label="تحكم الكاميرا">
+        <button type="button" id="camZoomIn" class="cam-btn" aria-label="تكبير الخريطة">+</button>
+        <button type="button" id="camZoomOut" class="cam-btn" aria-label="تصغير الخريطة">−</button>
+        <button type="button" id="camReset" class="cam-btn" aria-label="إرجاع المنظور العام">⌂</button>
+      </div>
+
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    </main>
+
+    <nav id="commandBar" class="command-bar" aria-label="شريط القيادة">
+      <!-- Populated dynamically with 5 persistent doors + End Turn button -->
+    </nav>
+  </div>
+
+  <!-- Node / Door Actions Dialog -->
+  <dialog id="actionDialog" class="sheet-dialog" closedby="any" aria-labelledby="actionDialogTitle">
+    <div class="sheet-head">
+      <div>
+        <span class="sheet-kicker" id="actionDialogKicker">عقدة المدينة</span>
+        <h2 id="actionDialogTitle">إجراءات</h2>
+      </div>
+      <button type="button" class="btn small ghost" data-close-dlg="actionDialog" aria-label="إغلاق">إغلاق</button>
+    </div>
+    <p id="actionDialogDesc" class="sheet-desc"></p>
+    <div id="actionDialogList" class="action-list"></div>
+  </dialog>
+
+  <!-- 3-Slider Interactive Negotiation Dialog -->
+  <dialog id="negotiateDialog" class="sheet-dialog" closedby="any" aria-labelledby="negTitle">
+    <div class="sheet-head">
+      <div>
+        <span class="sheet-kicker">مكتب العميل · 2 AP · 1K</span>
+        <h2 id="negTitle">تفاوض صفقة جديدة</h2>
+      </div>
+      <button type="button" class="btn small ghost" data-close-dlg="negotiateDialog" aria-label="إلغاء التفاوض">إلغاء</button>
+    </div>
+    <div class="slider-stack">
+      <div class="slider-row">
+        <div class="slider-label-row">
+          <label for="negPrice">قيمة العقد</label>
+          <output id="negPriceOut" for="negPrice">190K ج</output>
+        </div>
+        <input type="range" id="negPrice" min="140000" max="260000" step="10000" value="190000" aria-valuetext="190 ألف جنيه" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label-row">
+          <label for="negDeposit">الدفعة المقدمة</label>
+          <output id="negDepositOut" for="negDeposit">25%</output>
+        </div>
+        <input type="range" id="negDeposit" min="10" max="40" step="5" value="25" aria-valuetext="25 بالمئة" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label-row">
+          <label for="negCollect">مدة التحصيل</label>
+          <output id="negCollectOut" for="negCollect">2 أسابيع</output>
+        </div>
+        <input type="range" id="negCollect" min="1" max="4" step="1" value="2" aria-valuetext="أسبوعان" />
+      </div>
+    </div>
+    <div class="neg-preview" id="negPreview">
+      <div><span>قبول العميل</span><strong id="negProbVal">62%</strong></div>
+      <div><span>الدفعة الآن</span><strong id="negDepAmtVal">48K</strong></div>
+      <div><span>صافي الهامش</span><strong id="negMarginVal">29%</strong></div>
+    </div>
+    <p id="negRiskNote" class="neg-risk"></p>
+    <button type="button" id="negSubmitBtn" class="btn primary full">قدّم العرض وأغلق الصفقة</button>
+  </dialog>
+
+  <!-- Weekly Causal Report Dialog (<= 3 lines + MBA theory chips) -->
+  <dialog id="reportDialog" class="sheet-dialog" closedby="any" aria-labelledby="reportTitle">
+    <div class="sheet-head">
+      <div>
+        <span class="sheet-kicker" id="reportKicker">تقرير نهاية الأسبوع</span>
+        <h2 id="reportTitle">حصيلة الأسبوع 1</h2>
+      </div>
+      <button type="button" class="btn small ghost" data-close-dlg="reportDialog" aria-label="إغلاق التقرير">إغلاق</button>
+    </div>
+    <div id="reportLines" class="report-lines"></div>
+    <div class="report-stats" id="reportStats"></div>
+    <button type="button" id="reportNextBtn" class="btn primary full">متابعة للأسبوع التالي</button>
+  </dialog>
+
+  <!-- Rich 4-Part MBA Theory Card Dialog -->
+  <dialog id="theoryDialog" class="sheet-dialog" closedby="any" aria-labelledby="theoryTitle">
+    <div class="sheet-head">
+      <div>
+        <span class="sheet-kicker" id="theorySubj">إدارة أعمال</span>
+        <h2 id="theoryTitle">النظرية</h2>
+      </div>
+      <button type="button" class="btn small ghost" data-close-dlg="theoryDialog" aria-label="إغلاق البطاقة">إغلاق</button>
+    </div>
+    <p id="theoryDesc" class="sheet-desc"></p>
+    <div id="theoryRichGrid" class="theory-rich-grid"></div>
+    <button type="button" class="btn primary full" data-close-dlg="theoryDialog">رجوع للخريطة</button>
+  </dialog>
+
+  <!-- Ledger & 40-Theory Drawer Dialog -->
+  <dialog id="drawerDialog" class="sheet-dialog drawer-dialog" closedby="any" aria-labelledby="drawerTitle">
+    <div class="sheet-head">
+      <div>
+        <span class="sheet-kicker">فصل الذمة والمنهج</span>
+        <h2 id="drawerTitle">الدفتر والنظريات</h2>
+      </div>
+      <button type="button" class="btn small ghost" data-close-dlg="drawerDialog" aria-label="إغلاق الدفتر">إغلاق</button>
+    </div>
+    <div class="drawer-tabs" role="tablist" aria-label="تبويبات الدفتر">
+      <button type="button" role="tab" id="tabLedgerBtn" class="tab-btn active" aria-selected="true" aria-controls="panelLedger">دفتر الذمم</button>
+      <button type="button" role="tab" id="tabTheoriesBtn" class="tab-btn" aria-selected="false" aria-controls="panelTheories">النظريات (40)</button>
+    </div>
+    <div id="panelLedger" role="tabpanel" aria-labelledby="tabLedgerBtn" class="drawer-body" tabindex="0"></div>
+    <div id="panelTheories" role="tabpanel" aria-labelledby="tabTheoriesBtn" class="drawer-body" tabindex="0" hidden></div>
+  </dialog>
+
+  <!-- Quarter 1 End / Bankruptcy Dialog -->
+  <dialog id="quarterEndDialog" class="sheet-dialog" closedby="none" aria-labelledby="qeTitle">
+    <div class="sheet-head">
+      <div>
+        <span class="sheet-kicker" id="qeKicker">نهاية الربع الأول</span>
+        <h2 id="qeTitle">ملخص الجولة</h2>
+      </div>
+    </div>
+    <p id="qeSummary" class="sheet-desc"></p>
+    <div id="qeMetrics" class="qe-metrics"></div>
+    <div class="start-actions">
+      <button type="button" id="qeRestartBtn" class="btn primary full">ابدأ جولة جديدة</button>
+    </div>
+  </dialog>
+
+  <!--__APP_SCRIPTS__-->
+</body>
+</html>
