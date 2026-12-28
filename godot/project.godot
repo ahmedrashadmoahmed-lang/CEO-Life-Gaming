@@ -23,10 +23,15 @@ window/handheld/orientation=1
 
 locale/fallback="ar"
 
+[gui]
+
+theme/custom_font="res://assets/fonts/ReadexPro-Arabic.woff2"
+
 [rendering]
 
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 renderer/rendering_method.web="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 textures/canvas_textures/default_texture_filter=2
 environment/defaults/default_clear_color=Color(0.945, 0.918, 0.863, 1)

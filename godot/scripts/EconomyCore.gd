@@ -594,7 +594,7 @@ func inject_owner_equity(amount: int) -> Dictionary:
 func pay_dividend(amount: int) -> Dictionary:
 	## Domain-Expert Fix #5: Requires BOTH retained_earnings > 0 AND company_cash >= 150K
 	if company_cash < 150000:
-		return {"ok": false, "msg": "التوزيع يتطلب سيولة شركة ≥ 150K"}
+		return {"ok": false, "msg": "التوزيع يتطلب سيولة شركة >= 150K"}
 	if retained_earnings <= 0:
 		governance_violations += 1
 		_record_theory("agency")
@@ -607,7 +607,7 @@ func pay_dividend(amount: int) -> Dictionary:
 	personal_cash += amt
 	retained_earnings -= amt
 	stats["dividends_paid"] = int(stats["dividends_paid"]) + amt
-	post_ledger_entry("company", "dividend_out", -amt, "توزيع أرباح قانوني للمؤسس (≤30% أرباح)", -1, -1, false)
+	post_ledger_entry("company", "dividend_out", -amt, "توزيع أرباح قانوني للمؤسس (<=30% أرباح)", -1, -1, false)
 	post_ledger_entry("personal", "dividend_in", amt, "أرباح موزعة مستلمة", -1, -1, false)
 	_record_theory("agency")
 	_update_marriage_eligibility()

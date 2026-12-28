@@ -85,13 +85,38 @@ func _notification(what: int) -> void:
 			_hide_sheets()
 
 
-func _load_arabic_font() -> void:
-	var fpath := "res://assets/fonts/ReadexPro-Arabic.woff2"
+func _load_single_font(fpath: String) -> Font:
+	if ResourceLoader.exists(fpath):
+		var res := load(fpath)
+		if res is Font:
+			return res
 	if FileAccess.file_exists(fpath):
 		var ff := FontFile.new()
 		var err := ff.load_dynamic_font(fpath)
 		if err == OK:
-			custom_font = ff
+			return ff
+	return null
+
+
+func _load_arabic_font() -> void:
+	var ar_font := _load_single_font("res://assets/fonts/ReadexPro-Arabic.woff2")
+	var lat_font := _load_single_font("res://assets/fonts/ReadexPro-Latin.woff2")
+	if ar_font:
+		var fv := FontVariation.new()
+		fv.base_font = ar_font
+		var fbs: Array[Font] = []
+		if lat_font:
+			fbs.append(lat_font)
+		if ThemeDB.fallback_font:
+			fbs.append(ThemeDB.fallback_font)
+		fv.fallbacks = fbs
+		custom_font = fv
+	elif lat_font:
+		custom_font = lat_font
+	if custom_font:
+		var t := Theme.new()
+		t.default_font = custom_font
+		get_tree().root.theme = t
 
 
 func _make_style(bg: Color, border: Color = BORDER_WARM, radius: int = 12, bw: int = 1, pad: int = 10) -> StyleBoxFlat:
@@ -228,7 +253,7 @@ func _build_scene_tree() -> void:
 	btn_proj.pressed.connect(_open_projects_sheet)
 	dock_h.add_child(btn_proj)
 
-	var btn_end := _make_button("إنهاء الأسبوع ◀", PRIMARY_TEAL, Color.WHITE, 48, 12)
+	var btn_end := _make_button("إنهاء الأسبوع «", PRIMARY_TEAL, Color.WHITE, 48, 12)
 	btn_end.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_end.size_flags_stretch_ratio = 1.45
 	btn_end.pressed.connect(_on_end_week)
@@ -502,7 +527,7 @@ func _open_tile_inspector(tx: int, ty: int) -> void:
 		var notes := core.preview_adjacency(adj_target, maxi(1, int(t["level"])), tx, ty)
 		for n in notes:
 			var nl := Label.new()
-			nl.text = ("✓ " if n["good"] else "⚠ ") + str(n["text"])
+			nl.text = ("+ " if n["good"] else "! ") + str(n["text"])
 			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_style_label(nl, 12, GOOD_GREEN if n["good"] else BAD_RED)
 			vb.add_child(nl)
@@ -610,7 +635,7 @@ func _refresh_build_palette_bar() -> void:
 
 	if pending_build_tile.x >= 0 and active_build_id != "":
 		var chk := core.can_place_building(active_build_id, pending_build_tile.x, pending_build_tile.y)
-		var btn_ok := _make_button("تأكيد البناء ✓" if chk["ok"] else str(chk["reason"]), PRIMARY_TEAL if chk["ok"] else BAD_RED, Color.WHITE, 44, 13)
+		var btn_ok := _make_button("تأكيد البناء" if chk["ok"] else str(chk["reason"]), PRIMARY_TEAL if chk["ok"] else BAD_RED, Color.WHITE, 44, 13)
 		btn_ok.disabled = not chk["ok"]
 		btn_ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn_ok.pressed.connect(func():
@@ -788,7 +813,7 @@ func _open_weekly_report(res: Dictionary) -> void:
 		iv.add_child(txt)
 		var tid := str(item["theory_id"])
 		var th: Dictionary = core.theories_by_id.get(tid, {})
-		var chip := _make_button("★ نظرية: " + str(th.get("name", tid)) + " — اضغط للتفاصيل", AMBER_BG, AMBER_INK, 40, 12)
+		var chip := _make_button("• نظرية: " + str(th.get("name", tid)) + " — اضغط للتفاصيل", AMBER_BG, AMBER_INK, 40, 12)
 		chip.pressed.connect(func(): _open_theory_modal(tid))
 		iv.add_child(chip)
 
@@ -915,7 +940,7 @@ func _open_quarter_end() -> void:
 	quarter_dialog.add_child(vb)
 
 	var titles := {
-		"legendary": "قائد إمبراطورية استثنائي ★",
+		"legendary": "قائد إمبراطورية استثنائي",
 		"thriving": "نمو متوازن ومزدهر",
 		"stable": "شركة مستقرة",
 		"survived": "نجوت بهامش حرج",

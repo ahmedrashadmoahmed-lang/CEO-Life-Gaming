@@ -155,11 +155,14 @@ const gridData = {
 if (tiles.length !== 144) throw new Error(`Expected 144 tiles, got ${tiles.length}`);
 fs.writeFileSync(path.join(GODOT_DATA, 'grid_g1.json'), JSON.stringify(gridData, null, 2), 'utf8');
 
-// 3. Extract OFL Readex Pro Arabic woff2 font from fonts.css (check compatibility inside Godot 4)
+// 3. Extract OFL Readex Pro Arabic & Latin woff2 subsets from fonts.css
 const fontsCss = fs.readFileSync(path.join(ROOT, 'src/styles/fonts.css'), 'utf8');
-const match = fontsCss.match(/font-family:"Readex Pro"[\s\S]*?base64,([A-Za-z0-9+/=]+)/);
-if (match) {
-  fs.writeFileSync(path.join(GODOT_FONTS, 'ReadexPro-Arabic.woff2'), Buffer.from(match[1], 'base64'));
+const rpMatches = [...fontsCss.matchAll(/font-family:"Readex Pro"[\s\S]*?base64,([A-Za-z0-9+/=]+)/g)];
+if (rpMatches[0]) {
+  fs.writeFileSync(path.join(GODOT_FONTS, 'ReadexPro-Arabic.woff2'), Buffer.from(rpMatches[0][1], 'base64'));
+}
+if (rpMatches[1]) {
+  fs.writeFileSync(path.join(GODOT_FONTS, 'ReadexPro-Latin.woff2'), Buffer.from(rpMatches[1][1], 'base64'));
 }
 
 console.log('EXPORT_GODOT_DATA_OK=' + JSON.stringify({
@@ -167,5 +170,6 @@ console.log('EXPORT_GODOT_DATA_OK=' + JSON.stringify({
   objectives: (ctx.MBA_OBJECTIVES || []).length,
   tiles: tiles.length,
   counts,
-  woff2Extracted: !!match
+  woff2ArabicExtracted: !!rpMatches[0],
+  woff2LatinExtracted: !!rpMatches[1]
 }));
