@@ -1,0 +1,1633 @@
+{
+  "title_ar": "إمبراطورية CEO",
+  "title_en": "CEO Empire",
+  "version": "g1-godot4",
+  "width": 12,
+  "height": 12,
+  "weeks_in_quarter": 12,
+  "ap_per_week": 6,
+  "start_age": 25,
+  "start_company_cash": 265000,
+  "start_personal_cash": 25000,
+  "ceo_weekly_salary": 3000,
+  "personal_weekly_living": 1500,
+  "marriage_age_threshold": 30,
+  "marriage_cash_threshold": 150000,
+  "zone_prices": {
+    "A": 70000,
+    "B": 40000,
+    "C": 22000
+  },
+  "holding_fee_rate_quarter": 0.02,
+  "buildings": {
+    "hq": {
+      "name": "المقر الرئيسي",
+      "wallet": "company",
+      "costs": [
+        0,
+        45000,
+        100000
+      ],
+      "ap": [
+        0,
+        2,
+        3
+      ],
+      "build_weeks": [
+        0,
+        2,
+        3
+      ],
+      "opex": [
+        4000,
+        4200,
+        6800
+      ],
+      "max_sites": [
+        1,
+        2,
+        3
+      ],
+      "theory_id": "delegation"
+    },
+    "warehouse": {
+      "name": "مخزن خامات",
+      "wallet": "company",
+      "costs": [
+        32000,
+        42000,
+        85000
+      ],
+      "ap": [
+        1,
+        1,
+        2
+      ],
+      "build_weeks": [
+        1,
+        2,
+        2
+      ],
+      "opex": [
+        700,
+        1200,
+        1900
+      ],
+      "logistics_discount": [
+        0.03,
+        0.05,
+        0.07
+      ],
+      "range": [
+        3,
+        3,
+        4
+      ],
+      "theory_id": "jit"
+    },
+    "showroom": {
+      "name": "معرض أنظمة ومركز صيانة",
+      "wallet": "company",
+      "costs": [
+        48000,
+        68000,
+        120000
+      ],
+      "ap": [
+        2,
+        2,
+        3
+      ],
+      "build_weeks": [
+        2,
+        2,
+        3
+      ],
+      "opex": [
+        0,
+        0,
+        0
+      ],
+      "sla_weekly_net": [
+        2500,
+        3500,
+        4500
+      ],
+      "theory_id": "npv"
+    },
+    "sales_office": {
+      "name": "مكتب مبيعات",
+      "wallet": "company",
+      "costs": [
+        35000,
+        52000,
+        95000
+      ],
+      "ap": [
+        1,
+        2,
+        2
+      ],
+      "build_weeks": [
+        1,
+        2,
+        2
+      ],
+      "opex": [
+        1500,
+        2400,
+        3600
+      ],
+      "margin_bonus": [
+        0.04,
+        0.08,
+        0.12
+      ],
+      "theory_id": "4ps"
+    },
+    "apartment": {
+      "name": "شقة المؤسس",
+      "wallet": "personal",
+      "costs": [
+        0,
+        45000,
+        110000
+      ],
+      "ap": [
+        0,
+        1,
+        2
+      ],
+      "build_weeks": [
+        0,
+        1,
+        2
+      ],
+      "opex": [
+        1500,
+        2400,
+        3800
+      ],
+      "burnout_recovery": [
+        4,
+        8,
+        12
+      ],
+      "theory_id": "burnout"
+    }
+  },
+  "counts": {
+    "W": 6,
+    "A": 19,
+    "R": 30,
+    "C": 30,
+    "G": 10,
+    "S": 6,
+    "K": 8,
+    "B": 33,
+    "H": 1,
+    "P": 1
+  },
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "zone": "W",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "zone": "W",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "zone": "W",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 11,
+      "y": 0,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "zone": "W",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "zone": "W",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "zone": "W",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "zone": "G",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 11,
+      "y": 1,
+      "zone": "G",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "zone": "S",
+      "site_id": "S1",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 9,
+      "y": 2,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 10,
+      "y": 2,
+      "zone": "G",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 11,
+      "y": 2,
+      "zone": "G",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "zone": "K",
+      "site_id": "",
+      "owner": "rival",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "zone": "K",
+      "site_id": "",
+      "owner": "rival",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 9,
+      "y": 3,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 10,
+      "y": 3,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 11,
+      "y": 3,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "zone": "K",
+      "site_id": "",
+      "owner": "rival",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "zone": "K",
+      "site_id": "",
+      "owner": "rival",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "zone": "G",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "zone": "G",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "zone": "A",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 8,
+      "y": 4,
+      "zone": "S",
+      "site_id": "S3",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 9,
+      "y": 4,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 11,
+      "y": 4,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 0,
+      "y": 5,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 8,
+      "y": 5,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 9,
+      "y": 5,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 10,
+      "y": 5,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 11,
+      "y": 5,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 0,
+      "y": 6,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 1,
+      "y": 6,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 3,
+      "y": 6,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 4,
+      "y": 6,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 5,
+      "y": 6,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 6,
+      "y": 6,
+      "zone": "H",
+      "site_id": "",
+      "owner": "player",
+      "building": "hq",
+      "level": 1,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 7,
+      "y": 6,
+      "zone": "S",
+      "site_id": "S0",
+      "owner": "none",
+      "building": "site",
+      "level": 1,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "zone": "S",
+      "site_id": "S5",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 11,
+      "y": 6,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 1,
+      "y": 7,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "zone": "S",
+      "site_id": "S2",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 5,
+      "y": 7,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 6,
+      "y": 7,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 7,
+      "y": 7,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 8,
+      "y": 7,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 9,
+      "y": 7,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 10,
+      "y": 7,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 11,
+      "y": 7,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 0,
+      "y": 8,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 1,
+      "y": 8,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 3,
+      "y": 8,
+      "zone": "P",
+      "site_id": "",
+      "owner": "player",
+      "building": "apartment",
+      "level": 1,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 5,
+      "y": 8,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 9,
+      "y": 8,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 11,
+      "y": 8,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 0,
+      "y": 9,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 1,
+      "y": 9,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 2,
+      "y": 9,
+      "zone": "G",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 3,
+      "y": 9,
+      "zone": "G",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 4,
+      "y": 9,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 5,
+      "y": 9,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 6,
+      "y": 9,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 7,
+      "y": 9,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 8,
+      "y": 9,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 9,
+      "y": 9,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 10,
+      "y": 9,
+      "zone": "K",
+      "site_id": "",
+      "owner": "rival",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 11,
+      "y": 9,
+      "zone": "K",
+      "site_id": "",
+      "owner": "rival",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 0,
+      "y": 10,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 1,
+      "y": 10,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 2,
+      "y": 10,
+      "zone": "G",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 3,
+      "y": 10,
+      "zone": "G",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 4,
+      "y": 10,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 5,
+      "y": 10,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 6,
+      "y": 10,
+      "zone": "S",
+      "site_id": "S4",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 7,
+      "y": 10,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 8,
+      "y": 10,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 9,
+      "y": 10,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 10,
+      "y": 10,
+      "zone": "K",
+      "site_id": "",
+      "owner": "rival",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 11,
+      "y": 10,
+      "zone": "K",
+      "site_id": "",
+      "owner": "rival",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 0,
+      "y": 11,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 1,
+      "y": 11,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 2,
+      "y": 11,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 3,
+      "y": 11,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 4,
+      "y": 11,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 5,
+      "y": 11,
+      "zone": "R",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 6,
+      "y": 11,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 7,
+      "y": 11,
+      "zone": "B",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 8,
+      "y": 11,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 9,
+      "y": 11,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 10,
+      "y": 11,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    },
+    {
+      "x": 11,
+      "y": 11,
+      "zone": "C",
+      "site_id": "",
+      "owner": "none",
+      "building": "",
+      "level": 0,
+      "build_weeks_left": 0
+    }
+  ]
+}
