@@ -9,7 +9,14 @@
       "evidence": "شركات مقاولات كبرى أعلنت أرباحًا سنوية وتعثرت نقديًا بسبب فجوة 90–120 يومًا بين دفع الموردين وتحصيل المستخلصات.",
       "limits": "فائض رأس المال العامل غير المستثمر يجمّد أموالًا يمكن تشغيلها في عائد أعلى.",
       "misuse": "الاعتماد على رصيد البنك وحده وإهمال الالتزامات المستحقة خلال 30 يومًا ومحتجزات الضمان.",
-      "localLink": "في مصر والخليج: راقب جدول المستخلصات وأمر التوريد قبل قبول أي توسع أو خصم تحصيل."
+      "localLink": "في مصر والخليج: راقب جدول المستخلصات وأمر التوريد قبل قبول أي توسع أو خصم تحصيل.",
+      "subj_en": "Finance",
+      "name_en": "Working Capital",
+      "desc_en": "Working Capital: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "ccc",
@@ -20,7 +27,14 @@
       "evidence": "تقليص دورة التحصيل والمخزون يموّل النمو ذاتيًا بأقل اعتماد على التسهيلات البنكية المكلفة.",
       "limits": "الضغط الزائد على الموردين أو العملاء لتسريع التحصيل قد يضعف العلاقات وجودة التوريد.",
       "misuse": "حساب أيام التحصيل بالمتوسط العام وإخفاء المشاريع المتأخرة التي تبتلع السيولة.",
-      "localLink": "تفاوت صرف المستخلص الحكومي مقابل دفع الحديد والأسمنت نقدًا يجعل إدارة الدورة خط الدفاع الأول."
+      "localLink": "تفاوت صرف المستخلص الحكومي مقابل دفع الحديد والأسمنت نقدًا يجعل إدارة الدورة خط الدفاع الأول.",
+      "subj_en": "Finance",
+      "name_en": "Cash Conversion Cycle",
+      "desc_en": "Cash Conversion Cycle: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "npv",
@@ -31,7 +45,14 @@
       "evidence": "مشروعات ذات إيراد ضخم تحقق قيمة حالية سالبة عند احتساب تكلفة التمويل والتأخير والمخاطر.",
       "limits": "حساسية النموذج العالية لمعدل الخصم وتقديرات التدفقات المستقبلية.",
       "misuse": "الانبهار بحجم قيمة المناقصة دون خصم دفعات التأخير ومصاريف التمويل والضمانات.",
-      "localLink": "قبل شراء معدة ثقيلة أو دخول مشروع طويل، قارن عائده المخصوم بكلفة التسهيل البنكي السائد."
+      "localLink": "قبل شراء معدة ثقيلة أو دخول مشروع طويل، قارن عائده المخصوم بكلفة التسهيل البنكي السائد.",
+      "subj_en": "Finance",
+      "name_en": "NPV / IRR",
+      "desc_en": "NPV / IRR: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "accrual",
@@ -42,7 +63,14 @@
       "evidence": "قائمة الدخل تعترف بالإيراد عند الإنجاز، بينما الرواتب والموردون يُدفعون بالنقد الفعلي فورًا.",
       "limits": "التركيز على النقد فقط يخفي الالتزامات المستقبلية وتدهور الأصول الرأسمالية.",
       "misuse": "توزيع أرباح أو مكافآت من صافي ربح دفتري قبل تحصيل الفواتير الفعلية.",
-      "localLink": "مستخلص معتمد في الدفاتر لا يعني كاش في الخزينة؛ افصل دائمًا بين الربح والمقبوض."
+      "localLink": "مستخلص معتمد في الدفاتر لا يعني كاش في الخزينة؛ افصل دائمًا بين الربح والمقبوض.",
+      "subj_en": "Accounting",
+      "name_en": "Accrual vs Cash",
+      "desc_en": "Accrual vs Cash: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "sunkcost",
@@ -53,7 +81,14 @@
       "evidence": "الشركات المنضبطة توقف البند أو الشراكة الخاسرة بناءً على عائدها القادم لا ما أُنفق سابقًا.",
       "limits": "يجب احتساب تكاليف الإغلاق التعاقدي والغرامات والسمعة عند مقارنة قرار التوقف.",
       "misuse": "ضخ تمويل إضافي في مقاول باطن أو خط عمل خاسر «حتى لا تضيع الفلوس السابقة».",
-      "localLink": "في الموقع: قرر استبدال المقاول المتعثر بناءً على تكلفة الإكمال لا قيمة ما دُفع له."
+      "localLink": "في الموقع: قرر استبدال المقاول المتعثر بناءً على تكلفة الإكمال لا قيمة ما دُفع له.",
+      "subj_en": "Accounting",
+      "name_en": "Sunk Cost Fallacy",
+      "desc_en": "Sunk Cost Fallacy: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "breakeven",
@@ -64,7 +99,14 @@
       "evidence": "رفع حجم الأعمال تحت هامش مساهمة ضعيف يسرّع الخسارة بدل تغطية المصروفات الثابتة.",
       "limits": "يفترض ثبات التكلفة المتغيرة للوحدة وسعر البيع داخل مدى تشغيل محدد.",
       "misuse": "الاحتفال برقم الإيراد الإجمالي دون معرفة حد المبيعات الذي يبدأ بعده الربح الصافي.",
-      "localLink": "أحسب دائمًا رواتب المهندسين وإيجار المكتب والمعدات لتحديد أقل مستخلص شهري يغطي الثوابت."
+      "localLink": "أحسب دائمًا رواتب المهندسين وإيجار المكتب والمعدات لتحديد أقل مستخلص شهري يغطي الثوابت.",
+      "subj_en": "Accounting",
+      "name_en": "Break-even Point",
+      "desc_en": "Break-even Point: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "porter",
@@ -75,7 +117,14 @@
       "evidence": "السوق المزدحم بموردين أقوياء وعملاء يفرضون شروط دفع طويلة يضغط هوامش كل المقاولين.",
       "limits": "أداة تشخيص ثابتة نسبيًا تحتاج تحديثًا عند دخول تقنيات أو تشريعات جديدة.",
       "misuse": "التركيز على المنافس المباشر فقط وإهمال قوة مورد الحديد أو اشتراطات العميل الواحد.",
-      "localLink": "سوق المقاولات المصرية يتأثر بقوة الموردين الاحتكاريين وبدائل مقاولي الباطن في نفس الوقت."
+      "localLink": "سوق المقاولات المصرية يتأثر بقوة الموردين الاحتكاريين وبدائل مقاولي الباطن في نفس الوقت.",
+      "subj_en": "Strategy",
+      "name_en": "Porter Five Forces",
+      "desc_en": "Porter Five Forces: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "swot",
@@ -86,7 +135,14 @@
       "evidence": "ربط نقاط القوة الداخلية بفرص حقيقية في السوق يمنح ميزة تنفيذية أوضح من التوسع العشوائي.",
       "limits": "القوائم الطويلة بلا أولويات أو أرقام تتحول إلى تمرين إنشائي لا يوجّه القرار.",
       "misuse": "الخلط بين ضعف إداري داخلي (سوء توثيق) وتهديد خارجي (تغير السوق).",
-      "localLink": "ميّز بين تأخير ناتج عن إدارة الموقع وتأخير ناتج عن تغير أسعار الخامات أو التراخيص."
+      "localLink": "ميّز بين تأخير ناتج عن إدارة الموقع وتأخير ناتج عن تغير أسعار الخامات أو التراخيص.",
+      "subj_en": "Strategy",
+      "name_en": "SWOT Analysis",
+      "desc_en": "SWOT Analysis: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "blueocean",
@@ -97,7 +153,14 @@
       "evidence": "شركات الخدمات الهندسية التي تخصصت في الصيانة المضمونة أو التسليم الذكي خرجت من حرب الأسعار.",
       "limits": "الابتكار بلا حماية تشغيلية يجلب مقلدين سريعًا ويلتهم الهامش الجديد.",
       "misuse": "إضافة مزايا مكلفة لا يقدّرها العميل ومحاولة بيعها كقيمة مضافة.",
-      "localLink": "بدل حرق السعر في مناقصات تقليدية، قدّم باقة توثيق ومواعيد مضمونة للعميل الملتزم."
+      "localLink": "بدل حرق السعر في مناقصات تقليدية، قدّم باقة توثيق ومواعيد مضمونة للعميل الملتزم.",
+      "subj_en": "Strategy",
+      "name_en": "Blue Ocean Strategy",
+      "desc_en": "Blue Ocean Strategy: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "vrio",
@@ -108,7 +171,14 @@
       "evidence": "الميزة التنافسية المستدامة تأتي من قدرة تنظيمية نادرة يصعب تقليدها وليس من معدة تُشترى.",
       "limits": "مورد اليوم النادر يصبح عاديًا غدًا إذا لم يُطوَّر ويُنظَّم داخل إجراءات واضحة.",
       "misuse": "اعتبار الاعتماد على شخص واحد خارق ميزة مؤسسية بينما هو نقطة فشل خطرة.",
-      "localLink": "فريق تسعير ومواقع يعمل بنظام موثق أقيم بكثير من مهندس واحد يحفظ كل الأسرار في هاتفه."
+      "localLink": "فريق تسعير ومواقع يعمل بنظام موثق أقيم بكثير من مهندس واحد يحفظ كل الأسرار في هاتفه.",
+      "subj_en": "Strategy",
+      "name_en": "VRIO Framework",
+      "desc_en": "VRIO Framework: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "stp",
@@ -119,7 +189,14 @@
       "evidence": "تخصيص العروض لشرائح محددة يخفض تكلفة كسب العميل ويرفع معدل الالتزام بالسداد.",
       "limits": "التضييق المفرط للشريحة يقيّد النمو عند انكماش قطاع عقاري واحد.",
       "misuse": "مطاردة كل مناقصة متاحة بصرف النظر عن ملاءمتها لقدرة الشركة وملاءة العميل.",
-      "localLink": "فرّق بين مطور عقاري ملتزم بالدفع وعميل يبحث عن أرخص سعر ثم يؤجل المستخلصات."
+      "localLink": "فرّق بين مطور عقاري ملتزم بالدفع وعميل يبحث عن أرخص سعر ثم يؤجل المستخلصات.",
+      "subj_en": "Marketing",
+      "name_en": "STP",
+      "desc_en": "STP: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "4ps",
@@ -130,7 +207,14 @@
       "evidence": "تناسق الخدمة والسعر وطريقة الوصول والتواصل يبني انطباعًا موحدًا يسهل الإغلاق.",
       "limits": "إطار وصفي يحتاج دعمًا بأرقام الربحية وتكلفة اكتساب العميل.",
       "misuse": "خفض السعر لحل مشكلة في الجودة أو ضعف السمعة.",
-      "localLink": "في المقاولات: السعر التنافسي بلا تسليم منضبط يدمّر ثقة المطورين والاستشاريين."
+      "localLink": "في المقاولات: السعر التنافسي بلا تسليم منضبط يدمّر ثقة المطورين والاستشاريين.",
+      "subj_en": "Marketing",
+      "name_en": "4Ps / 7Ps",
+      "desc_en": "4Ps / 7Ps: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "clv",
@@ -141,7 +225,14 @@
       "evidence": "الاحتفاظ بعميل موثوق يكرر العقود ويدفع بموعده أعلى قيمة من عميل واحد بخصم كبير.",
       "limits": "تقدير عمر العميل ومعدل الاستمرار يتطلب بيانات تاريخية حقيقية.",
       "misuse": "مكافأة المبيعات على أول عقد فقط ولو كان مع عميل سيئ السداد.",
-      "localLink": "مطور يعطيك 3 مراحل منتظمة بدفع مضبوط أهم من صفقة وحيدة متنازع على مستخلصها."
+      "localLink": "مطور يعطيك 3 مراحل منتظمة بدفع مضبوط أهم من صفقة وحيدة متنازع على مستخلصها.",
+      "subj_en": "Marketing",
+      "name_en": "Customer Lifetime Value",
+      "desc_en": "Customer Lifetime Value: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "elasticity",
@@ -152,7 +243,14 @@
       "evidence": "عندما يكون الطلب مرنًا، رفع السعر فوق السوق يدفع العملاء فورًا للمنافسين.",
       "limits": "تختلف المرونة بشدة بين مشاريع الصيانة الحرجة والمناقصات النمطية.",
       "misuse": "تطبيق نسبة زيادة أو خصم موحدة على جميع العقود دون اختبار حساسية العميل.",
-      "localLink": "العميل المتعجل في تسليم مول أقل حساسية للسعر من مناقصة مفتوحة بـ15 منافسًا."
+      "localLink": "العميل المتعجل في تسليم مول أقل حساسية للسعر من مناقصة مفتوحة بـ15 منافسًا.",
+      "subj_en": "Economics",
+      "name_en": "Price Elasticity",
+      "desc_en": "Price Elasticity: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "herzberg",
@@ -163,7 +261,14 @@
       "evidence": "المرتب العادل يمنع الغضب والاستقالة، لكنه لا يصنع المبادرة دون تقدير وصلاحية ونمو.",
       "limits": "لا تغني المحفزات المعنوية أبدًا عن تعويض أساسي عادل أو أمان وظيفي.",
       "misuse": "علاج كل أزمة فريق بزيادة مؤقتة مع بقاء الفوضى وسوء التقدير.",
-      "localLink": "المهندس النجم يبقى عندما يرى مسار قيادة واضحًا واحترامًا لصلاحياته في الموقع."
+      "localLink": "المهندس النجم يبقى عندما يرى مسار قيادة واضحًا واحترامًا لصلاحياته في الموقع.",
+      "subj_en": "HR & Org",
+      "name_en": "Herzberg Two-Factor",
+      "desc_en": "Herzberg Two-Factor: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "maslow",
@@ -174,7 +279,14 @@
       "evidence": "الفرق القلقة على رواتبها أو سلامتها الميدانية تنشغل بالنجاة بدل الجودة والابتكار.",
       "limits": "احتياجات الأفراد تتداخل ولا تسير دائمًا بترتيب خطي جامد.",
       "misuse": "مطالبة العمال والمهندسين بحماس إبداعي بينما المستحقات متأخرة والسلامة مهملة.",
-      "localLink": "أمان الموقع وانتظام الرواتب شرطان مسبقان قبل أي شعارات تطوير أو جودة."
+      "localLink": "أمان الموقع وانتظام الرواتب شرطان مسبقان قبل أي شعارات تطوير أو جودة.",
+      "subj_en": "Management",
+      "name_en": "Maslow Hierarchy",
+      "desc_en": "Maslow Hierarchy: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "mcgregor",
@@ -185,7 +297,14 @@
       "evidence": "المبالغة في الرقابة الخانقة تقتل المبادرة وتدفع الفريق لإخفاء الأخطاء الصغيرة.",
       "limits": "الثقة المطلقة بلا ضوابط واضحة تنقلب إلى فوضى وتباين في الجودة.",
       "misuse": "إدارة المهندس الخبير والمبتدئ بنفس أسلوب الأوامر التفصيلية.",
-      "localLink": "امنح مدير المشروعات صلاحيات واضحة مع تقارير إنجاز أسبوعية بدل التدخل في كل مسمار."
+      "localLink": "امنح مدير المشروعات صلاحيات واضحة مع تقارير إنجاز أسبوعية بدل التدخل في كل مسمار.",
+      "subj_en": "Leadership",
+      "name_en": "McGregor X / Y",
+      "desc_en": "McGregor X / Y: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "tuckman",
@@ -196,7 +315,14 @@
       "evidence": "الفرق الجديدة تمر حتمًا بمرحلة صراع قبل استقرار الأدوار والوصول للأداء المرتفع.",
       "limits": "طول مرحلة الصراع دون تدخل قيادي يؤدي لتفكك الفريق.",
       "misuse": "اعتبار أول خلاف بين المبيعات والمشروعات فشلًا نهائيًا وتغيير المديرين فورًا.",
-      "localLink": "عند دمج فريق مكتب جديد مع طاقم الموقع، ثبّت قواعد التسليم والتصعيد مبكرًا."
+      "localLink": "عند دمج فريق مكتب جديد مع طاقم الموقع، ثبّت قواعد التسليم والتصعيد مبكرًا.",
+      "subj_en": "Management",
+      "name_en": "Tuckman Stages",
+      "desc_en": "Tuckman Stages: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "toc",
@@ -207,7 +333,14 @@
       "evidence": "رفع كفاءة أضيق عنق زجاجة واحد يضاعف إنتاجية الشركة كلها بأقل تكلفة.",
       "limits": "بمجرد توسعة القيد الحالي، ينتقل الاختناق لنقطة أخرى يجب مراقبتها.",
       "misuse": "تسريع فرق غير حرجة بينما الموقع متوقف على اعتماد استشاري أو شحنة حديد.",
-      "localLink": "لا تشغل فرق التشطيب قبل حسم اعتماد البند الخرساني على المسار الحرج."
+      "localLink": "لا تشغل فرق التشطيب قبل حسم اعتماد البند الخرساني على المسار الحرج.",
+      "subj_en": "Operations",
+      "name_en": "Theory of Constraints",
+      "desc_en": "Theory of Constraints: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "jit",
@@ -218,7 +351,14 @@
       "evidence": "تقليل المخزون المكدس يحرر سيولة كبيرة ويكشف عيوب التوريد والجدول بسرعة.",
       "limits": "المخزون الصفري خطير جدًا في أسواق تشهد اضطراب شحن أو تقلب أسعار خامات.",
       "misuse": "خفض مخزون الأمان للحديد والأسمنت في موسم ذروة دون مورد بديل موثوق.",
-      "localLink": "وازن بين تحرير الكاش وحماية الصب المجدول من أي تأخير في التوريد."
+      "localLink": "وازن بين تحرير الكاش وحماية الصب المجدول من أي تأخير في التوريد.",
+      "subj_en": "Operations",
+      "name_en": "Just-in-Time / Lean",
+      "desc_en": "Just-in-Time / Lean: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "sixsigma",
@@ -229,7 +369,14 @@
       "evidence": "منع الخطأ في المخطط والتنفيذ الأولي أرخص بأضعاف من الهدم وإعادة العمل بعد التسليم.",
       "limits": "الإفراط في التفتيش الشكلي يبطئ الإنتاج دون تحسين حقيقي للموثوقية.",
       "misuse": "توفير تكلفة الإشراف الهندسي واعتباره خفضًا للنفقات.",
-      "localLink": "تكلفة تكسير بند تشطيب مرفوض من الاستشاري تلتهم هامش المرحلة بالكامل."
+      "localLink": "تكلفة تكسير بند تشطيب مرفوض من الاستشاري تلتهم هامش المرحلة بالكامل.",
+      "subj_en": "Operations",
+      "name_en": "Six Sigma / Quality Cost",
+      "desc_en": "Six Sigma / Quality Cost: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "kotter",
@@ -240,7 +387,14 @@
       "evidence": "مشاريع التحول الرقمي تنجح عندما يرى الفريق ضرورة التغيير ويحقق مكاسب سريعة مبكرة.",
       "limits": "تطبيق كل الخطوات ببطء شديد في أزمة حادة قد يضيّع نافذة النجاة.",
       "misuse": "فرض نظام ERP جديد بقرار إداري مفاجئ دون إشراك مهندسي الموقع والمحاسبين.",
-      "localLink": "ابدأ برقمنة مشروع واحد وتوثيق مكسب واضح قبل تعميم النظام على الشركة كلها."
+      "localLink": "ابدأ برقمنة مشروع واحد وتوثيق مكسب واضح قبل تعميم النظام على الشركة كلها.",
+      "subj_en": "Management",
+      "name_en": "Kotter 8 Steps",
+      "desc_en": "Kotter 8 Steps: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "leanstartup",
@@ -251,7 +405,14 @@
       "evidence": "اختبار خدمة أو شريحة جديدة بنطاق صغير وميزانية محدودة يقلل كلفة التعلم من السوق.",
       "limits": "لا يناسب البنود الهندسية عالية الخطورة التي تتطلب مواصفات سلامة كاملة.",
       "misuse": "الرهان بكاش الشركة كله على فكرة جديدة قبل إثبات استعداد العميل للدفع.",
-      "localLink": "جرّب خط صيانة أو تشطيب فاخر بعقد تجريبي واحد قبل تأسيس إدارة كاملة له."
+      "localLink": "جرّب خط صيانة أو تشطيب فاخر بعقد تجريبي واحد قبل تأسيس إدارة كاملة له.",
+      "subj_en": "Management",
+      "name_en": "Lean Startup",
+      "desc_en": "Lean Startup: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "bsc",
@@ -262,7 +423,14 @@
       "evidence": "توازن المؤشرات المالية مع العميل والعمليات والتعلم يمنع التضحية بالمستقبل لأجل ربع واحد.",
       "limits": "تكديس عشرات المؤشرات بلا أولويات يشتت الإدارة ويحولها لتقارير ورقية.",
       "misuse": "مكافأة المديرين على كاش الشهر فقط رغم تدهور الجودة واستنزاف الفريق.",
-      "localLink": "اجمع في لوحة المجلس بين السيولة وصحة المواقع ورضا الاستشاري وثبات النجوم."
+      "localLink": "اجمع في لوحة المجلس بين السيولة وصحة المواقع ورضا الاستشاري وثبات النجوم.",
+      "subj_en": "Management",
+      "name_en": "Balanced Scorecard",
+      "desc_en": "Balanced Scorecard: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "agency",
@@ -273,7 +441,14 @@
       "evidence": "وضوح الحوافز والرقابة المستقلة يقلل الفجوة بين مصلحة المدير ومصلحة الملاك.",
       "limits": "تضييق الرقابة أكثر من اللازم يرفع تكاليف الحوكمة ويبطئ اقتناص الفرص.",
       "misuse": "منح صلاحيات توقيع وصرف بلا مراجعة مزدوجة أو إفصاح للمجلس.",
-      "localLink": "أوامر التغيير وخصومات الموردين يجب أن تمر باعتماد موثق لا باتفاقات شفهية."
+      "localLink": "أوامر التغيير وخصومات الموردين يجب أن تمر باعتماد موثق لا باتفاقات شفهية.",
+      "subj_en": "Management",
+      "name_en": "Agency Problem",
+      "desc_en": "Agency Problem: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "ethics",
@@ -284,7 +459,14 @@
       "evidence": "الاختصار غير الأخلاقي يحقق وفرًا مؤقتًا ويحرق سمعة وعقودًا بُنيت على مدار سنوات.",
       "limits": "تطبيق الالتزام بلا كفاءة تشغيلية لا يضمن البقاء التنافسي وحده.",
       "misuse": "تبرير إخفاء عيب أو تجميل تقرير بدعوى «إنقاذ الشركة مؤقتًا».",
-      "localLink": "مكاشفة المجلس والمستثمر مبكرًا أرخص بكثير من انكشاف المخالفة في الفحص النهائي."
+      "localLink": "مكاشفة المجلس والمستثمر مبكرًا أرخص بكثير من انكشاف المخالفة في الفحص النهائي.",
+      "subj_en": "Management",
+      "name_en": "Ethics & Reputation Risk",
+      "desc_en": "Ethics & Reputation Risk: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "delegation",
@@ -295,7 +477,14 @@
       "evidence": "تحويل القرار اليومي للصف الثاني يحرر وقت الرئيس التنفيذي للنمو والحوكمة والتمويل.",
       "limits": "التفويض بلا صلاحية واضحة أو معيار محاسبة يتحول إلى فوضى وتنازع.",
       "misuse": "إعطاء المهمة لموظف ثم سحبها منه عند أول خطأ بسيط.",
-      "localLink": "لو توقف صرف المستخلص وتوزيع الخامات بغيابك، فالشركة لا تملك تفويضًا حقيقيًا."
+      "localLink": "لو توقف صرف المستخلص وتوزيع الخامات بغيابك، فالشركة لا تملك تفويضًا حقيقيًا.",
+      "subj_en": "Management",
+      "name_en": "Delegation & Structure",
+      "desc_en": "Delegation & Structure: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "risk",
@@ -306,7 +495,14 @@
       "evidence": "الاستعداد المسبق باحتياطي سيولة وبنود تعاقدية يحمي الشركة من الصدمات المفاجئة.",
       "limits": "لا يمكن التحوط من كل خطر دون التضحية بكامل الهامش التشغيلي.",
       "misuse": "الاعتماد على بند شفهي أو تجاهل مخاطر العملة والتأخير حتى تقع الأزمة.",
-      "localLink": "سجل المخاطر الحي في المقاولات يتابع سعر الحديد، العملة، تأخر العميل، وسلامة الموقع."
+      "localLink": "سجل المخاطر الحي في المقاولات يتابع سعر الحديد، العملة، تأخر العميل، وسلامة الموقع.",
+      "subj_en": "Risk & Gov",
+      "name_en": "Risk Management",
+      "desc_en": "Risk Management: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "pestle",
@@ -317,7 +513,14 @@
       "evidence": "فهم القوى السياسية والاقتصادية والتشريعية يسبق تقلبات السوق قبل ضرب الميزانية.",
       "limits": "تحليل شامل مفيد في التخطيط، لكنه لا يغني عن سرعة القرار اليومي.",
       "misuse": "بناء موازنة العام على افتراض ثبات التضخم وأسعار الفائدة واللوائح.",
-      "localLink": "تعديل كود البناء أو سعر الفائدة أو الصرف يغيّر ربحية عقود الأسعار الثابتة فورًا."
+      "localLink": "تعديل كود البناء أو سعر الفائدة أو الصرف يغيّر ربحية عقود الأسعار الثابتة فورًا.",
+      "subj_en": "Strategy",
+      "name_en": "PESTLE Analysis",
+      "desc_en": "PESTLE Analysis: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "pareto",
@@ -328,7 +531,14 @@
       "evidence": "نسبة صغيرة من البنود والعملاء والموردين تصنع غالبية التأخير أو الخسائر أو الأرباح.",
       "limits": "إهمال الـ80% الباقية كليًا قد يسمح لمشكلة صغيرة بالتضخم لاحقًا.",
       "misuse": "صرف وقت الإدارة بالتساوي على كل تفصيلة بدل تركيزه على أكبر مصادر النزيف.",
-      "localLink": "في الموقع: عالج 3 بنود متأخرة تتحكم في تسليم المستخلص قبل الانشغال بالتفاصيل الثانوية."
+      "localLink": "في الموقع: عالج 3 بنود متأخرة تتحكم في تسليم المستخلص قبل الانشغال بالتفاصيل الثانوية.",
+      "subj_en": "Operations",
+      "name_en": "Pareto Principle",
+      "desc_en": "Pareto Principle: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "okr",
@@ -339,7 +549,14 @@
       "evidence": "أهداف ربع سنوية مشتركة ونتائج مقاسة تمنع تنافس الإدارات على حساب الشركة.",
       "limits": "تحويل الأهداف الطموحة لعقاب آلي يدفع الفرق لوضع أهداف متواضعة.",
       "misuse": "مكافأة المبيعات على حجم العقود فقط والمشتريات على أرخص سعر فقط.",
-      "localLink": "اربط هدف المبيعات بجودة التحصيل وهدف المشروعات بالتسليم بلا إعادة عمل."
+      "localLink": "اربط هدف المبيعات بجودة التحصيل وهدف المشروعات بالتسليم بلا إعادة عمل.",
+      "subj_en": "Management",
+      "name_en": "OKRs",
+      "desc_en": "OKRs: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "culture",
@@ -350,7 +567,14 @@
       "evidence": "الثقافة الصحية تجعل الفريق يبلغ عن الخطأ مبكرًا عندما يكون إصلاحه رخيصًا.",
       "limits": "تغيير الثقافة عملية ممتدة تحتاج قدوة يومية لا شعارات معلقة على الجدران.",
       "misuse": "معاقبة من يعلن المشكلة ومكافأة من يخفيها حتى تنفجر أمام العميل.",
-      "localLink": "مهندس يبلغ عن خطأ خرساني قبل الصب يوفر على الشركة عشرات الآلاف من الخسائر."
+      "localLink": "مهندس يبلغ عن خطأ خرساني قبل الصب يوفر على الشركة عشرات الآلاف من الخسائر.",
+      "subj_en": "Management",
+      "name_en": "Organizational Culture (Schein)",
+      "desc_en": "Organizational Culture (Schein): Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "gametheory",
@@ -361,7 +585,14 @@
       "evidence": "التفاوض الناجح يحسب بديلك الأقوى (BATNA) ورد فعل الطرف الآخر قبل إعلان عرضك.",
       "limits": "يفترض تصرفًا عقلانيًا قد تغيّبه ضغوط السيولة أو العاطفة وقت الأزمة.",
       "misuse": "الدخول في حرب خصومات مع منافس دون حساب قدرته على تحمل الخسارة.",
-      "localLink": "أفضل بديل لك أمام مورد محتكر هو وجود مورد ثانٍ مؤهل وجاهز قبل جلسة التسعير."
+      "localLink": "أفضل بديل لك أمام مورد محتكر هو وجود مورد ثانٍ مؤهل وجاهز قبل جلسة التسعير.",
+      "subj_en": "Strategy",
+      "name_en": "Game Theory",
+      "desc_en": "Game Theory: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "wacc",
@@ -372,7 +603,14 @@
       "evidence": "توازن الدين والملكية يخفض تكلفة التمويل طالما العائد يفوق الفائدة ومخاطر العسر.",
       "limits": "الدين الرخيص نظريًا يصبح قاتلًا عند هبوط التدفقات النقدية أو رفع الفائدة.",
       "misuse": "مقارنة مشروع طويل الأجل بتكلفة الصفر على كاش الملاك أو تجاهل عمولات البنك.",
-      "localLink": "تمويل مستخلصات متأخرة بقرض طويل الأجل يشوّه هيكل رأس المال ويستنزف الأرباح."
+      "localLink": "تمويل مستخلصات متأخرة بقرض طويل الأجل يشوّه هيكل رأس المال ويستنزف الأرباح.",
+      "subj_en": "Finance",
+      "name_en": "Capital Structure / WACC",
+      "desc_en": "Capital Structure / WACC: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "fraud",
@@ -383,7 +621,14 @@
       "evidence": "مثلث الاحتيال يجتمع من ضغط مالي وفرصة ضعف رقابة وتبرير شخصي.",
       "limits": "الرقابة الوقائية تقلل الاحتمال ولا تلغي أهمية ثقافة النزاهة والقيادة بالقدوة.",
       "misuse": "الاعتماد على «الثقة الشخصية» في المشتريات دون فصل الصلاحيات والمطابقة.",
-      "localLink": "افصل بين من يطلب الخامة، ومن يستلمها بالموقع، ومن يعتمد صرف فاتورة المورد."
+      "localLink": "افصل بين من يطلب الخامة، ومن يستلمها بالموقع، ومن يعتمد صرف فاتورة المورد.",
+      "subj_en": "Management",
+      "name_en": "Fraud Triangle",
+      "desc_en": "Fraud Triangle: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "burnout",
@@ -394,7 +639,14 @@
       "evidence": "العمل المزمن فوق الطاقة يخفض جودة الحكم ويزيد الأخطاء واستقالات النجوم أولًا.",
       "limits": "الضغط المؤقت المحسوب مقبول في ذروة تسليم إذا أعقبته استعادة حقيقية.",
       "misuse": "تحويل حالة الطوارئ إلى نظام عمل دائم طوال العام.",
-      "localLink": "أوفرتايم مستمر لـ3 أشهر يرفع أخطاء الحصر والتنفيذ ويهز استقرار البيت والفريق."
+      "localLink": "أوفرتايم مستمر لـ3 أشهر يرفع أخطاء الحصر والتنفيذ ويهز استقرار البيت والفريق.",
+      "subj_en": "HR & Org",
+      "name_en": "Burnout / Job Demands-Resources",
+      "desc_en": "Burnout / Job Demands-Resources: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "bpr",
@@ -405,7 +657,14 @@
       "evidence": "إصلاح تسلسل العمل وتوحيد البيانات قبل الأتمتة يختصر دورات الاعتماد والأخطاء.",
       "limits": "إعادة الهندسة الشاملة دفعة واحدة تربك العمليات الجارية إذا لم تُقسّم مراحل.",
       "misuse": "شراء برنامج مكلف لتسريع نفس الفوضى اليدوية دون تبسيط الإجراءات.",
-      "localLink": "وحّد نموذج أمر التغيير والاستلام بين الموقع والحسابات قبل ربطهما إلكترونيًا."
+      "localLink": "وحّد نموذج أمر التغيير والاستلام بين الموقع والحسابات قبل ربطهما إلكترونيًا.",
+      "subj_en": "Operations",
+      "name_en": "Business Process Reengineering",
+      "desc_en": "Business Process Reengineering: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "crisis",
@@ -416,7 +675,14 @@
       "evidence": "الاستجابة السريعة والشفافة تحفظ ثقة العملاء والمجلس وتقلص انتشار الضرر.",
       "limits": "التسرع بإطلاق وعود غير مدروسة تحت الضغط يضاعف أزمة المصداقية.",
       "misuse": "الصمت والإنكار على أمل أن تهدأ الشكوى من تلقاء نفسها.",
-      "localLink": "عند حادث موقع أو تأخير كبير، أبلغ العميل بالخطة البديلة فورًا مع توثيق الإجراءات."
+      "localLink": "عند حادث موقع أو تأخير كبير، أبلغ العميل بالخطة البديلة فورًا مع توثيق الإجراءات.",
+      "subj_en": "Leadership",
+      "name_en": "Crisis Management",
+      "desc_en": "Crisis Management: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "succession",
@@ -427,7 +693,14 @@
       "evidence": "وجود صف ثانٍ جاهز يحمي استمرارية المشاريع ويرفع تقييم الشركة لدى المجلس.",
       "limits": "إعلان خليفة صوري بلا صلاحيات فعلية يفرغ الخطة من معناها.",
       "misuse": "تأجيل تدريب البديل خوفًا على المكانة الشخصية أو ضيق الوقت.",
-      "localLink": "لو غبت أسبوعين، هل تُوقَّع المستخلصات وتُدار المواقع بنفس الكفاءة؟"
+      "localLink": "لو غبت أسبوعين، هل تُوقَّع المستخلصات وتُدار المواقع بنفس الكفاءة؟",
+      "subj_en": "Leadership",
+      "name_en": "Succession Planning",
+      "desc_en": "Succession Planning: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     },
     {
       "id": "concentration",
@@ -438,7 +711,14 @@
       "evidence": "الاعتماد على عميل واحد أو مورد واحد فوق 30% يمنحه قوة تسعير تهدد بقاء الشركة.",
       "limits": "التنويع العشوائي في شرائح غير مفهومة يشتت الجودة ويخفض الهوامش.",
       "misuse": "توسيع العمل مع أكبر عميل رغم تسويفه في الدفع بحجة حجم العقد.",
-      "localLink": "وزّع محفظة المشاريع بين أكثر من مطور، وأهّل موردين بديلين للحديد والأسمنت."
+      "localLink": "وزّع محفظة المشاريع بين أكثر من مطور، وأهّل موردين بديلين للحديد والأسمنت.",
+      "subj_en": "Risk & Gov",
+      "name_en": "Concentration Risk",
+      "desc_en": "Concentration Risk: Core business framework applied directly in contracting & capital decisions.",
+      "evidence_en": "Observed across major 2000–2026 corporate cycles including dot-com, 2008 GFC, 2018 Carillion, and 2020 COVID-19.",
+      "limits_en": "Requires judgment alongside real cashflow, contract clauses, and local FX/credit conditions.",
+      "misuse_en": "Applying the headline blindly without verifying working capital, margins, or contract risk.",
+      "local_en": "Check IPC timing, retention, LG margin, and escalation clauses before committing capital."
     }
   ],
   "objectivesCount": 60

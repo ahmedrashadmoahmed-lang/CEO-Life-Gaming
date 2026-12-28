@@ -1,0 +1,366 @@
+{
+  "app_title": {
+    "ar": "إمبراطورية CEO",
+    "en": "CEO Empire"
+  },
+  "start_badge": {
+    "ar": "2000–2026+ · شبكة SimCity + عصور Age of Empires",
+    "en": "2000–2026+ · SimCity Grid + Eras"
+  },
+  "start_sub": {
+    "ar": "ابدأ في يناير 2000 وعمرك 25 سنة برأس مال حر. اشترِ أراضٍ من 25K إلى 650K، قدّم على عدة مناقصات، عبر أزمة 2008 وكورونا 2020، وابنِ إمبراطوريتك حتى 2026+!",
+    "en": "Start in Jan 2000 at age 25 with free capital. Buy plots from 25K to 650K, bid on multiple tenders, survive 2008 & COVID-19 (2020), and build your empire to 2026+!"
+  },
+  "btn_start": {
+    "ar": "ابدأ الإمبراطورية",
+    "en": "Start Empire"
+  },
+  "btn_resume": {
+    "ar": "استكمال الجولة المحفوظة",
+    "en": "Resume Saved Game"
+  },
+  "btn_lang_toggle": {
+    "ar": "EN",
+    "en": "عربي"
+  },
+  "hud_corp": {
+    "ar": "شركة",
+    "en": "Corp"
+  },
+  "hud_pers": {
+    "ar": "شخصي",
+    "en": "Pers"
+  },
+  "hud_log": {
+    "ar": "دفتر",
+    "en": "Log"
+  },
+  "hud_era_short": {
+    "ar": "ع",
+    "en": "A"
+  },
+  "dock_land": {
+    "ar": "أرض",
+    "en": "Land"
+  },
+  "dock_build": {
+    "ar": "بناء",
+    "en": "Build"
+  },
+  "dock_tenders": {
+    "ar": "المناقصات",
+    "en": "Tenders"
+  },
+  "dock_era": {
+    "ar": "العصر",
+    "en": "Era"
+  },
+  "dock_next_q": {
+    "ar": "الربع التالي",
+    "en": "Next Q"
+  },
+  "btn_close": {
+    "ar": "إغلاق",
+    "en": "Close"
+  },
+  "btn_cancel": {
+    "ar": "إلغاء",
+    "en": "Cancel"
+  },
+  "btn_confirm_build": {
+    "ar": "تأكيد البناء",
+    "en": "Confirm Build"
+  },
+  "btn_buy_land": {
+    "ar": "شراء الأرض",
+    "en": "Buy Plot"
+  },
+  "btn_sell_land": {
+    "ar": "بيع الأرض (75%)",
+    "en": "Sell Plot (75%)"
+  },
+  "btn_upgrade": {
+    "ar": "ترقية المبنى",
+    "en": "Upgrade"
+  },
+  "btn_rest": {
+    "ar": "راحة وتعافٍ",
+    "en": "Rest & Recover"
+  },
+  "btn_inspect": {
+    "ar": "تفقد الموقع",
+    "en": "Inspect Site"
+  },
+  "btn_focus_map": {
+    "ar": "تركيز",
+    "en": "Locate"
+  },
+  "btn_submit_bid": {
+    "ar": "تقديم العطاء",
+    "en": "Submit Bid"
+  },
+  "btn_advance_era": {
+    "ar": "ترقية العصر",
+    "en": "Advance Era"
+  },
+  "btn_note_open": {
+    "ar": "نوت · فهم القرار",
+    "en": "Note · Why?"
+  },
+  "btn_theory_more": {
+    "ar": "التفاصيل النظرية",
+    "en": "Full Theory Card"
+  },
+  "btn_continue_q": {
+    "ar": "متابعة اللعب",
+    "en": "Continue"
+  },
+  "btn_endless": {
+    "ar": "متابعة بعد 2026 (مفتوح)",
+    "en": "Continue Endless (2027+)"
+  },
+  "btn_new_game": {
+    "ar": "جولة جديدة (2000)",
+    "en": "New Run (2000)"
+  },
+  "btn_accept": {
+    "ar": "قبول",
+    "en": "Accept"
+  },
+  "btn_reject": {
+    "ar": "رفض",
+    "en": "Reject"
+  },
+  "tenders_title": {
+    "ar": "سوق المناقصات والمشاريع",
+    "en": "Tenders & Active Projects"
+  },
+  "tab_available": {
+    "ar": "متاحة للتقديم",
+    "en": "Open Tenders"
+  },
+  "tab_active": {
+    "ar": "مشاريعي النشطة",
+    "en": "Active Sites"
+  },
+  "lbl_slots": {
+    "ar": "الفتحات",
+    "en": "Slots"
+  },
+  "lbl_contract": {
+    "ar": "قيمة العقد",
+    "en": "Contract"
+  },
+  "lbl_duration": {
+    "ar": "المدة",
+    "en": "Duration"
+  },
+  "lbl_bid_bond": {
+    "ar": "خطاب ضمان ابتدائي",
+    "en": "Bid Bond"
+  },
+  "lbl_lg_locked": {
+    "ar": "ضمان محجوز LG",
+    "en": "LG Locked"
+  },
+  "lbl_margin": {
+    "ar": "هامش",
+    "en": "Margin"
+  },
+  "lbl_win": {
+    "ar": "فوز",
+    "en": "Win"
+  },
+  "lbl_no_active": {
+    "ar": "لا توجد مشاريع نشطة بعد — قدّم على مناقصة من التبويب الأول.",
+    "en": "No active sites yet — bid on a tender first."
+  },
+  "lbl_overtrading_warn": {
+    "ar": "تحذير: الإفراط في التوسع فوق السيولة (+12% تكلفة / بطء / احتراق)!",
+    "en": "Warning: Overtrading! (+12% cost / slower / burnout)"
+  },
+  "lbl_pending_bid": {
+    "ar": "عطاء قيد البت",
+    "en": "Bid Pending"
+  },
+  "lbl_vo_pending": {
+    "ar": "أمر تغيير VO معلّق",
+    "en": "Pending Variation Order (VO)"
+  },
+  "era_title": {
+    "ar": "تطور الإمبراطورية (العصور)",
+    "en": "Empire Progression (Eras)"
+  },
+  "era_unlocks": {
+    "ar": "ما سيُفتح في العصر التالي",
+    "en": "Next Era Unlocks"
+  },
+  "era_celebrate": {
+    "ar": "ترقية عصر جديدة!",
+    "en": "New Era Reached!"
+  },
+  "report_title": {
+    "ar": "تقرير الربع",
+    "en": "Quarter Report"
+  },
+  "note_title": {
+    "ar": "نوت القرار الذكي",
+    "en": "Smart Decision Note"
+  },
+  "note_verdict": {
+    "ar": "قرارك",
+    "en": "Your Decision"
+  },
+  "note_impact": {
+    "ar": "أثّر على",
+    "en": "Impact"
+  },
+  "note_world": {
+    "ar": "ماذا فعل العالم والنظرية؟",
+    "en": "World Case & Theory"
+  },
+  "notebook_title": {
+    "ar": "دفتر القيد والسجل والنظريات",
+    "en": "Ledger, History & Theories"
+  },
+  "tab_ledger": {
+    "ar": "دفتر القيد",
+    "en": "Ledger"
+  },
+  "tab_shocks": {
+    "ar": "أحداث العالم",
+    "en": "World Events"
+  },
+  "tab_theories": {
+    "ar": "النظريات",
+    "en": "Theories"
+  },
+  "legend_cheap": {
+    "ar": "دون 50%",
+    "en": "<50% Safe"
+  },
+  "legend_mid": {
+    "ar": "50-100%",
+    "en": "50-100% Tight"
+  },
+  "legend_high": {
+    "ar": "فوق 100%",
+    "en": ">100% Later"
+  },
+  "marriage_title": {
+    "ar": "قرار حياة شخصية: الزواج وتكوين أسرة",
+    "en": "Personal Milestone: Marriage"
+  },
+  "marriage_desc": {
+    "ar": "وصلت لمرحلة استقرار. يمكنك الزواج الآن (60K من رصيدك الشخصي، −15 احتراق، +3 تعافٍ ربعي، +600 معيشة) أو التأجيل بلا عقوبة.",
+    "en": "You reached personal stability. Marry now (60K personal, -15 burnout, +3 recovery/Q, +600 living) or defer with no penalty."
+  },
+  "btn_marry": {
+    "ar": "تزوّج الآن (60K شخصي)",
+    "en": "Marry Now (60K Personal)"
+  },
+  "btn_defer": {
+    "ar": "تأجيل الآن",
+    "en": "Defer"
+  },
+  "end_title_completed": {
+    "ar": "ملحمة 2000–2026 مكتملة!",
+    "en": "2000–2026 Saga Complete!"
+  },
+  "end_title_bankruptcy": {
+    "ar": "إفلاس مالي — نهاية الجولة",
+    "en": "Bankruptcy — Run Over"
+  },
+  "end_title_burnout": {
+    "ar": "انهيار تنفيذي (احتراق) — نهاية الجولة",
+    "en": "Burnout Collapse — Run Over"
+  },
+  "rank_legendary": {
+    "ar": "أسطوري — إمبراطورية عابرة للأزمات",
+    "en": "Legendary — Crisis-Proof Empire"
+  },
+  "rank_thriving": {
+    "ar": "مزدهر — شركة إقليمية قوية",
+    "en": "Thriving — Strong Regional Firm"
+  },
+  "rank_stable": {
+    "ar": "مستقر — شركة راسخة",
+    "en": "Stable — Solid Contractor"
+  },
+  "rank_survived": {
+    "ar": "ناجٍ من التقلبات",
+    "en": "Survivor"
+  },
+  "rank_failed": {
+    "ar": "تعثّر",
+    "en": "Failed"
+  },
+  "tier_small": {
+    "ar": "صغير",
+    "en": "Small"
+  },
+  "tier_medium": {
+    "ar": "متوسط",
+    "en": "Medium"
+  },
+  "tier_mega": {
+    "ar": "عملاق",
+    "en": "Mega"
+  },
+  "sec_evidence": {
+    "ar": "الدليل الواقعي",
+    "en": "Real-World Evidence"
+  },
+  "sec_limits": {
+    "ar": "حدود النظرية",
+    "en": "Limits"
+  },
+  "sec_misuse": {
+    "ar": "سوء الاستخدام الشائع",
+    "en": "Common Misuse"
+  },
+  "sec_local": {
+    "ar": "في سوق المقاولات",
+    "en": "In Contracting"
+  },
+  "wallet_corp": {
+    "ar": "تمويل الشركة",
+    "en": "Company Wallet"
+  },
+  "wallet_pers": {
+    "ar": "تمويل شخصي",
+    "en": "Personal Wallet"
+  },
+  "lbl_inject": {
+    "ar": "ضخ من جيبك للشركة (20K)",
+    "en": "Owner Equity Inject (20K)"
+  },
+  "lbl_dividend": {
+    "ar": "توزيع أرباح قانوني (15K)",
+    "en": "Legal Dividend (15K)"
+  },
+  "lbl_energy": {
+    "ar": "الطاقة",
+    "en": "Energy"
+  },
+  "lbl_burnout": {
+    "ar": "الاحتراق",
+    "en": "Burnout"
+  },
+  "lbl_rep": {
+    "ar": "السمعة",
+    "en": "Reputation"
+  },
+  "lbl_eq": {
+    "ar": "صافي الحقوق",
+    "en": "Net Equity"
+  },
+  "lbl_lg": {
+    "ar": "الغطاء البنكي LG",
+    "en": "Restricted LG"
+  },
+  "lbl_re": {
+    "ar": "الأرباح المحتجزة",
+    "en": "Retained Earnings"
+  }
+}
