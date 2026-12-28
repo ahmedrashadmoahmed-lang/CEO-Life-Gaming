@@ -69,15 +69,51 @@ function toast(msg){
   toastTimer=setTimeout(function(){ t.classList.remove('show'); }, 3400);
 }
 
+var __autoDirectedKey = null;
 function setSpeed(v){
   speed=v;
-  var btns=document.querySelectorAll('.speeds button');
+  var cycleBtn=document.getElementById('speedCycleBtn');
+  if(cycleBtn){
+    cycleBtn.setAttribute('data-speed', String(v));
+    cycleBtn.classList.add('on');
+    cycleBtn.textContent = v===0 ? '⏸' : (v===6||v===20) ? '3×' : '1×';
+    cycleBtn.setAttribute('aria-label', v===0 ? '⏸ إيقاف مؤقت' : (v===6||v===20) ? '3× سرعة سريعة' : '1× سرعة عادية');
+  }
+  var btns=document.querySelectorAll('#settingsDialog .speeds button');
   for(var i=0;i<btns.length;i++) btns[i].classList.toggle('on', parseInt(btns[i].getAttribute('data-speed'),10)===v);
   if(timer){ clearInterval(timer); timer=null; }
   if(v>0 && S && !S.over){
     timer=setInterval(function(){
-      if(!S || S.over || S.scenario || modalOpen || sectorWalk) return;
-      if(S.life.phase==='work'){ advanceTime(v===1?.5:v===6?1.5:4); renderAll(); }
+      if(!S || S.over || S.awaitingSeasonTransition || S.scenario || modalOpen) return;
+      if(S.life.phase==='work'){
+        var boardDue = (typeof isBoardReviewDue === 'function') && isBoardReviewDue();
+        if(boardDue){
+          var bKey = S.day + '|board';
+          if(__autoDirectedKey !== bKey){
+            __autoDirectedKey = bKey;
+            if(!presentInSector('ceo')) { goSector('ceo', true); }
+          }
+          return; // wait without forcing speed=0
+        }
+        if(S.inbox && S.inbox.length){
+          var sorted = S.inbox.slice().sort(function(a,b){ return eventPriority(b) - eventPriority(a); });
+          var topKey = S.day + '|dec|' + sorted[0].id;
+          if(__autoDirectedKey !== topKey){
+            __autoDirectedKey = topKey;
+            var targetSec = sectorOfDept(sorted[0].dept);
+            if(!presentInSector(targetSec)){
+              goSector(targetSec, true);
+              return;
+            }
+          }
+          return; // decision awaits player; speed stays enabled and manual room picks are respected
+        }
+        __autoDirectedKey = null;
+        advanceTime(v===1?.5:v===6?1.5:3);
+        renderAll();
+      } else {
+        __autoDirectedKey = null;
+      }
     }, 1000);
   }
 }
@@ -144,6 +180,7 @@ var SFX = (function(){
 
 /* ============================ SETTINGS DIALOG & WIRING ============================ */
 renderSectors();
+renderPersonas();
 renderDiffs();
 renderJourney();
 renderRoadmap(true);
@@ -245,7 +282,16 @@ document.addEventListener('visibilitychange', function(){
 });
 window.addEventListener('pagehide', function(){ persistSave(true); });
 
-var speedBtns=document.querySelectorAll('.speeds button');
+var speedCycleBtn = document.getElementById('speedCycleBtn');
+if(speedCycleBtn){
+  speedCycleBtn.addEventListener('click', function(){
+    if(S && S.over) return;
+    var next = speed === 1 ? 6 : (speed === 6 || speed === 20) ? 0 : 1;
+    setSpeed(next);
+    SFX.click();
+  });
+}
+var speedBtns=document.querySelectorAll('#settingsDialog .speeds button');
 for(var i=0;i<speedBtns.length;i++){
   speedBtns[i].addEventListener('click', function(){
     if(S && S.over) return;
@@ -284,7 +330,7 @@ if(hapticsBtn) hapticsBtn.addEventListener('click', function(){
 /* Smart Skip (Week / Month): blocked during Day-14 scenario, stops on urgent crisis / board / critical liquidity */
 function runSmartSkip(days, label){
   closeSettings();
-  if(!S || S.over || modalOpen) return;
+  if(!S || S.over || S.awaitingSeasonTransition || modalOpen) return;
   if(S.scenario){
     SFX.warn();
     toast('كمّل خطوات اليوم 14 الأول ('+(S.scenario.step+1)+' من '+SCENARIO_STEPS.length+') قبل التخطي بالأيام.');
@@ -301,7 +347,7 @@ function runSmartSkip(days, label){
     if(newUrgent){ stopReason = 'توقف تلقائي: وصلت أزمة عاجلة مستنية قرارك.'; SFX.warn(); break; }
     if(liquiditySnapshot().needsEmergencyValve){ stopReason = 'توقف تلقائي: السيولة دخلت المنطقة الحرجة!'; SFX.warn(); break; }
   }
-  if(!S.over && S.day <= 360){ S.life.daysLived = S.day; snapshotDayStart(); enterPhase('morning'); }
+  if(!S.over && !S.awaitingSeasonTransition && !modalOpen){ S.life.daysLived = S.day; snapshotDayStart(); enterPhase('morning'); }
   renderAll();
   persistSave(true);
   if(stopReason) toast(stopReason + ' (عدّى '+ran+' يوم)');
@@ -313,8 +359,11 @@ function runSmartSkip(days, label){
 (function wireHudAndScroll(){
   var toggleBtn = document.getElementById('toggleHudBtn');
   var strip = document.getElementById('companyStrip');
-  var collapsed = false;
-  try { collapsed = localStorage.getItem('ten_years_ceo_hud_collapsed') === '1'; } catch(e){}
+  var collapsed = true;
+  try {
+    var saved = localStorage.getItem('ten_years_ceo_hud_collapsed');
+    if (saved === '0') collapsed = false;
+  } catch(e){}
   function applyCollapsed(){
     if(!strip || !toggleBtn) return;
     strip.classList.toggle('collapsed', collapsed);
@@ -336,18 +385,80 @@ function runSmartSkip(days, label){
       toastEl.classList.remove('show');
     });
   }
-  /* Auto-hide topbar while scrolling down so charts/tables underneath are never obscured */
-  var topbar = document.querySelector('.topbar');
-  var lastY = window.scrollY || 0;
-  window.addEventListener('scroll', function(){
-    if(!topbar) return;
-    var maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    var y = Math.max(0, Math.min(window.scrollY || 0, maxY));
-    if(Math.abs(y - lastY) < 6) return;
-    if(y > lastY && y > 96) topbar.classList.add('topbar-hidden');
-    else topbar.classList.remove('topbar-hidden');
-    lastY = y;
-  }, { passive: true });
+})();
+
+/* On-Demand Native <dialog> Bottom-Sheet Drawers (Slice 2 zero-scroll shell) */
+function openDrawerDialog(id, triggerBtn){
+  var dlg = document.getElementById(id);
+  if(!dlg) return;
+  closeAllDrawers();
+  if(typeof dlg.showModal === 'function'){
+    try{ dlg.showModal(); }catch(e){ dlg.setAttribute('open',''); }
+  } else {
+    dlg.setAttribute('open','');
+  }
+  if(triggerBtn) triggerBtn.setAttribute('aria-expanded', 'true');
+  if(typeof SFX!=='undefined') SFX.click();
+}
+function closeDrawerDialog(dlg){
+  if(!dlg) return;
+  var id = dlg.id;
+  if(dlg.open){
+    try{ dlg.close(); dlg.returnValue=''; }catch(e){ dlg.removeAttribute('open'); }
+  } else {
+    dlg.removeAttribute('open');
+  }
+  var triggers = document.querySelectorAll('[aria-controls="'+id+'"]');
+  for(var i=0;i<triggers.length;i++) triggers[i].setAttribute('aria-expanded', 'false');
+}
+function closeAllDrawers(){
+  var dlgs = document.querySelectorAll('dialog.drawer-dialog');
+  for(var i=0;i<dlgs.length;i++){
+    if(dlgs[i].open || dlgs[i].hasAttribute('open')) closeDrawerDialog(dlgs[i]);
+  }
+}
+(function wireDrawers(){
+  var triggers = document.querySelectorAll('[data-drawer]');
+  for(var i=0;i<triggers.length;i++){
+    triggers[i].addEventListener('click', function(){
+      var id = this.getAttribute('data-drawer');
+      openDrawerDialog(id, this);
+    });
+  }
+  var startInfoBtn = document.getElementById('startInfoBtn');
+  if(startInfoBtn) startInfoBtn.addEventListener('click', function(){ openDrawerDialog('startInfoDialog', this); });
+  var startSectorsBtn = document.getElementById('startSectorsBtn');
+  if(startSectorsBtn) startSectorsBtn.addEventListener('click', function(){ openDrawerDialog('startSectorsDialog', this); });
+  var personaCmpBtn = document.getElementById('personaCompareBtn');
+  if(personaCmpBtn) personaCmpBtn.addEventListener('click', function(){ openDrawerDialog('personaCompareDialog', this); });
+  var inspectBtn = document.getElementById('inspectMetricsBtn');
+  if(inspectBtn) inspectBtn.addEventListener('click', function(){ openDrawerDialog('inspectMetricsDialog', this); });
+  var inspectJumps = document.querySelectorAll('[data-open-drawer-from-inspect]');
+  for(var ij=0;ij<inspectJumps.length;ij++){
+    inspectJumps[ij].addEventListener('click', function(){
+      var targetId = this.getAttribute('data-open-drawer-from-inspect');
+      closeAllDrawers();
+      openDrawerDialog(targetId, document.querySelector('[data-drawer="'+targetId+'"]'));
+    });
+  }
+  var dlgs = document.querySelectorAll('dialog.drawer-dialog');
+  for(var j=0;j<dlgs.length;j++){
+    (function(dlg){
+      var closes = dlg.querySelectorAll('[data-close-drawer]');
+      for(var c=0;c<closes.length;c++) closes[c].addEventListener('click', function(){ closeDrawerDialog(dlg); });
+      dlg.addEventListener('cancel', function(e){
+        e.preventDefault();
+        closeDrawerDialog(dlg);
+      });
+      var pressedBackdrop = false;
+      var outside = function(e){
+        var r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dlg.addEventListener('pointerdown', function(e){ pressedBackdrop = outside(e); });
+      dlg.addEventListener('pointerup', function(e){ if(pressedBackdrop && outside(e)) closeDrawerDialog(dlg); });
+    })(dlgs[j]);
+  }
 })();
 document.getElementById('skipWeek').addEventListener('click', function(){ runSmartSkip(7, 'أسبوع'); });
 document.getElementById('skipMonth').addEventListener('click', function(){ runSmartSkip(30, 'شهر'); });
@@ -395,6 +506,11 @@ document.getElementById('importSaveFile').addEventListener('change', function(){
 window.__handleAppBack = function(){
   if(settingsDialog && settingsDialog.open){
     closeSettings();
+    return true;
+  }
+  var openDrawers = document.querySelectorAll('dialog.drawer-dialog[open]');
+  if(openDrawers.length){
+    closeAllDrawers();
     return true;
   }
   if(modalOpen){
