@@ -14,21 +14,29 @@ function loadBank() {
   const dataSrc = fs.readFileSync(path.join(ROOT, 'src/01-data.js'), 'utf8');
   const bankSrc = fs.readFileSync(path.join(ROOT, 'src/01c-blue-line-bank.js'), 'utf8');
   const personaSrc = fs.readFileSync(path.join(ROOT, 'src/01d-ceo-personas.js'), 'utf8');
+  const curSrc = fs.readFileSync(path.join(ROOT, 'src/01e-curriculum-mastery.js'), 'utf8');
   const ctx = { window: {}, console };
   vm.createContext(ctx);
   vm.runInContext(dataSrc, ctx);
   vm.runInContext(bankSrc, ctx);
   vm.runInContext(personaSrc, ctx);
+  vm.runInContext(curSrc, ctx);
   return {
     bankSrc,
     personaSrc,
+    curSrc,
     theories: ctx.THEORIES || [],
     decisions: ctx.DECISIONS || [],
     season2Decisions: ctx.SEASON2_DECISIONS || [],
+    foundingSeeds: ctx.FOUNDING_SEEDS || [],
     characters: ctx.BLUE_LINE_CHARACTERS || {},
     ceoPersonas: ctx.CEO_PERSONAS || [],
     personaProfiles: ctx.CEO_PERSONA_PROFILES || {},
     personaEvents: ctx.PERSONA_EVENTS || [],
+    activeTheories40: ctx.ACTIVE_THEORIES_40 || [],
+    richTheoryCards: ctx.RICH_THEORY_CARDS || {},
+    mbaObjectives: ctx.MBA_OBJECTIVES || [],
+    masteryEvents: ctx.CURRICULUM_MASTERY_EVENTS || [],
     bank: ctx.BLUE_LINE_BANK || { adminEvents: [], lifeEvents: [] }
   };
 }
@@ -61,8 +69,8 @@ export function validateBank(bankObj, meta) {
   if (admin.length !== 60) {
     errors.push(`COUNT_ADMIN: expected 60 admin events, got ${admin.length}`);
   }
-  if (life.length < 13) {
-    errors.push(`COUNT_LIFE: expected >= 13 life moments (extensible to 15), got ${life.length}`);
+  if (life.length !== 15) {
+    errors.push(`COUNT_LIFE: expected 15 life moments (Q1=3,Q2=4,Q3=4,Q4=4), got ${life.length}`);
   }
 
   // RNG prohibition in data file
@@ -263,6 +271,98 @@ export function validateBank(bankObj, meta) {
     }
   });
 
+  // Slice 4 Curriculum & Mastery Gate (40 active theories, 40+ rich cards, 60 objectives, 15 mastery events, 168 total)
+  if (meta.curSrc && RNG_RE.test(meta.curSrc)) {
+    errors.push('RNG_IN_CURRICULUM: src/01e-curriculum-mastery.js must contain zero RNG calls');
+  }
+  const active40 = Array.isArray(meta.activeTheories40) ? meta.activeTheories40 : [];
+  const richCards = meta.richTheoryCards || {};
+  const objectives = Array.isArray(meta.mbaObjectives) ? meta.mbaObjectives : [];
+  const mastery = Array.isArray(meta.masteryEvents) ? meta.masteryEvents : [];
+  const seeds = Array.isArray(meta.foundingSeeds) ? meta.foundingSeeds : [];
+  const validCourseSet = new Set(courses);
+
+  if (active40.length !== 40 || new Set(active40).size !== 40) {
+    errors.push(`ACTIVE_THEORIES_40: expected 40 unique active theories, got ${active40.length} (${new Set(active40).size} unique)`);
+  }
+  const referencedTheories = new Set([
+    ...admin.map(e => e.theoryId),
+    ...life.map(e => e.theoryId),
+    ...pEvents.map(e => e.theoryId),
+    ...mastery.map(e => e.theoryId),
+    ...decPool.map(e => e.theory),
+    ...s2Pool.map(e => e.theory)
+  ]);
+  for (const tid of active40) {
+    if (!validTheoryIds.has(tid)) errors.push(`BAD_ACTIVE_THEORY: ${tid}`);
+    const rc = richCards[tid];
+    if (!rc || !rc.evidence || !rc.limits || !rc.misuse || !rc.localLink) {
+      errors.push(`MISSING_RICH_CARD [${tid}]: requires evidence, limits, misuse, localLink`);
+    }
+    if (!referencedTheories.has(tid)) {
+      errors.push(`UNREFERENCED_ACTIVE_THEORY [${tid}]: no reachable event references it`);
+    }
+  }
+  if (objectives.length !== 60) {
+    errors.push(`OBJECTIVE_COUNT: expected 60 measurable objectives, got ${objectives.length}`);
+  }
+  const objIds = new Set();
+  const objByCourse = {};
+  for (const obj of objectives) {
+    if (!obj || !obj.id || objIds.has(obj.id)) {
+      errors.push(`BAD_OR_DUP_OBJECTIVE_ID: ${obj && obj.id}`);
+      continue;
+    }
+    objIds.add(obj.id);
+    if (!validCourseSet.has(obj.course)) errors.push(`BAD_OBJECTIVE_COURSE [${obj.id}]: ${obj.course}`);
+    objByCourse[obj.course] = (objByCourse[obj.course] || 0) + 1;
+    if (!validTheoryIds.has(obj.theoryId)) errors.push(`BAD_OBJECTIVE_THEORY [${obj.id}]: ${obj.theoryId}`);
+    if (!Array.isArray(obj.eventIds) || !obj.eventIds.length) errors.push(`MISSING_OBJECTIVE_EVENTS [${obj.id}]`);
+  }
+  for (const c of courses) {
+    if (objByCourse[c] !== 3) errors.push(`OBJECTIVE_COURSE_DIST [${c}]: expected 3, got ${objByCourse[c] || 0}`);
+  }
+  if (mastery.length !== 15) {
+    errors.push(`MASTERY_EVENT_COUNT: expected 15 mastery events, got ${mastery.length}`);
+  }
+  const mQuarters = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  for (const me of mastery) {
+    if (!me || !me.id || seenIds.has(me.id)) { errors.push(`DUP_OR_MISSING_MASTERY_ID: ${me && me.id}`); continue; }
+    seenIds.add(me.id);
+    if (mQuarters[me.quarter] != null) mQuarters[me.quarter]++;
+    else errors.push(`BAD_MASTERY_QUARTER [${me.id}]: ${me.quarter}`);
+    if (!validSpeakers.has(me.speakerId)) errors.push(`UNKNOWN_SPEAKER [${me.id}]: ${me.speakerId}`);
+    if (!validTheoryIds.has(me.theoryId)) errors.push(`BAD_THEORY_ID [${me.id}]: ${me.theoryId}`);
+    if (!me.theoryBadge || me.theoryBadge.length > 90) errors.push(`THEORY_LEN [${me.id}]: ${me.theoryBadge ? me.theoryBadge.length : 0}`);
+    if (!me.scene || me.scene.length > 160) errors.push(`SCENE_LEN [${me.id}]: ${me.scene ? me.scene.length : 0}`);
+    if (!me.objectiveId || !objIds.has(me.objectiveId)) errors.push(`BAD_MASTERY_OBJECTIVE [${me.id}]: ${me.objectiveId}`);
+    if (!Array.isArray(me.opts) || me.opts.length !== 3) errors.push(`OPT_COUNT [${me.id}]: expected 3`);
+    else {
+      let tf = 0;
+      me.opts.forEach((o, idx) => {
+        if (!o || !o.t || o.t.length > 85) errors.push(`OPT_LEN [${me.id}#${idx}]`);
+        if (!o.outcome || !o.later || !o.later.fx || !o.later.days) errors.push(`OPT_MISSING_LATER [${me.id}#${idx}]`);
+        if (o.outcome && o.chance == null && HEDGED_RE.test(o.outcome)) errors.push(`HEDGED_OUTCOME [${me.id}#${idx}]`);
+        const bal = optionBalanceScores(o.fx);
+        if (bal.pos <= 0 || bal.neg >= 0) { tf++; errors.push(`OPT_NO_TRADEOFF [${me.id}#${idx}]`); }
+      });
+      if (tf === 0) {
+        const sc = me.opts.map(o => optionBalanceScores(o.fx));
+        for (let i = 0; i < 3; i++) {
+          if ([0, 1, 2].filter(j => j !== i).every(j => sc[i].pos > sc[j].pos && sc[i].neg > sc[j].neg)) {
+            errors.push(`OPT_DOMINANT [${me.id}#${i}]`);
+          }
+        }
+      }
+    }
+    if (BANNED_DOMAIN_RE.test(JSON.stringify(me))) errors.push(`BANNED_DOMAIN [${me.id}]`);
+  }
+  const authoredTotal = admin.length + life.length + pEvents.length + mastery.length + decPool.length + s2Pool.length;
+  const totalReachable = authoredTotal + seeds.length;
+  if (totalReachable !== 168) {
+    errors.push(`TOTAL_EVENTS_168: expected 168 total reachable events (156 authored + 12 founding seeds), got ${totalReachable} (${authoredTotal} authored + ${seeds.length} seeds)`);
+  }
+
   return {
     ok: errors.length === 0,
     errors,
@@ -270,18 +370,63 @@ export function validateBank(bankObj, meta) {
       adminCount: admin.length,
       lifeCount: life.length,
       personaEventCount: pEvents.length,
+      masteryEventCount: mastery.length,
       legacyS1Count: decPool.length,
       legacyS2Count: s2Pool.length,
+      foundingSeedCount: seeds.length,
+      totalReachableEvents: totalReachable,
+      activeTheoryCount: active40.length,
+      objectiveCount: objectives.length,
       courseCount: courses.length,
       quarters: qCounts,
+      masteryQuarters: mQuarters,
       ceoPersonaCount: meta.ceoPersonas.length,
       characterCount: Object.keys(meta.characters).length
     }
   };
 }
 
+function writeCurriculumMatrix(loaded, summary) {
+  const byCourse = {};
+  for (const ev of loaded.bank.adminEvents) {
+    byCourse[ev.course] = byCourse[ev.course] || { admin: [], mastery: [], objectives: [], theories: new Set() };
+    byCourse[ev.course].admin.push(ev.id);
+    byCourse[ev.course].theories.add(ev.theoryId);
+  }
+  for (const me of loaded.masteryEvents) {
+    byCourse[me.course] = byCourse[me.course] || { admin: [], mastery: [], objectives: [], theories: new Set() };
+    byCourse[me.course].mastery.push(me.id);
+    byCourse[me.course].theories.add(me.theoryId);
+  }
+  for (const obj of loaded.mbaObjectives) {
+    byCourse[obj.course] = byCourse[obj.course] || { admin: [], mastery: [], objectives: [], theories: new Set() };
+    byCourse[obj.course].objectives.push(obj);
+    byCourse[obj.course].theories.add(obj.theoryId);
+  }
+  const tName = Object.fromEntries(loaded.theories.map(t => [t.id, t.name]));
+  const lines = [
+    '# مصفوفة المنهج الكاملة للموسم الأول — «عشر سنين CEO» (مولّدة آليًا)',
+    '',
+    `> **إجمالي المنهج المتحقق آليًا:** \`${summary.courseCount}\` مادة MBA · \`${summary.objectiveCount}\` هدف تعلم · \`${summary.activeTheoryCount}\` نظرية نشطة ببطاقات غنية · \`${summary.totalReachableEvents}\` حدثًا قابلًا للظهور (\`${summary.adminCount}\` إداري + \`${summary.lifeCount}\` حياة + \`${summary.personaEventCount}\` شخصيات + \`${summary.masteryEventCount}\` إعادة اختبار إتقان + \`${summary.legacyS1Count}\` S1 قديم + \`${summary.legacyS2Count}\` S2 + \`${summary.foundingSeedCount}\` تأسيسية).`,
+    '',
+    '| # | المادة (MBA Course) | أحداث الخط الأزرق | أحداث الإتقان | النظريات المرتبطة | الأهداف القابلة للقياس (3) |',
+    '| :-: | :--- | :--- | :--- | :--- | :--- |'
+  ];
+  let idx = 1;
+  for (const [course, data] of Object.entries(byCourse)) {
+    const ths = [...data.theories].map(id => tName[id] || id).join(' · ');
+    const objs = data.objectives.map(o => `${o.id} (${o.tier}): ${o.title}`).join('<br>');
+    lines.push(`| ${idx++} | **${course}** | ${data.admin.join(', ')} | ${data.mastery.join(', ') || '—'} | ${ths} | ${objs} |`);
+  }
+  lines.push('', '---', '', '*تم التوليد مباشرةً عبر `node scripts/validate-event-bank.mjs --write-matrix` من ملفات `src/` الفعلية.*');
+  const outPath = path.join(ROOT, 'docs', 'CURRICULUM_MATRIX.md');
+  fs.writeFileSync(outPath, lines.join('\n') + '\n', 'utf8');
+  console.log(`WROTE_CURRICULUM_MATRIX=${outPath}`);
+}
+
 function main() {
   const selfTest = process.argv.includes('--self-test');
+  const writeMatrix = process.argv.includes('--write-matrix');
   const loaded = loadBank();
 
   const res = validateBank(loaded.bank, loaded);
@@ -291,10 +436,11 @@ function main() {
     for (const err of res.errors) console.error('  - ' + err);
     process.exit(1);
   }
-  console.log('PASS: Clean Blue Line event bank passed all count, distribution, length, domain, tradeoff & CEO checks.');
+  console.log('PASS: Clean Blue Line event bank + Slice 4 curriculum passed all count, distribution, length, domain, tradeoff & CEO checks.');
+  if (writeMatrix) writeCurriculumMatrix(loaded, res.summary);
 
   if (selfTest) {
-    // Negative test: inject ONE violating event (wrong count + >160 scene + banned term)
+    // Negative test: inject ONE violating event (wrong count + >160 scene + banned term + hedged outcome + unreachable + missing rich card)
     const poisoned = JSON.parse(JSON.stringify(loaded.bank));
     poisoned.adminEvents.push({
       id: 'BAD-TEST-99',
@@ -311,7 +457,12 @@ function main() {
       aftermath: 'اختبار',
       ceoVariations: { heir: 'نص' }
     });
-    const poisonedMeta = { ...loaded, decisions: [...loaded.decisions, { title: 'قرار اختبار غير قابل للظهور', stages: [11, 12] }] };
+    const poisonedRich = { ...loaded.richTheoryCards, wc: null };
+    const poisonedMeta = {
+      ...loaded,
+      richTheoryCards: poisonedRich,
+      decisions: [...loaded.decisions, { title: 'قرار اختبار غير قابل للظهور', stages: [11, 12] }]
+    };
     const negRes = validateBank(poisoned, poisonedMeta);
     if (negRes.ok) {
       console.error('SELF_TEST_FAILED: validator erroneously passed a poisoned bank!');

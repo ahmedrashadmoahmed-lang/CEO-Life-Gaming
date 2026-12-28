@@ -298,6 +298,66 @@ test('Blue Line Phase 4: 4-quarter arc, promises, departed staff, owner capital 
   console.log('BLUE_LINE_LIFE=' + JSON.stringify(lifeMetrics));
   expect(lifeMetrics.scrollExcess).toBeLessThanOrEqual(0);
   expect(lifeMetrics.visibleChars).toBeLessThanOrEqual(850);
+  // Slice 4 Curriculum & Mastery Check (40 active theories, 60 objectives, 15 life, 15 mastery = 168 total)
+  const curDir = path.join(ROOT, 'test-results', 'curriculum');
+  fs.mkdirSync(curDir, { recursive: true });
+  const curMetrics = await page.evaluate(() => {
+    const mastEv = window.CURRICULUM_MASTERY_EVENTS[0];
+    const mockDec = {
+      id: 9901, blueLineId: mastEv.id, masteryId: mastEv.id, objectiveId: mastEv.objectiveId,
+      isMasteryRetest: true, theory: mastEv.theoryId, dept: mastEv.dept
+    };
+    window.recordCurriculumProgress(mockDec);
+    window.recordCurriculumProgress({ id: 9902, blueLineId: 'FIN-Q1-01', theory: 'wc', dept: 'fin' });
+    return {
+      active40: (window.ACTIVE_THEORIES_40 || []).length,
+      objectives60: (window.MBA_OBJECTIVES || []).length,
+      mastery15: (window.CURRICULUM_MASTERY_EVENTS || []).length,
+      life15: (window.BLUE_LINE_BANK.lifeEvents || []).length,
+      masteredCount: Object.keys(window.S.curriculum.masteredTheories || {}).length,
+      objectivesDoneCount: Object.keys(window.S.curriculum.objectivesDone || {}).length
+    };
+  });
+  console.log('SLICE4_CURRICULUM_CHECK=' + JSON.stringify(curMetrics));
+  expect(curMetrics.active40).toBe(40);
+  expect(curMetrics.objectives60).toBe(60);
+  expect(curMetrics.mastery15).toBe(15);
+  expect(curMetrics.life15).toBe(15);
+  expect(curMetrics.masteredCount).toBeGreaterThanOrEqual(1);
+  expect(curMetrics.objectivesDoneCount).toBeGreaterThanOrEqual(2);
+
+  // Open Journey Drawer -> verify 40 rendered theory cards -> Axe 0/0/0/0 -> click rich card
+  await page.locator('[data-drawer="journeyDrawer"]').click();
+  await page.waitForTimeout(300);
+  const renderedCards = await page.locator('#theories .theory').count();
+  expect(renderedCards, 'Journey drawer renders all 40 active theory cards').toBe(40);
+  const journeyAxe = summarizeAxe(await new AxeBuilder({ page }).analyze());
+  console.log(`SLICE4_JOURNEY_AXE=${JSON.stringify(journeyAxe.byImpact)} rules=${journeyAxe.rules}`);
+  expect(journeyAxe.byImpact.critical).toBe(0);
+  expect(journeyAxe.byImpact.serious).toBe(0);
+  expect(journeyAxe.byImpact.moderate).toBe(0);
+  await page.screenshot({ path: path.join(curDir, 'journey-40-theories-390x844.png') });
+
+  await page.locator('#theories button.theory.got').first().click();
+  await page.waitForTimeout(300);
+  const richTxt = await page.locator('#modalBox').innerText();
+  expect(richTxt).toContain('الدليل الواقعي');
+  expect(richTxt).toContain('حدود النظرية');
+  expect(richTxt).toContain('سوء الاستخدام الشائع');
+  expect(richTxt).toContain('في سوق المقاولات');
+  const richAxe = summarizeAxe(await new AxeBuilder({ page }).analyze());
+  console.log(`SLICE4_RICH_CARD_AXE=${JSON.stringify(richAxe.byImpact)} rules=${richAxe.rules}`);
+  expect(richAxe.byImpact.critical).toBe(0);
+  expect(richAxe.byImpact.serious).toBe(0);
+  expect(richAxe.byImpact.moderate).toBe(0);
+  await page.screenshot({ path: path.join(curDir, 'rich-theory-card-390x844.png') });
+  await page.locator('#modalOk').click();
+  await page.waitForTimeout(200);
+  if (await page.locator('#journeyDrawer[open]').isVisible()) {
+    await page.locator('#journeyDrawer [data-close-drawer]').click();
+    await page.waitForTimeout(200);
+  }
+
   expect(errors).toEqual([]);
   await context.close();
 });

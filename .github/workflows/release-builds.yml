@@ -35,6 +35,7 @@ jobs:
             test-results/blue-line
             test-results/camera-ui
             test-results/personas
+            test-results/curriculum
 
   build-android:
     name: Build Android App Bundle (API 36)
