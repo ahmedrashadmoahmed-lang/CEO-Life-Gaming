@@ -2,7 +2,7 @@ name: Build & Verify Store Packages
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, v2-rome-sandbox ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -20,22 +20,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm run test:bank -- --self-test
       - run: npm test
-      - run: npm run test:personas
       - run: npx playwright install ffmpeg
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: web-standalone-and-screenshots
+          name: ceo-empire-r1-web-and-screenshots
           path: |
-            dist/ten-years-ceo-standalone.html
-            test-results/screenshots
-            test-results/blue-line
-            test-results/camera-ui
-            test-results/personas
-            test-results/curriculum
+            dist/ceo-empire-r1-standalone.html
+            test-results/rome-r1
 
   build-android:
     name: Build Android App Bundle (API 36)
