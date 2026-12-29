@@ -142,30 +142,34 @@ const gridG2 = {
       theory_id: 'burnout'
     }
   },
-  // 6 multi-project contracts (realistic 10x scale: 1.2M -> 10.8M)
+  // 6 multi-project General Contractor turnkey contracts (realistic 10x scale: 1.2M -> 10.8M)
+  // Self-performed civil/structure/finishing; MEP & ELV (electric, HVAC, plumbing, fire, CCTV) subcontracted.
   tenders: [
     {
       id: 'S1', x: 6, y: 2, tier: 'small', min_era: 1, min_rep: 0, is_private: true,
-      sector: 'security',
-      phases: ['elv_systems', 'elv_systems'],
-      name_ar: 'تجهيز كاميرات وأمن مول النيل',
-      name_en: 'Nile Mall CCTV & Security',
+      sector: 'residential_turnkey',
+      mep_subcontract: true,
+      phases: ['structure', 'finishing'],
+      name_ar: 'عمارة سكنية (تسليم مفتاح) — المعادي',
+      name_en: 'Turnkey Residential Building — Maadi',
       v_ref: 1200000, duration_q: 2, ipc_count: 2, mob_ratio: 0.10,
       bid_bond_rate: 0.015, lg_rate: 0.08, bid_prep_cost: 0
     },
     {
       id: 'S2', x: 4, y: 7, tier: 'small', min_era: 1, min_rep: 0, is_private: true,
-      sector: 'fire',
-      phases: ['elv_systems', 'elv_systems'],
-      name_ar: 'شبكة إنذار مبكر — مجمع سكني',
-      name_en: 'Residential Fire-Alarm Network',
+      sector: 'commercial_turnkey',
+      mep_subcontract: true,
+      phases: ['equipment', 'structure'],
+      name_ar: 'مبنى إداري وتجاري — مدينة نصر',
+      name_en: 'Commercial Office Block — Nasr City',
       v_ref: 1800000, duration_q: 2, ipc_count: 2, mob_ratio: 0.10,
       bid_bond_rate: 0.015, lg_rate: 0.08, bid_prep_cost: 0
     },
     {
       id: 'S0', x: 7, y: 6, tier: 'medium', min_era: 1, min_rep: 0, is_private: false,
-      sector: 'elv',
-      phases: ['equipment', 'structure', 'elv_systems'],
+      sector: 'infrastructure',
+      mep_subcontract: true,
+      phases: ['equipment', 'structure', 'finishing'],
       name_ar: 'الخط الأزرق — المرحلة 1',
       name_en: 'Blue Line — Phase 1',
       v_ref: 3000000, duration_q: 3, ipc_count: 3, mob_ratio: 0.1167,
@@ -173,16 +177,18 @@ const gridG2 = {
     },
     {
       id: 'S3', x: 8, y: 4, tier: 'medium', min_era: 2, min_rep: 56, is_private: true,
-      sector: 'control',
-      phases: ['elv_systems', 'elv_systems', 'finishing'],
-      name_ar: 'محطة تحكم ومراقبة — مدينة الأعمال',
-      name_en: 'Business City Control Hub',
+      sector: 'admin_hq',
+      mep_subcontract: true,
+      phases: ['equipment', 'structure', 'finishing'],
+      name_ar: 'مركز أعمال ومكاتب — القاهرة الجديدة',
+      name_en: 'Business City Office Complex',
       v_ref: 4500000, duration_q: 4, ipc_count: 4, mob_ratio: 0.10,
       bid_bond_rate: 0.015, lg_rate: 0.08, bid_prep_cost: 10000
     },
     {
       id: 'S4', x: 6, y: 10, tier: 'mega', min_era: 3, min_rep: 68, is_private: false,
       sector: 'healthcare_smart',
+      mep_subcontract: true,
       phases: ['equipment', 'structure', 'finishing'],
       name_ar: 'مجمع طبي وإداري ذكي — التجمع',
       name_en: 'Smart Medical & Admin Complex',
@@ -192,9 +198,10 @@ const gridG2 = {
     {
       id: 'S5', x: 10, y: 6, tier: 'mega', min_era: 3, min_rep: 70, is_private: false,
       sector: 'datacenter',
-      phases: ['equipment', 'structure', 'elv_systems'],
-      name_ar: 'مركز بيانات وبنية تحتية ELV',
-      name_en: 'Data Center & Smart ELV Grid',
+      mep_subcontract: true,
+      phases: ['equipment', 'structure', 'finishing'],
+      name_ar: 'مركز بيانات ومبنى رئيسي — العاصمة',
+      name_en: 'Data Center Core & Shell Complex',
       v_ref: 10800000, duration_q: 6, ipc_count: 5, mob_ratio: 0.10,
       bid_bond_rate: 0.02, lg_rate: 0.08, bid_prep_cost: 25000
     }
@@ -568,7 +575,20 @@ const strings = {
   phase_elv_systems: { ar: 'كاميرات وكابلات (ELV)', en: 'CCTV & ELV Systems' },
   lbl_carryover: { ar: 'فائض مرحّل', en: 'Carry-over' },
   lbl_project_mats: { ar: 'خامات المشروع', en: 'Project Inputs' },
-  lbl_yard_summary: { ar: 'جرد المخزن (شامل المرحّل)', en: 'Yard Stock (incl. carry-over)' }
+  lbl_yard_summary: { ar: 'جرد المخزن (شامل المرحّل)', en: 'Yard Stock (incl. carry-over)' },
+  // M1.5: Clean Start Screen, Tender P&L transparency, In-Transit Cash & MEP/ELV Subcontractors
+  start_sub_clean: {
+    ar: 'من مقاول فئة 5 إلى إمبراطورية إنشاءات',
+    en: 'From Grade 5 Contractor to Construction Empire'
+  },
+  lbl_est_cost: { ar: 'التكلفة المتوقعة', en: 'Est. Cost' },
+  lbl_net_profit: { ar: 'صافي الربح', en: 'Net Profit' },
+  lbl_mep_sub: { ar: 'أعمال MEP/ELV (كهرباء، تكييف، سباكة، فاير، كاميرات): عبر مقاول باطن', en: 'MEP/ELV (Electric, HVAC, Plumbing, Fire, CCTV): Subcontracted' },
+  lbl_in_transit_cash: { ar: 'مستحقات تحت التحصيل (مستخلصات + محتجز)', en: 'In-Transit Cash (IPCs + Retention)' },
+  lbl_sub_title: { ar: 'مقاول الباطن (MEP / ELV)', en: 'MEP/ELV Subcontractor' },
+  sub_budget: { ar: 'اقتصادي −4%', en: 'Budget -4%' },
+  sub_standard: { ar: 'متوازن', en: 'Standard' },
+  sub_premium: { ar: 'فئة أولى +3%', en: 'Premium +3%' }
 };
 
 fs.writeFileSync(path.join(GODOT_DATA, 'strings_i18n.json'), JSON.stringify(strings, null, 2), 'utf8');

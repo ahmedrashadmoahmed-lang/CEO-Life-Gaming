@@ -427,7 +427,7 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	if tc_sup.sites.size() != 1 or str(tc_sup.sites[0]["id"]) != "S1":
 		errors.append("M1_G failed backup bid auto-cancel: sites=" + str(tc_sup.sites.size()))
 
-	# M1_H. Project-matched materials (S1 CCTV uses elv_systems, NOT rebar/paint) & carry-over leftover stock -> S2
+	# M1_H. General Contractor Turnkey S1/S2 use civil/structural/finishing phases & carry-over leftover stock -> S2
 	var pm = EconomyCoreScript.new()
 	pm.new_game(404)
 	pm.era = 2
@@ -437,20 +437,18 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	pm.get_tile(8, 6)["build_turns_left"] = 0
 	var s1_pm: Dictionary = pm._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 1200000, "v_ref": 1200000, "bid_bond": 0})
 	pm.sites = [s1_pm]
-	if pm.get_site_phase(s1_pm) != "elv_systems" or pm.phase_for_site_progress(s1_pm, 60) != "elv_systems":
-		errors.append("M1_H failed: S1 CCTV must require elv_systems in both phases, got " + pm.get_site_phase(s1_pm))
-	pm.buy_material("elv_systems", 3) # buy surplus ahead of project end
+	if pm.get_site_phase(s1_pm) != "structure" or pm.phase_for_site_progress(s1_pm, 60) != "finishing":
+		errors.append("M1_H failed: S1 turnkey must progress structure -> finishing, got " + pm.get_site_phase(s1_pm))
+	pm.buy_material("structure", 3) # buy surplus rebar/cement ahead of project end
 	pm.actions_this_turn = 1
 	pm.end_quarter()
-	if not pm.sites.is_empty():
-		pm.actions_this_turn = 1
-		pm.end_quarter()
-	if int(pm.inventory["elv_systems"]["qty"]) != 1:
-		errors.append("M1_H failed: expected 1 carry-over elv_systems unit left after S1, got " + str(pm.inventory["elv_systems"]["qty"]))
+	if int(pm.inventory["structure"]["qty"]) != 2:
+		errors.append("M1_H failed: expected 2 carry-over structure units left after S1 Q1, got " + str(pm.inventory["structure"]["qty"]))
 	var s2_pm: Dictionary = pm._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 1800000, "v_ref": 1800000, "bid_bond": 0})
+	s2_pm["phase"] = "structure"
 	pm.sites = [s2_pm]
-	if pm.get_site_phase(s2_pm) != "elv_systems" or not bool(pm.dispatch_to_site("S2", 1)["ok"]):
-		errors.append("M1_H failed: S2 Fire-Alarm should reuse carry-over elv_systems stock")
+	if not bool(pm.dispatch_to_site("S2", 1)["ok"]):
+		errors.append("M1_H failed: S2 commercial block should reuse carry-over structure stock")
 
 	print("PROCUREMENT_CHECKS_DONE p4=" + JSON.stringify(runs) + " m1_s0=" + str(v_g5) + "->" + str(v_g4) + "->" + str(v_g1) + " errors=" + str(errors.size() - n0))
 

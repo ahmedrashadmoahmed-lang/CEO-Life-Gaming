@@ -1765,12 +1765,50 @@ func _estimate_tender_cash_needed(td: Dictionary, v_ref_eff: int, bid_tier: Stri
 	var v_bid := int(round(float(v_ref_eff) * mult / 1000.0)) * 1000
 	var direct_tot := int(round(float(v_ref_eff) * 0.81))
 	var mob := int(round(float(direct_tot) * float(td.get("mob_ratio", 0.10))))
+	var rem_cost := maxi(0, direct_tot - mob)
+	var dur_q := maxi(1, int(td.get("duration_q", 2)))
+	var q_cost := int(round(float(rem_cost) / float(dur_q)))
 	var adv := int(round(float(v_bid) * 0.15))
 	var lg_total := int(round(float(v_bid) * float(td.get("lg_rate", 0.08))))
 	var prep := int(td.get("bid_prep_cost", 0))
 	var bid_bond := int(round(float(v_bid) * float(td.get("bid_bond_rate", 0.015))))
-	# Upfront liquidity peak: prep + bid bond + max(0, mob + lg_delta - advance)
-	return maxi(bid_bond + prep, prep + lg_total + mob - adv)
+	# Real working capital peak: upfront net cash (prep + LG + mob - advance) + execution quarters before IPC cash lands
+	var open_out := prep + lg_total + mob - adv
+	var q_before_cash := mini(dur_q, 1 + get_collect_delay())
+	var peak_wc := open_out + q_cost * q_before_cash
+	return maxi(bid_bond + prep, peak_wc)
+
+
+func get_tender_financial_summary(td: Dictionary, v_ref_eff: int, bid_tier: String = "balanced") -> Dictionary:
+	var strat: Dictionary = config.get("bid_strategies", {}).get(bid_tier, {})
+	var mult := float(strat.get("mult", 1.0))
+	var v_bid := int(round(float(v_ref_eff) * mult / 1000.0)) * 1000
+	var direct_cost := int(round(float(v_ref_eff) * 0.81))
+	var gross_profit := v_bid - direct_cost
+	var margin_pct := int(round((float(gross_profit) / float(maxi(1, v_bid))) * 100.0))
+	var peak_cash_needed := _estimate_tender_cash_needed(td, v_ref_eff, bid_tier)
+	var bid_bond := int(round(float(v_bid) * float(td.get("bid_bond_rate", 0.015))))
+	var advance := int(round(float(v_bid) * 0.15))
+	var retention := int(round(float(v_bid) * 0.10))
+	var lg_total := int(round(float(v_bid) * float(td.get("lg_rate", 0.08))))
+	return {
+		"v_bid": v_bid,
+		"direct_cost": direct_cost,
+		"gross_profit": gross_profit,
+		"margin_pct": margin_pct,
+		"peak_cash_needed": peak_cash_needed,
+		"bid_bond": bid_bond,
+		"advance": advance,
+		"retention": retention,
+		"lg_total": lg_total
+	}
+
+
+func get_pending_receivables_total() -> int:
+	var total := 0
+	for r in receivables:
+		total += int(r.get("amount", 0))
+	return total
 
 
 func get_current_objective() -> Dictionary:
@@ -1821,7 +1859,8 @@ func get_available_tenders() -> Array:
 		var busy := _is_site_busy(id)
 		var locked := ((era < min_era and cur_grade > unlock_g) or reputation < min_rep)
 		var v_ref_eff := get_effective_tender_value(td)
-		var cash_needed := _estimate_tender_cash_needed(td, v_ref_eff, "balanced")
+		var fin := get_tender_financial_summary(td, v_ref_eff, "balanced")
+		var cash_needed := int(fin["peak_cash_needed"])
 		var fit := "high"
 		if company_cash >= int(round(float(cash_needed) * 1.4)):
 			fit = "good"
@@ -1837,6 +1876,9 @@ func get_available_tenders() -> Array:
 			"min_rep": min_rep,
 			"unlock_grade": unlock_g,
 			"v_ref_eff": v_ref_eff,
+			"direct_cost": int(fin["direct_cost"]),
+			"gross_profit": int(fin["gross_profit"]),
+			"margin_pct": int(fin["margin_pct"]),
 			"cash_needed": cash_needed,
 			"fit": fit
 		})
@@ -1991,8 +2033,24 @@ func _create_site_from_award(bid: Dictionary) -> Dictionary:
 		"vo_value": 0,
 		"status": "active",
 		"phase": init_phase,
+		"subcontractor_tier": "standard",
 		"ld_total": 0
 	}
+
+
+func set_site_subcontractor(site_id: String, tier: String) -> Dictionary:
+	## Assign MEP/ELV Subcontractor package tier (electrical, HVAC, plumbing, fire, CCTV).
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
+	if not tier in ["budget", "standard", "premium"]:
+		return {"ok": false, "msg_ar": "فئة مقاول باطن غير صالحة", "msg_en": "Invalid subcontractor tier"}
+	for s in sites:
+		if str(s["id"]) == site_id:
+			s["subcontractor_tier"] = tier
+			var lbl_ar := "اقتصادي (−4% تكلفة · مخاطرة تأخير 10%)" if tier == "budget" else ("متوازن (سعر السوق · ضمان 10%)" if tier == "standard" else "فئة أولى (+3% تكلفة · +10% سرعة · +2 سمعة)")
+			var lbl_en := "Budget (-4% cost, 10% delay risk)" if tier == "budget" else ("Standard (Market, 10% retention)" if tier == "standard" else "Premium (+3% cost, +10% speed, +2 rep)")
+			return {"ok": true, "tier": tier, "msg_ar": "مقاول الباطن MEP لـ %s: %s" % [site_id, lbl_ar], "msg_en": "MEP Subcontractor for %s: %s" % [site_id, lbl_en]}
+	return {"ok": false, "msg_ar": "المشروع غير نشط", "msg_en": "Site not active"}
 
 
 func _issue_site_ipc(s: Dictionary, collect_delay: int, candidates: Array) -> void:
@@ -2428,9 +2486,11 @@ func end_quarter() -> Dictionary:
 		var material_budget := mini(q_cost_planned, u_req * get_base_price(phase_now))
 		var non_mat := q_cost_planned - material_budget
 		var shortage_ratio := 0.0
+		var sub_tier := str(s.get("subcontractor_tier", "standard"))
+		var sub_cost_m := 0.96 if sub_tier == "budget" else (1.03 if sub_tier == "premium" else 1.0)
 		if q_cost_planned > 0:
 			s["direct_cost_remaining"] = int(s["direct_cost_remaining"]) - q_cost_planned
-			var non_mat_actual := int(round(float(non_mat) * (1.0 - wh_disc) * labor_m * over_mul))
+			var non_mat_actual := int(round(float(non_mat) * (1.0 - wh_disc) * labor_m * over_mul * sub_cost_m))
 			if non_mat_actual > 0:
 				company_cash -= non_mat_actual
 				post_ledger_entry("company", "site_cost", -non_mat_actual, "عمالة وتنفيذ %s" % str(s["id"]), "Labour & execution %s" % str(s["id"]), int(s["x"]), int(s["y"]), true)
@@ -2499,6 +2559,10 @@ func end_quarter() -> Dictionary:
 			eff_prog_m *= 0.40
 		if shortage_ratio > 0.0:
 			eff_prog_m *= (1.0 - bottleneck * shortage_ratio) # TOC: the missing input throttles the whole site
+		if sub_tier == "premium":
+			eff_prog_m *= 1.10
+		elif sub_tier == "budget" and rng.randf() < 0.10:
+			eff_prog_m *= 0.90
 		var step := maxi(8, int(round(float(base_step) * eff_prog_m)))
 		s["progress"] = clampi(int(s["progress"]) + step, 0, 100)
 		s["phase"] = phase_for_site_progress(s, int(s["progress"]))
@@ -2556,7 +2620,8 @@ func end_quarter() -> Dictionary:
 			if str(s["tier"]) == "mega":
 				stats["mega_completed"] = int(stats["mega_completed"]) + 1
 			delivered_sla_clients += 1
-			reputation = clampi(reputation + (6 if str(s["tier"]) == "mega" else 4), 0, 100)
+			var sub_rep_bonus := 2 if str(s.get("subcontractor_tier", "standard")) == "premium" else 0
+			reputation = clampi(reputation + (6 if str(s["tier"]) == "mega" else 4) + sub_rep_bonus, 0, 100)
 			tender_cooldowns[sid] = 1
 			delivered_sites.push_front({"id": sid, "year": get_year(), "q": get_quarter(), "value": int(s["contract_value"])})
 			completed_landmarks[sid] = {"id": sid, "tier": str(s["tier"]), "count": int(completed_landmarks.get(sid, {}).get("count", 0)) + 1}
@@ -3023,6 +3088,8 @@ func load_from_dict(d: Dictionary) -> bool:
 				s["phases"] = td_f["phases"].duplicate()
 		if not s.has("phase") or not PROC_RES.has(str(s["phase"])):
 			s["phase"] = phase_for_site_progress(s, int(s.get("progress", 0)))
+		if not s.has("subcontractor_tier") or not str(s["subcontractor_tier"]) in ["budget", "standard", "premium"]:
+			s["subcontractor_tier"] = "standard"
 		var al = s.get("allocated", {})
 		if al is Dictionary and PROC_RES.has(str(al.get("res", ""))):
 			s["allocated"] = {"qty": clampi(int(al.get("qty", 0)), 0, 99), "cost": maxi(0, int(al.get("cost", 0))) * smul, "res": str(al.get("res", ""))}

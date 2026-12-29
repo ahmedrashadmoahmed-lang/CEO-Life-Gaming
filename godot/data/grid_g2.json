@@ -266,13 +266,14 @@
       "min_era": 1,
       "min_rep": 0,
       "is_private": true,
-      "sector": "security",
+      "sector": "residential_turnkey",
+      "mep_subcontract": true,
       "phases": [
-        "elv_systems",
-        "elv_systems"
+        "structure",
+        "finishing"
       ],
-      "name_ar": "تجهيز كاميرات وأمن مول النيل",
-      "name_en": "Nile Mall CCTV & Security",
+      "name_ar": "عمارة سكنية (تسليم مفتاح) — المعادي",
+      "name_en": "Turnkey Residential Building — Maadi",
       "v_ref": 1200000,
       "duration_q": 2,
       "ipc_count": 2,
@@ -289,13 +290,14 @@
       "min_era": 1,
       "min_rep": 0,
       "is_private": true,
-      "sector": "fire",
+      "sector": "commercial_turnkey",
+      "mep_subcontract": true,
       "phases": [
-        "elv_systems",
-        "elv_systems"
+        "equipment",
+        "structure"
       ],
-      "name_ar": "شبكة إنذار مبكر — مجمع سكني",
-      "name_en": "Residential Fire-Alarm Network",
+      "name_ar": "مبنى إداري وتجاري — مدينة نصر",
+      "name_en": "Commercial Office Block — Nasr City",
       "v_ref": 1800000,
       "duration_q": 2,
       "ipc_count": 2,
@@ -312,11 +314,12 @@
       "min_era": 1,
       "min_rep": 0,
       "is_private": false,
-      "sector": "elv",
+      "sector": "infrastructure",
+      "mep_subcontract": true,
       "phases": [
         "equipment",
         "structure",
-        "elv_systems"
+        "finishing"
       ],
       "name_ar": "الخط الأزرق — المرحلة 1",
       "name_en": "Blue Line — Phase 1",
@@ -336,14 +339,15 @@
       "min_era": 2,
       "min_rep": 56,
       "is_private": true,
-      "sector": "control",
+      "sector": "admin_hq",
+      "mep_subcontract": true,
       "phases": [
-        "elv_systems",
-        "elv_systems",
+        "equipment",
+        "structure",
         "finishing"
       ],
-      "name_ar": "محطة تحكم ومراقبة — مدينة الأعمال",
-      "name_en": "Business City Control Hub",
+      "name_ar": "مركز أعمال ومكاتب — القاهرة الجديدة",
+      "name_en": "Business City Office Complex",
       "v_ref": 4500000,
       "duration_q": 4,
       "ipc_count": 4,
@@ -361,6 +365,7 @@
       "min_rep": 68,
       "is_private": false,
       "sector": "healthcare_smart",
+      "mep_subcontract": true,
       "phases": [
         "equipment",
         "structure",
@@ -385,13 +390,14 @@
       "min_rep": 70,
       "is_private": false,
       "sector": "datacenter",
+      "mep_subcontract": true,
       "phases": [
         "equipment",
         "structure",
-        "elv_systems"
+        "finishing"
       ],
-      "name_ar": "مركز بيانات وبنية تحتية ELV",
-      "name_en": "Data Center & Smart ELV Grid",
+      "name_ar": "مركز بيانات ومبنى رئيسي — العاصمة",
+      "name_en": "Data Center Core & Shell Complex",
       "v_ref": 10800000,
       "duration_q": 6,
       "ipc_count": 5,

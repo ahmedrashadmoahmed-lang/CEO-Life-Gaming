@@ -678,5 +678,41 @@
   "lbl_yard_summary": {
     "ar": "جرد المخزن (شامل المرحّل)",
     "en": "Yard Stock (incl. carry-over)"
+  },
+  "start_sub_clean": {
+    "ar": "من مقاول فئة 5 إلى إمبراطورية إنشاءات",
+    "en": "From Grade 5 Contractor to Construction Empire"
+  },
+  "lbl_est_cost": {
+    "ar": "التكلفة المتوقعة",
+    "en": "Est. Cost"
+  },
+  "lbl_net_profit": {
+    "ar": "صافي الربح",
+    "en": "Net Profit"
+  },
+  "lbl_mep_sub": {
+    "ar": "أعمال MEP/ELV (كهرباء، تكييف، سباكة، فاير، كاميرات): عبر مقاول باطن",
+    "en": "MEP/ELV (Electric, HVAC, Plumbing, Fire, CCTV): Subcontracted"
+  },
+  "lbl_in_transit_cash": {
+    "ar": "مستحقات تحت التحصيل (مستخلصات + محتجز)",
+    "en": "In-Transit Cash (IPCs + Retention)"
+  },
+  "lbl_sub_title": {
+    "ar": "مقاول الباطن (MEP / ELV)",
+    "en": "MEP/ELV Subcontractor"
+  },
+  "sub_budget": {
+    "ar": "اقتصادي −4%",
+    "en": "Budget -4%"
+  },
+  "sub_standard": {
+    "ar": "متوازن",
+    "en": "Standard"
+  },
+  "sub_premium": {
+    "ar": "فئة أولى +3%",
+    "en": "Premium +3%"
   }
 }

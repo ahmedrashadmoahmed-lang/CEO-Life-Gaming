@@ -630,21 +630,21 @@ func _rebuild_start_overlay() -> void:
 	root_v.add_theme_constant_override("separation", 10)
 	outer_m.add_child(root_v)
 
-	# Floating top bar: Brand Era pill + crisp AR/EN switch
+	var is_desktop := get_viewport().get_visible_rect().size.x >= 900
+
+	# Clean floating top bar: ONLY crisp AR/EN toggle (no jargon/feature pills on title screen)
 	var top_row := HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 8)
 	root_v.add_child(top_row)
 
-	var badge := Label.new()
-	badge.text = "2000–2026+ · CEO EMPIRE" if not i18n.is_rtl() else "2000–2026+ · إمبراطورية المقاولات"
-	badge.add_theme_stylebox_override("normal", _make_style(Color(0.06, 0.09, 0.16, 0.72), Color("#F59E0B"), 999, 1, 8))
-	_style_label(badge, 12, Color("#FDE68A"), HORIZONTAL_ALIGNMENT_CENTER)
-	badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(badge)
+	var top_spacer := Control.new()
+	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_row.add_child(top_spacer)
 
-	var lbtn := _make_button(i18n.t("btn_lang_toggle"), Color(0.06, 0.09, 0.16, 0.78), Color("#F8FAFC"), 44, 12)
-	lbtn.add_theme_stylebox_override("normal", _make_style(Color(0.06, 0.09, 0.16, 0.78), Color("#94A3B8"), 10, 1, 4))
-	lbtn.custom_minimum_size = Vector2(58, 44)
+	var lbtn := _make_button(i18n.t("btn_lang_toggle"), Color(0.06, 0.09, 0.16, 0.80), Color("#F8FAFC"), 44, 14)
+	lbtn.add_theme_stylebox_override("normal", _make_style(Color(0.06, 0.09, 0.16, 0.80), Color("#94A3B8"), 10, 1, 6))
+	lbtn.custom_minimum_size = Vector2(68, 44)
 	lbtn.pressed.connect(_on_toggle_lang)
 	top_row.add_child(lbtn)
 
@@ -654,49 +654,33 @@ func _rebuild_start_overlay() -> void:
 	sky_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_v.add_child(sky_spacer)
 
-	# Lower Hero Title Block
+	# Clean AAA Lower Hero Title Block: large bold title + single crisp line + big CTAs
 	var hero_center := CenterContainer.new()
 	root_v.add_child(hero_center)
 
 	var hero_v := VBoxContainer.new()
-	hero_v.custom_minimum_size = Vector2(344, 0)
-	hero_v.add_theme_constant_override("separation", 10)
+	hero_v.custom_minimum_size = Vector2(460 if is_desktop else 350, 0)
+	hero_v.add_theme_constant_override("separation", 14)
 	hero_center.add_child(hero_v)
-
-	var kicker := Label.new()
-	kicker.text = ("بناء · تفاوض · مناقصات · أزمات عالمية" if i18n.is_rtl() else "BUILD · BID · FINANCE · CONQUER")
-	_style_label(kicker, 11, Color("#F59E0B"), HORIZONTAL_ALIGNMENT_CENTER)
-	hero_v.add_child(kicker)
 
 	var title := Label.new()
 	title.text = i18n.t("app_title")
-	_style_label(title, 34, Color("#FFFFFF"), HORIZONTAL_ALIGNMENT_CENTER)
-	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	_style_label(title, 48 if is_desktop else 38, Color("#FFFFFF"), HORIZONTAL_ALIGNMENT_CENTER)
+	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.80))
 	title.add_theme_constant_override("shadow_offset_y", 3)
 	hero_v.add_child(title)
 
 	var sub := Label.new()
-	sub.text = i18n.t("start_sub")
+	sub.text = i18n.t("start_sub_clean")
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_style_label(sub, 12, Color("#E2E8F0"), HORIZONTAL_ALIGNMENT_CENTER)
+	_style_label(sub, 18 if is_desktop else 16, Color("#F1F5F9"), HORIZONTAL_ALIGNMENT_CENTER)
+	sub.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.72))
+	sub.add_theme_constant_override("shadow_offset_y", 2)
 	hero_v.add_child(sub)
 
-	# 3 compact executive feature chips
-	var chip_r := HBoxContainer.new()
-	chip_r.add_theme_constant_override("separation", 6)
-	hero_v.add_child(chip_r)
-	var chips := ["فئة 5 ← 1", "تمويل بنكي", "2000–2026+"] if i18n.is_rtl() else ["Grade 5->1", "Bank Loans", "2000–2026+"]
-	for ch_txt in chips:
-		var cl := Label.new()
-		cl.text = ch_txt
-		cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cl.add_theme_stylebox_override("normal", _make_style(Color(0.09, 0.14, 0.24, 0.82), Color("#0F766E"), 999, 1, 5))
-		_style_label(cl, 11, Color("#A7F3D0"), HORIZONTAL_ALIGNMENT_CENTER)
-		chip_r.add_child(cl)
-
 	# Vivid Gold-Trimmed Primary Start CTA
-	var btn_start := _make_button(i18n.t("btn_start") + " " + i18n.arrow_next(), PRIMARY_TEAL, Color.WHITE, 52, 16)
-	btn_start.add_theme_stylebox_override("normal", _make_style(Color("#0F766E"), Color("#F59E0B"), 14, 2, 10))
+	var btn_start := _make_button(i18n.t("btn_start") + " " + i18n.arrow_next(), PRIMARY_TEAL, Color.WHITE, 56, 18)
+	btn_start.add_theme_stylebox_override("normal", _make_style(Color("#0F766E"), Color("#F59E0B"), 14, 2, 12))
 	btn_start.pressed.connect(func():
 		core.new_game(int(Time.get_unix_time_from_system()) & 0x7FFFFFFF)
 		core.save_game_file()
@@ -708,8 +692,8 @@ func _rebuild_start_overlay() -> void:
 	hero_v.add_child(btn_start)
 
 	if FileAccess.file_exists(EconomyCore.SAVE_PATH) or FileAccess.file_exists(EconomyCore.LEGACY_G1_SAVE_PATH):
-		var btn_res := _make_button(i18n.t("btn_resume"), Color(0.09, 0.14, 0.24, 0.86), Color("#FDE68A"), 46, 13)
-		btn_res.add_theme_stylebox_override("normal", _make_style(Color(0.09, 0.14, 0.24, 0.86), Color("#64748B"), 12, 1, 8))
+		var btn_res := _make_button(i18n.t("btn_resume"), Color(0.09, 0.14, 0.24, 0.88), Color("#FDE68A"), 50, 16)
+		btn_res.add_theme_stylebox_override("normal", _make_style(Color(0.09, 0.14, 0.24, 0.88), Color("#64748B"), 12, 1, 10))
 		btn_res.pressed.connect(func():
 			if core.load_game_file():
 				start_overlay.visible = false
@@ -1203,10 +1187,19 @@ func _open_tenders_sheet() -> void:
 			var v_eff := int(item.get("v_ref_eff", int(td["v_ref"])))
 			var bb := int(round(float(v_eff) * float(td["bid_bond_rate"])))
 			var cash_n := int(item.get("cash_needed", bb))
+			var est_cost := int(item.get("direct_cost", int(round(float(v_eff) * 0.81))))
+			var net_prof := int(item.get("gross_profit", v_eff - est_cost))
+			var mg_pct := int(item.get("margin_pct", 19))
 			meta.text = "%s: %s · %s: %dQ · %s: %s" % [i18n.t("lbl_contract"), EconomyCore.fmt_money(v_eff), i18n.t("lbl_duration"), int(td["duration_q"]), i18n.t("lbl_req_cash"), EconomyCore.fmt_money(cash_n)]
 			meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_style_label(meta, 12, INK_MUTED)
 			cv.add_child(meta)
+
+			var pnl_l := Label.new()
+			pnl_l.text = "%s: %s · %s: \u2066+%s (+%d%%)\u2069" % [i18n.t("lbl_est_cost"), EconomyCore.fmt_money(est_cost), i18n.t("lbl_net_profit"), EconomyCore.fmt_money(net_prof), mg_pct]
+			pnl_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_style_label(pnl_l, 12, GOOD_GREEN)
+			cv.add_child(pnl_l)
 
 			var fit_key := str(item.get("fit", "good"))
 			var fit_lbl := Label.new()
@@ -1228,6 +1221,13 @@ func _open_tenders_sheet() -> void:
 				mat_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				_style_label(mat_l, 11, TEAL_TEXT)
 				cv.add_child(mat_l)
+
+			if bool(td.get("mep_subcontract", false)):
+				var mep_l := Label.new()
+				mep_l.text = i18n.t("lbl_mep_sub")
+				mep_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				_style_label(mep_l, 11, INK_MUTED)
+				cv.add_child(mep_l)
 
 			if bool(item["busy"]):
 				var bl := Label.new()
@@ -1300,6 +1300,14 @@ func _open_tenders_sheet() -> void:
 			)
 			vr.add_child(b_rej)
 
+		var transit_cash := core.get_pending_receivables_total()
+		var tr_card := Label.new()
+		tr_card.text = "%s: %s · %s: %s" % [i18n.t("lbl_in_transit_cash"), EconomyCore.fmt_money(transit_cash), i18n.t("lbl_lg"), EconomyCore.fmt_money(core.lg_restricted_cash)]
+		tr_card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tr_card.add_theme_stylebox_override("normal", _make_style(SURFACE_INSET, BORDER_WARM, 8, 1, 6))
+		_style_label(tr_card, 11, TEAL_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		list_v.add_child(tr_card)
+
 		if core.sites.is_empty():
 			var el := Label.new()
 			el.text = i18n.t("lbl_no_active")
@@ -1330,6 +1338,29 @@ func _open_tenders_sheet() -> void:
 			phl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_style_label(phl, 12, TEAL_TEXT)
 			sv.add_child(phl)
+			# M1.5: MEP/ELV Subcontractor package selector (electrical, HVAC, plumbing, fire, CCTV)
+			var cur_sub := str(s.get("subcontractor_tier", "standard"))
+			var sub_lbl := Label.new()
+			sub_lbl.text = i18n.t("lbl_sub_title")
+			_style_label(sub_lbl, 11, INK_MUTED)
+			sv.add_child(sub_lbl)
+			var sub_r := HBoxContainer.new()
+			sub_r.add_theme_constant_override("separation", 4)
+			sv.add_child(sub_r)
+			var sid_cap := str(s["id"])
+			for st_id in ["budget", "standard", "premium"]:
+				var tier_cap: String = str(st_id)
+				var is_sel := (cur_sub == tier_cap)
+				var sbtn := _make_button(i18n.t("sub_" + tier_cap), INK_DARK if is_sel else SURFACE_INSET, BG_CREAM if is_sel else INK_DARK, 38, 10)
+				sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				sbtn.pressed.connect(func():
+					var sr := core.set_site_subcontractor(sid_cap, tier_cap)
+					_show_toast(i18n.pick(sr, "msg"))
+					core.save_game_file()
+					_refresh_hud()
+					_open_tenders_sheet()
+				)
+				sub_r.add_child(sbtn)
 			var btn_r := HBoxContainer.new()
 			btn_r.add_theme_constant_override("separation", 6)
 			sv.add_child(btn_r)
@@ -1785,13 +1816,14 @@ func _open_treasury_sheet() -> void:
 	var summary := Label.new()
 	var debt := core.get_total_bank_debt()
 	var avail_cr := maxi(0, core.get_bank_credit_limit() - debt)
-	summary.text = "%s: %s · %s: %s · %s: %s\n%s: %s · %s: %s · %s: %s" % [
+	summary.text = "%s: %s · %s: %s · %s: %s\n%s: %s · %s: %s · %s: %s\n%s: %s" % [
 		i18n.t("hud_corp"), EconomyCore.fmt_money(core.company_cash),
 		i18n.t("hud_pers"), EconomyCore.fmt_money(core.personal_cash),
 		i18n.t("lbl_debt"), EconomyCore.fmt_money(debt),
 		i18n.t("lbl_lg"), EconomyCore.fmt_money(core.lg_restricted_cash),
 		i18n.t("lbl_re"), EconomyCore.fmt_money(core.retained_earnings),
-		i18n.t("lbl_eq"), EconomyCore.fmt_money(core.compute_net_equity())
+		i18n.t("lbl_eq"), EconomyCore.fmt_money(core.compute_net_equity()),
+		i18n.t("lbl_in_transit_cash"), EconomyCore.fmt_money(core.get_pending_receivables_total())
 	]
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.add_theme_stylebox_override("normal", _make_style(SURFACE_INSET, BORDER_WARM, 10, 1, 8))

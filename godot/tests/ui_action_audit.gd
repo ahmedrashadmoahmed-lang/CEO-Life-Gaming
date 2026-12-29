@@ -14,6 +14,7 @@ const REQUIRED_ACTIONS := [
 	"pay_dividend",
 	"marry_action",
 	"submit_bid",
+	"set_site_subcontractor",
 	"inspect_site_action",
 	"resolve_vo_decision",
 	"advance_era",
@@ -400,25 +401,25 @@ func _run_audit() -> void:
 	if int(game.core.pending_bids[0]["v_bid"]) != 1200000 or int(game.core.vo_pending["value"]) != 400000 or int(game.core.market_prices["structure"]) != 200000 or int(game.core.market_prices["finishing"]) != 150000:
 		errors.append("Legacy money_scale_v migration failed: pb=%s vo=%s mp=%s" % [str(game.core.pending_bids[0]), str(game.core.vo_pending), str(game.core.market_prices)])
 
-	# Test K: Project-matched materials (S1 CCTV -> elv_systems) & Carry-over surplus display + ELV supplier
+	# Test K: General Contractor Turnkey S1 (structure -> finishing) + MEP/ELV subcontract flag + legacy elv_systems safety
 	game.core.new_game(424242)
 	game.core.company_cash = 3000000
 	var s1_k: Dictionary = game.core._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 1200000, "v_ref": 1200000, "bid_bond": 0})
 	game.core.sites = [s1_k]
-	game.core.buy_material("elv_systems", 2) # 1 needed + 1 carry-over surplus
+	game.core.buy_material("structure", 2) # 1 needed + 1 carry-over surplus
 	game.supply_tab = "buy"
 	game._open_supply_sheet()
 	await process_frame
 	await process_frame
-	if game.core.get_site_phase(s1_k) != "elv_systems":
-		errors.append("Test K failed: S1 CCTV must require elv_systems")
-	if int(game.core.inventory["elv_systems"]["qty"]) != 2:
-		errors.append("Test K failed: expected 2 elv_systems units in yard")
+	if game.core.get_site_phase(s1_k) != "structure":
+		errors.append("Test K failed: S1 turnkey must start in structure phase, got " + game.core.get_site_phase(s1_k))
+	if int(game.core.inventory["structure"]["qty"]) != 2:
+		errors.append("Test K failed: expected 2 structure units in yard")
 	game.supply_tab = "credit"
 	game._open_supply_sheet()
 	await process_frame
 	if not game.core.suppliers.has("elv_systems"):
-		errors.append("Test K failed: elv_systems supplier missing")
+		errors.append("Test K failed: legacy elv_systems supplier missing")
 	game.supply_tab = "buy"
 
 	# Test L: Persistent completed_landmarks survives handover & save/load + all 13 WorldController sprites loaded
@@ -440,6 +441,74 @@ func _run_audit() -> void:
 		errors.append("Test L failed: completed_landmarks lost across save/load")
 	if game.world.textures.size() < 13:
 		errors.append("Test L failed: expected >=13 world textures, got %d" % game.world.textures.size())
+
+	# Test M: Tender Financial Sanity (peak WC >= 25% of v_ref, P&L 12-30%) + Full S1 Cash Solvency + Subcontractor UI click
+	var core_m = load("res://scripts/EconomyCore.gd").new()
+	core_m.new_game(424242)
+	for td in core_m.config.get("tenders", []):
+		var vr := int(td["v_ref"])
+		var fin: Dictionary = core_m.get_tender_financial_summary(td, vr, "balanced")
+		var peak_c := int(fin["peak_cash_needed"])
+		var min_req := int(round(float(vr) * 0.25))
+		if peak_c < min_req:
+			errors.append("Test M failed: %s peak_cash_needed %d < 25%% of %d (%d)" % [str(td["id"]), peak_c, vr, min_req])
+		if int(fin["gross_profit"]) <= 0 or int(fin["margin_pct"]) < 12 or int(fin["margin_pct"]) > 30:
+			errors.append("Test M failed: %s invalid P&L profit=%d margin=%d%%" % [str(td["id"]), int(fin["gross_profit"]), int(fin["margin_pct"])])
+		if not bool(td.get("mep_subcontract", false)):
+			errors.append("Test M failed: %s missing mep_subcontract flag" % str(td["id"]))
+	# Clean isolated S1 full-lifecycle solvency check (no OpEx interference: isolate HQ/living via delta vs idle)
+	var c_run = load("res://scripts/EconomyCore.gd").new()
+	c_run.new_game(424242)
+	c_run.company_cash = 5000000
+	var c_idle = load("res://scripts/EconomyCore.gd").new()
+	c_idle.new_game(424242)
+	c_idle.company_cash = 5000000
+	var c0_run: int = c_run.company_cash
+	var c0_idle: int = c_idle.company_cash
+	# Force base prices so market noise doesn't mask contract unit economics
+	c_run.submit_bid("S1", "balanced")
+	c_run.pending_bids[0]["win_prob"] = 1.0
+	c_run.actions_this_turn = 1
+	c_idle.actions_this_turn = 1
+	c_run.end_quarter()
+	c_idle.end_quarter()
+	for _q in range(8):
+		if c_run.sites.is_empty() and c_run.receivables.is_empty():
+			break
+		if not c_run.sites.is_empty():
+			var ph_m: String = c_run.get_site_phase(c_run.sites[0])
+			var need_m: int = c_run.units_required(c_run.sites[0])
+			if need_m > 0 and ph_m in ["structure", "finishing"]:
+				c_run.market_prices[ph_m] = c_run.get_base_price(ph_m)
+				c_run.buy_material(ph_m, need_m)
+		c_run.actions_this_turn = 1
+		c_idle.actions_this_turn = 1
+		c_run.end_quarter()
+		c_idle.end_quarter()
+	var s1_cash_delta: int = (c_run.company_cash - c0_run) - (c_idle.company_cash - c0_idle)
+	var s1_re_delta: int = c_run.retained_earnings - c_idle.retained_earnings
+	if not c_run.sites.is_empty() or not c_run.receivables.is_empty() or c_run.lg_restricted_cash != 0:
+		errors.append("Test M failed: S1 lifecycle did not fully settle (sites=%d rec=%d lg=%d)" % [c_run.sites.size(), c_run.receivables.size(), c_run.lg_restricted_cash])
+	if s1_cash_delta <= 0:
+		errors.append("Test M failed: S1 net cash delta <= 0 (%d, re=%d)" % [s1_cash_delta, s1_re_delta])
+	# Verify live subcontractor button click inside tenders_sheet Active tab
+	game.core.new_game(424242)
+	game.core.company_cash = 3000000
+	var s_sub: Dictionary = game.core._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 1200000, "v_ref": 1200000, "bid_bond": 0})
+	game.core.sites = [s_sub]
+	game.tenders_tab = "active"
+	game._open_tenders_sheet()
+	await process_frame
+	await process_frame
+	var btn_sub_prem := _find_button_by_text(game.tenders_sheet, "Premium +3%")
+	if btn_sub_prem == null:
+		errors.append("Test M failed: Premium +3% MEP subcontractor button missing in Active Sites tab")
+	else:
+		btn_sub_prem.emit_signal("pressed")
+		await process_frame
+		if str(game.core.sites[0].get("subcontractor_tier", "")) != "premium":
+			errors.append("Test M failed: clicking Premium +3% did not update subcontractor_tier")
+	game.tenders_tab = "available"
 
 	if errors.is_empty():
 		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])
