@@ -59,6 +59,7 @@ var delivered_sla_clients: int = 0
 var tiles: Array = []            # 144 dicts
 var sites: Array = []            # active contracting sites
 var delivered_sites: Array = []  # summary log of delivered contracts
+var completed_landmarks: Dictionary = {} # site_id -> {id, tier, count} (persistent built city landmarks!)
 var pending_bids: Array = []     # submitted bids awaiting next quarter resolution
 var tender_cooldowns: Dictionary = {} # site_id -> turns remaining
 var tender_cycles: Dictionary = {}    # site_id -> cycle counter
@@ -215,6 +216,7 @@ func new_game(explicit_seed: int = 424242) -> void:
 
 	sites.clear()
 	delivered_sites.clear()
+	completed_landmarks.clear()
 	pending_bids.clear()
 	tender_cooldowns.clear()
 	tender_cycles.clear()
@@ -2557,6 +2559,7 @@ func end_quarter() -> Dictionary:
 			reputation = clampi(reputation + (6 if str(s["tier"]) == "mega" else 4), 0, 100)
 			tender_cooldowns[sid] = 1
 			delivered_sites.push_front({"id": sid, "year": get_year(), "q": get_quarter(), "value": int(s["contract_value"])})
+			completed_landmarks[sid] = {"id": sid, "tier": str(s["tier"]), "count": int(completed_landmarks.get(sid, {}).get("count", 0)) + 1}
 			if delivered_sites.size() > 20:
 				delivered_sites.resize(20)
 			candidates.append({
@@ -2822,6 +2825,7 @@ func save_to_dict() -> Dictionary:
 		"tiles": tiles,
 		"sites": sites,
 		"delivered_sites": delivered_sites,
+		"completed_landmarks": completed_landmarks,
 		"pending_bids": pending_bids,
 		"tender_cooldowns": tender_cooldowns,
 		"tender_cycles": tender_cycles,
@@ -2904,6 +2908,7 @@ func load_from_dict(d: Dictionary) -> bool:
 		})
 	sites = d.get("sites", []).duplicate(true)
 	delivered_sites = d.get("delivered_sites", []).duplicate(true)
+	completed_landmarks = d.get("completed_landmarks", {}).duplicate(true) if d.get("completed_landmarks") is Dictionary else {}
 	pending_bids = d.get("pending_bids", []).duplicate(true)
 	tender_cooldowns = d.get("tender_cooldowns", {}).duplicate(true)
 	tender_cycles = d.get("tender_cycles", {}).duplicate(true)

@@ -55,6 +55,8 @@ func _run_captures() -> void:
 	game.core.submit_bid("S0", "balanced")
 	game.core.pending_bids[0]["win_prob"] = 1.0
 	game.core.end_quarter()
+	# Show a proud persistent completed landmark on S1 too!
+	game.core.completed_landmarks["S1"] = {"id": "S1", "tier": "small", "count": 1}
 	game.world.setup(game.core)
 	game.world.reset_default_view()
 	game._refresh_hud()

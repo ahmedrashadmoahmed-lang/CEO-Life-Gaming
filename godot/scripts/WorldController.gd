@@ -34,25 +34,27 @@ var _last_tap_ms := 0
 var _last_tap_tile := Vector2i(-1, -1)
 var _anim_t: float = 0.0
 var is_rtl_ui: bool = true
+var _build_fx_tile := Vector2i(-1, -1)
+var _build_fx_timer: float = 0.0
 
-const COL_A := Color(0.93, 0.88, 0.78)
-const COL_A_OWN := Color(0.82, 0.90, 0.73)
-const COL_A_PLUS := Color(0.97, 0.90, 0.70) # Flagship waterfront A+
-const COL_B := Color(0.89, 0.85, 0.75)
-const COL_B_OWN := Color(0.79, 0.88, 0.70)
-const COL_C := Color(0.82, 0.79, 0.72)
-const COL_C_OWN := Color(0.74, 0.84, 0.67)
-const COL_ROAD := Color(0.24, 0.27, 0.31)
-const COL_ROAD_DASH := Color(0.95, 0.76, 0.32)
-const COL_WATER := Color(0.16, 0.54, 0.68)
-const COL_PARK := Color(0.45, 0.66, 0.38)
-const COL_RIVAL := Color(0.60, 0.46, 0.44)
-const COL_SITE_PAD := Color(0.80, 0.67, 0.47)
-const COL_GRID_LINE := Color(0.22, 0.20, 0.16, 0.24)
+const COL_A := Color(0.91, 0.85, 0.72)
+const COL_A_OWN := Color(0.76, 0.86, 0.65)
+const COL_A_PLUS := Color(0.95, 0.87, 0.64) # Flagship waterfront A+
+const COL_B := Color(0.86, 0.81, 0.69)
+const COL_B_OWN := Color(0.72, 0.83, 0.62)
+const COL_C := Color(0.79, 0.75, 0.65)
+const COL_C_OWN := Color(0.68, 0.79, 0.59)
+const COL_ROAD := Color(0.22, 0.25, 0.30)
+const COL_ROAD_DASH := Color(0.96, 0.78, 0.34)
+const COL_WATER := Color(0.13, 0.49, 0.66)
+const COL_PARK := Color(0.39, 0.62, 0.33)
+const COL_RIVAL := Color(0.55, 0.48, 0.43)
+const COL_SITE_PAD := Color(0.76, 0.63, 0.43)
+const COL_GRID_LINE := Color(0.22, 0.20, 0.16, 0.10)
 
 
 func _ready() -> void:
-	RenderingServer.set_default_clear_color(Color("#D8E4EB"))
+	RenderingServer.set_default_clear_color(Color("#C9DEE8"))
 	_load_textures()
 	camera = Camera2D.new()
 	camera.name = "WorldCamera"
@@ -64,14 +66,23 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_anim_t += delta
+	if _build_fx_timer > 0.0:
+		_build_fx_timer = maxf(0.0, _build_fx_timer - delta)
 	if core != null:
 		queue_redraw()
+
+
+func trigger_build_fx(tx: int, ty: int) -> void:
+	_build_fx_tile = Vector2i(tx, ty)
+	_build_fx_timer = 1.4
+	queue_redraw()
 
 
 func _load_textures() -> void:
 	var keys: Array[String] = [
 		"hq_lv1", "hq", "hq_lv3", "warehouse", "site",
-		"mega_site", "showroom", "sales_office", "empty_plot", "apartment"
+		"mega_site", "showroom", "sales_office", "empty_plot", "apartment",
+		"rival_tower", "landmark_done", "palm_grove"
 	]
 	for k in keys:
 		var path: String = "res://assets/tiles/" + k + ".png"
@@ -93,12 +104,12 @@ func setup(economy: EconomyCore) -> void:
 func reset_default_view() -> void:
 	var vp := get_viewport().get_visible_rect().size if get_viewport() else Vector2(390, 844)
 	if vp.x < 520.0:
-		# Mobile zoom fix: fits founder apartment (3,8) cleanly inside 390x844
-		center_on_tile(5.2, 6.8, 0.45)
+		# Richer mobile framing showing apartment, HQ, sites & landmark details crisply
+		center_on_tile(5.4, 6.6, 0.49)
 	elif vp.y < 500.0:
-		center_on_tile(5.6, 6.5, 0.52)
+		center_on_tile(5.6, 6.5, 0.56)
 	else:
-		center_on_tile(5.8, 6.2, 0.78)
+		center_on_tile(5.8, 6.2, 0.84)
 
 
 func tile_to_iso(tx: float, ty: float) -> Vector2:
@@ -247,35 +258,51 @@ func _is_pending_bid_at(x: int, y: int) -> bool:
 	return false
 
 
+func _draw_shadow_ellipse(center: Vector2, rx: float, ry: float, alpha: float = 0.22) -> void:
+	var pts := PackedVector2Array()
+	for i in range(16):
+		var a := float(i) * TAU / 16.0
+		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_colored_polygon(pts, Color(0.08, 0.10, 0.12, alpha))
+
+
 func _draw() -> void:
 	if core == null or core.tiles.is_empty():
 		return
 	var font: Font = label_font if label_font else ThemeDB.fallback_font
 	var cur_zoom := camera.zoom.x if camera else 0.5
 
+	# Warm Mediterranean sunlit sky gradient behind the floating Cairo island
+	var sky_pts := PackedVector2Array([Vector2(-2400, -1400), Vector2(2400, -1400), Vector2(2400, 1800), Vector2(-2400, 1800)])
+	var sky_cols := PackedColorArray([Color("#9BC5DC"), Color("#9BC5DC"), Color("#EFE2CA"), Color("#EFE2CA")])
+	draw_polygon(sky_pts, sky_cols)
+
 	# Executive 3D beveled architectural plinth + soft ground drop shadow
 	var top := tile_to_iso(0, 0) + Vector2(0, -2)
 	var right := tile_to_iso(12, 0) + Vector2(2, 0)
 	var bot := tile_to_iso(12, 12) + Vector2(0, 2)
 	var left := tile_to_iso(0, 12) + Vector2(-2, 0)
-	var slab_h := 34.0
-	# Soft drop shadow under island
+	var slab_h := 40.0
+	# Soft multi-layer drop shadow under island
 	draw_colored_polygon(PackedVector2Array([
-		left + Vector2(-10, slab_h + 14),
-		bot + Vector2(0, slab_h + 22),
-		right + Vector2(10, slab_h + 14),
-		top + Vector2(0, 22)
-	]), Color(0.06, 0.09, 0.16, 0.18))
-	# South-West limestone bevel face
-	draw_colored_polygon(PackedVector2Array([left, bot, bot + Vector2(0, slab_h), left + Vector2(0, slab_h)]), Color("#8B7E6A"))
-	# South-East shaded bevel face
-	draw_colored_polygon(PackedVector2Array([bot, right, right + Vector2(0, slab_h), bot + Vector2(0, slab_h)]), Color("#63594A"))
+		left + Vector2(-18, slab_h + 20),
+		bot + Vector2(0, slab_h + 30),
+		right + Vector2(18, slab_h + 20),
+		top + Vector2(0, 26)
+	]), Color(0.10, 0.12, 0.15, 0.15))
+	# South-West sunlit limestone strata
+	draw_colored_polygon(PackedVector2Array([left, bot, bot + Vector2(0, 14), left + Vector2(0, 14)]), Color("#B29E82"))
+	draw_colored_polygon(PackedVector2Array([left + Vector2(0, 14), bot + Vector2(0, 14), bot + Vector2(0, slab_h), left + Vector2(0, slab_h)]), Color("#81705B"))
+	# South-East shaded limestone strata
+	draw_colored_polygon(PackedVector2Array([bot, right, right + Vector2(0, 14), bot + Vector2(0, 14)]), Color("#85755F"))
+	draw_colored_polygon(PackedVector2Array([bot + Vector2(0, 14), right + Vector2(0, 14), right + Vector2(0, slab_h), bot + Vector2(0, slab_h)]), Color("#5C5042"))
 	# Thin executive gold trim along plinth top edge
 	draw_polyline(PackedVector2Array([left, bot, right]), Color("#D97706"), 2.4)
 	# Subtle base fill
 	draw_colored_polygon(PackedVector2Array([top, right, bot, left]), Color(0.42, 0.36, 0.28))
 
-	# Pass 1: Ground diamonds + Land Affordability Overlay
+	# Pass 1: Painterly ground terrain + connected roads + Nile corniche + Land Overlay
+	var grid_col := Color(0.16, 0.14, 0.10, 0.28) if mode != "inspect" else COL_GRID_LINE
 	for sum_xy in range(0, 23):
 		for x in range(12):
 			var y := sum_xy - x
@@ -286,6 +313,7 @@ func _draw() -> void:
 			var z := str(t["zone"])
 			var tier := int(t.get("land_tier", 0))
 			var owned := str(t["owner"]) == "player"
+			var h_var := float(((x * 73 + y * 137) % 19) - 9) * 0.0045
 			var col := COL_B
 			if z == "A": col = COL_A_OWN if owned else (COL_A_PLUS if tier == 4 else COL_A)
 			elif z == "B": col = COL_B_OWN if owned else COL_B
@@ -297,20 +325,58 @@ func _draw() -> void:
 			elif z == "S": col = COL_SITE_PAD
 			elif z == "H": col = COL_A_OWN
 			elif z == "P": col = COL_B_OWN
+			if z in ["A", "B", "C", "G", "S"]:
+				col = Color(clampf(col.r + h_var, 0.0, 1.0), clampf(col.g + h_var, 0.0, 1.0), clampf(col.b + h_var * 0.8, 0.0, 1.0), 1.0)
 			draw_colored_polygon(pts, col)
-			draw_polyline(pts + PackedVector2Array([pts[0]]), COL_GRID_LINE, 1.2)
+			if z != "R" and z != "W":
+				draw_polyline(pts + PackedVector2Array([pts[0]]), grid_col, 1.0)
+
+			var tc_c := tile_to_iso(float(x), float(y)) + Vector2(0, HALF_H)
+			# Subtle grass/sandstone micro-details on empty unowned terrain (breaks flat grid look)
+			if z in ["A", "B", "C"] and str(t["building"]) == "" and not owned:
+				var mh := (x * 31 + y * 53) % 7
+				if mh <= 2:
+					draw_circle(tc_c + Vector2(-14 + mh * 9, 4 - mh * 3), 2.2, Color(0.45, 0.56, 0.34, 0.25))
+					draw_circle(tc_c + Vector2(10 - mh * 4, 8), 1.6, Color(0.60, 0.54, 0.42, 0.25))
 
 			if z == "R":
-				var rc := tile_to_iso(float(x), float(y)) + Vector2(0, HALF_H)
-				draw_circle(rc, 2.8, COL_ROAD_DASH)
+				var r_n := str(core.get_tile(x, y - 1).get("zone", "")) == "R"
+				var r_s := str(core.get_tile(x, y + 1).get("zone", "")) == "R"
+				var r_w := str(core.get_tile(x - 1, y).get("zone", "")) == "R"
+				var r_e := str(core.get_tile(x + 1, y).get("zone", "")) == "R"
+				# Pale limestone sidewalks on non-road edges
+				if not r_n: draw_line(pts[0], pts[1], Color("#DDD2BE"), 4.2)
+				if not r_e: draw_line(pts[1], pts[2], Color("#CFC3AC"), 4.2)
+				if not r_s: draw_line(pts[2], pts[3], Color("#C6B9A0"), 4.2)
+				if not r_w: draw_line(pts[3], pts[0], Color("#E4DAC6"), 4.2)
+				# Connected dashed golden lane stripes
+				if (r_e or r_w) and not (r_n and r_s):
+					var p0 := tile_to_iso(float(x) + 0.15, float(y) + 0.5)
+					var p1 := tile_to_iso(float(x) + 0.42, float(y) + 0.5)
+					var p2 := tile_to_iso(float(x) + 0.58, float(y) + 0.5)
+					var p3 := tile_to_iso(float(x) + 0.85, float(y) + 0.5)
+					draw_line(p0, p1, COL_ROAD_DASH, 2.2)
+					draw_line(p2, p3, COL_ROAD_DASH, 2.2)
+				elif (r_n or r_s) and not (r_e and r_w):
+					var p0 := tile_to_iso(float(x) + 0.5, float(y) + 0.15)
+					var p1 := tile_to_iso(float(x) + 0.5, float(y) + 0.42)
+					var p2 := tile_to_iso(float(x) + 0.5, float(y) + 0.58)
+					var p3 := tile_to_iso(float(x) + 0.5, float(y) + 0.85)
+					draw_line(p0, p1, COL_ROAD_DASH, 2.2)
+					draw_line(p2, p3, COL_ROAD_DASH, 2.2)
+				else:
+					# Clean intersection plaza dot
+					draw_circle(tc_c, 3.0, Color(0.95, 0.90, 0.78, 0.55))
 			elif z == "W":
-				var wc := tile_to_iso(float(x), float(y)) + Vector2(0, HALF_H)
-				var wave_off := sin(_anim_t * 1.8 + float(x + y) * 0.9) * 5.0
-				draw_line(wc + Vector2(-24 + wave_off, -6), wc + Vector2(2 + wave_off, -6), Color(0.65, 0.89, 0.95, 0.45), 2.0, true)
-				draw_line(wc + Vector2(-6 - wave_off, 8), wc + Vector2(20 - wave_off, 8), Color(0.65, 0.89, 0.95, 0.35), 2.0, true)
-				# Subtle stone corniche rim along southern edge of Nile tiles
-				var cpts := _diamond_points(x, y, 0.0)
-				draw_line(cpts[1], cpts[2], Color("#E5DAC5"), 2.2)
+				var deep_col := Color(0.08, 0.36, 0.54, 0.35)
+				draw_colored_polygon(_diamond_points(x, y, 10.0), deep_col)
+				var wave_off := sin(_anim_t * 1.9 + float(x * 1.3 + y) * 0.9) * 6.0
+				draw_line(tc_c + Vector2(-26 + wave_off, -7), tc_c + Vector2(4 + wave_off, -7), Color(0.75, 0.94, 0.98, 0.48), 2.0, true)
+				draw_line(tc_c + Vector2(-8 - wave_off, 9), tc_c + Vector2(22 - wave_off, 9), Color(0.75, 0.94, 0.98, 0.38), 1.8, true)
+				if str(core.get_tile(x + 1, y).get("zone", "")) != "W":
+					draw_line(pts[1], pts[2], Color("#E6D9C1"), 4.0)
+				if str(core.get_tile(x, y + 1).get("zone", "")) != "W":
+					draw_line(pts[2], pts[3], Color("#DFD1B5"), 4.0)
 
 			# Color-coded Land Affordability Overlay in `buy_land` mode
 			if mode == "buy_land" and tier >= 1 and not owned:
@@ -368,38 +434,33 @@ func _draw() -> void:
 			var active_s := _get_active_site_at(x, y)
 
 			if z == "G":
-				# Layered stylized Mediterranean park (footpath + shaded palm/cypress canopies)
-				draw_circle(center + Vector2(-13, 3), 15.0, Color(0.12, 0.18, 0.10, 0.22))
-				draw_circle(center + Vector2(13, 5), 12.0, Color(0.12, 0.18, 0.10, 0.20))
-				draw_line(center + Vector2(-24, 2), center + Vector2(24, 2), Color("#E3D6BE"), 4.0)
-				draw_rect(Rect2(center + Vector2(-15, -6), Vector2(4, 10)), Color("#6B4E35"), true)
-				draw_rect(Rect2(center + Vector2(11, -3), Vector2(3, 8)), Color("#6B4E35"), true)
-				draw_circle(center + Vector2(-13, -10), 13.0, Color("#2F6B3B"))
-				draw_circle(center + Vector2(-16, -13), 8.0, Color("#4D8F52"))
-				draw_circle(center + Vector2(12, -7), 10.5, Color("#3A7844"))
-				draw_circle(center + Vector2(10, -10), 6.0, Color("#60A661"))
-				draw_circle(center + Vector2(0, -16), 11.5, Color("#34703E"))
-				draw_circle(center + Vector2(-3, -19), 6.5, Color("#5CA15C"))
+				if textures.has("palm_grove"):
+					draw_texture_rect(textures["palm_grove"], Rect2(center.x - 62.0, center.y - 68.0, 124.0, 108.0), false, Color(1, 1, 1, 1))
+				else:
+					_draw_shadow_ellipse(center + Vector2(0, 4), 26.0, 12.0, 0.22)
+					draw_circle(center + Vector2(-13, -10), 13.0, Color("#2F6B3B"))
+					draw_circle(center + Vector2(12, -7), 10.5, Color("#3A7844"))
 			elif not active_s.is_empty():
 				var is_mega := str(active_s["tier"]) == "mega"
 				var tex_key := "mega_site" if (is_mega and textures.has("mega_site")) else "site"
 				if textures.has(tex_key):
-					var sz := 130.0 if is_mega else 116.0
+					var sz := 132.0 if is_mega else 118.0
+					_draw_shadow_ellipse(center + Vector2(0, 4), sz * 0.40, sz * 0.17, 0.22)
 					var rect := Rect2(center.x - sz * 0.5, center.y - sz * 0.78, sz, sz)
 					draw_texture_rect(textures[tex_key], rect, false, Color(1, 1, 1, 1))
 					var pct := clampf(float(active_s["progress"]) / 100.0, 0.0, 1.0)
 					var bp := Vector2(center.x - 32, center.y - sz * 0.78 - 6)
 					draw_rect(Rect2(bp, Vector2(64, 9)), Color(0.06, 0.09, 0.16, 0.94), true)
 					draw_rect(Rect2(bp + Vector2(1, 1), Vector2(62.0 * pct, 7)), Color("#22D3EE"), true)
-					# Live phase pill (Excavation / Foundations / Finishing) + pulsing work beacon
+					# Live phase pill (Excavation / Foundations / ELV / Finishing) + pulsing work beacon
 					var ph := core.get_site_phase(active_s)
-					var ph_txt := ("حفر" if ph == "equipment" else ("أساسات" if ph == "structure" else "تشطيب")) if is_rtl_ui else ("EXC" if ph == "equipment" else ("STR" if ph == "structure" else "FIN"))
-					var ph_col := Color("#D97706") if ph == "equipment" else (Color("#0F766E") if ph == "structure" else Color("#7C3AED"))
-					var pp := Vector2(center.x - 24, center.y - sz * 0.78 - 25)
-					draw_rect(Rect2(pp, Vector2(48, 17)), ph_col, true)
-					draw_string(font, pp + Vector2(0, 13), ph_txt, HORIZONTAL_ALIGNMENT_CENTER, 48.0, 11, Color.WHITE)
+					var ph_txt := ("حفر" if ph == "equipment" else ("أساسات" if ph == "structure" else ("كاميرات" if ph == "elv_systems" else "تشطيب"))) if is_rtl_ui else ("EXC" if ph == "equipment" else ("STR" if ph == "structure" else ("ELV" if ph == "elv_systems" else "FIN")))
+					var ph_col := Color("#D97706") if ph == "equipment" else (Color("#0F766E") if ph == "structure" else (Color("#0284C7") if ph == "elv_systems" else Color("#7C3AED")))
+					var pp := Vector2(center.x - 26, center.y - sz * 0.78 - 25)
+					draw_rect(Rect2(pp, Vector2(52, 17)), ph_col, true)
+					draw_string(font, pp + Vector2(0, 13), ph_txt, HORIZONTAL_ALIGNMENT_CENTER, 52.0, 11, Color.WHITE)
 					var pulse := 0.55 + 0.45 * sin(_anim_t * 4.5)
-					draw_circle(pp + Vector2(54, 8), 5.0, Color(0.98, 0.75, 0.14, pulse))
+					draw_circle(pp + Vector2(58, 8), 5.0, Color(0.98, 0.75, 0.14, pulse))
 			elif b_id != "":
 				var tex_k := b_id
 				var lv := maxi(1, int(t["level"]))
@@ -411,25 +472,50 @@ func _draw() -> void:
 					else:
 						tex_k = "hq"
 				if textures.has(tex_k):
-					var scale_sz := 112.0 + float(lv - 1) * 14.0
+					var scale_sz := 114.0 + float(lv - 1) * 14.0
 					if tex_k == "hq_lv3":
-						scale_sz = 148.0
+						scale_sz = 152.0
+					_draw_shadow_ellipse(center + Vector2(0, 4), scale_sz * 0.40, scale_sz * 0.17, 0.24)
 					var rect := Rect2(center.x - scale_sz * 0.5, center.y - scale_sz * 0.78, scale_sz, scale_sz)
-					var tint := Color(1, 1, 1, 0.70) if int(t.get("build_turns_left", 0)) > 0 else Color(1, 1, 1, 1)
+					var under_build := int(t.get("build_turns_left", 0)) > 0
+					var tint := Color(1, 1, 1, 0.92) if under_build else Color(1, 1, 1, 1)
 					draw_texture_rect(textures[tex_k], rect, false, tint)
-					var pill_pos := Vector2(center.x - 16, center.y - scale_sz * 0.78 + 2)
-					draw_rect(Rect2(pill_pos, Vector2(32, 18)), Color(0.08, 0.13, 0.24, 0.92), true)
-					draw_string(font, pill_pos + Vector2(0, 14), "L" + str(lv), HORIZONTAL_ALIGNMENT_CENTER, 32.0, 12, Color("#FEF3C7"))
+					if under_build:
+						# Unmistakable golden scaffolding rim + Building badge so new structures NEVER look missing!
+						var sc_r := Rect2(center.x - 36, center.y - 42, 72, 46)
+						draw_rect(sc_r, Color("#F59E0B"), false, 2.2)
+						draw_line(sc_r.position, sc_r.position + sc_r.size, Color(0.96, 0.62, 0.04, 0.55), 1.4)
+						var b_pos := Vector2(center.x - 34, center.y - scale_sz * 0.78 + 2)
+						draw_rect(Rect2(b_pos, Vector2(68, 18)), Color("#B45309"), true)
+						draw_string(font, b_pos + Vector2(0, 13), "قيد الإنشاء" if is_rtl_ui else "Building", HORIZONTAL_ALIGNMENT_CENTER, 68.0, 10, Color.WHITE)
+					else:
+						var pill_pos := Vector2(center.x - 16, center.y - scale_sz * 0.78 + 2)
+						draw_rect(Rect2(pill_pos, Vector2(32, 18)), Color(0.08, 0.13, 0.24, 0.92), true)
+						draw_string(font, pill_pos + Vector2(0, 14), "L" + str(lv), HORIZONTAL_ALIGNMENT_CENTER, 32.0, 12, Color("#FEF3C7"))
 			elif owned and b_id == "" and textures.has("empty_plot"):
 				draw_texture_rect(textures["empty_plot"], Rect2(center.x - 54.0, center.y - 68.0, 108.0, 108.0), false, Color(1, 1, 1, 1))
 			elif z == "S":
-				var pend := _is_pending_bid_at(x, y)
-				var pin_col := Color("#B45309") if pend else Color("#0F766E")
-				draw_circle(center, 15.0, Color(0.08, 0.13, 0.24, 0.86))
-				draw_circle(center, 12.0, pin_col)
-				draw_string(font, center + Vector2(-18, 5), str(t.get("site_id", "S")), HORIZONTAL_ALIGNMENT_CENTER, 36.0, 12, Color.WHITE)
+				var sid_t := str(t.get("site_id", "S"))
+				if core.completed_landmarks.has(sid_t) and textures.has("landmark_done"):
+					_draw_shadow_ellipse(center + Vector2(0, 4), 52.0, 22.0, 0.26)
+					draw_texture_rect(textures["landmark_done"], Rect2(center.x - 64.0, center.y - 78.0, 128.0, 108.0), false, Color(1, 1, 1, 1))
+					var done_cnt := int(core.completed_landmarks[sid_t].get("count", 1))
+					var l_pos := Vector2(center.x - 22, center.y - 82)
+					draw_rect(Rect2(l_pos, Vector2(44, 16)), Color("#15803D"), true)
+					draw_string(font, l_pos + Vector2(0, 12), sid_t + " ×" + str(done_cnt), HORIZONTAL_ALIGNMENT_CENTER, 44.0, 10, Color.WHITE)
+				else:
+					var pend := _is_pending_bid_at(x, y)
+					var pin_col := Color("#B45309") if pend else Color("#0F766E")
+					draw_circle(center + Vector2(0, 3), 14.0, Color(0.08, 0.13, 0.24, 0.45))
+					draw_circle(center, 15.0, Color(0.08, 0.13, 0.24, 0.90))
+					draw_circle(center, 12.0, pin_col)
+					draw_string(font, center + Vector2(-18, 5), sid_t, HORIZONTAL_ALIGNMENT_CENTER, 36.0, 12, Color.WHITE)
 			elif z == "K":
-				draw_rect(Rect2(center + Vector2(-18, -22), Vector2(36, 26)), Color(0.45, 0.30, 0.28, 0.92), true)
+				if textures.has("rival_tower"):
+					_draw_shadow_ellipse(center + Vector2(0, 4), 46.0, 20.0, 0.24)
+					draw_texture_rect(textures["rival_tower"], Rect2(center.x - 58.0, center.y - 72.0, 116.0, 102.0), false, Color(1, 1, 1, 1))
+				else:
+					draw_rect(Rect2(center + Vector2(-18, -22), Vector2(36, 26)), Color(0.45, 0.30, 0.28, 0.92), true)
 
 			# Compact price badges on Land mode when zoomed comfortably
 			if mode == "buy_land" and int(t.get("land_tier", 0)) >= 1 and not owned and (cur_zoom >= 0.44 or Vector2i(x, y) == selected_tile):
@@ -446,7 +532,29 @@ func _draw() -> void:
 				draw_rect(Rect2(center + Vector2(-24, -9), Vector2(48, 18)), badge_bg, true)
 				draw_string(font, center + Vector2(-24, 5), ptxt, HORIZONTAL_ALIGNMENT_CENTER, 48.0, 11, Color.WHITE)
 
-	# Pass 3b: Animated logistics truck dot traveling from ready warehouse -> active site
+	# Pass 3b: Living city traffic (4 cars + Nile felucca sailboat + logistics truck!)
+	var p_row_l := tile_to_iso(0.4, 5.5)
+	var p_row_r := tile_to_iso(11.6, 5.5)
+	var p_col_t := tile_to_iso(5.5, 0.4)
+	var p_col_b := tile_to_iso(5.5, 11.6)
+	var car_specs := [
+		[p_row_l, p_row_r, fmod(_anim_t * 0.08, 1.0), Color("#E11D48")],
+		[p_row_r, p_row_l, fmod(_anim_t * 0.07 + 0.45, 1.0), Color("#0EA5E9")],
+		[p_col_t, p_col_b, fmod(_anim_t * 0.075 + 0.2, 1.0), Color("#F8FAFC")],
+		[p_col_b, p_col_t, fmod(_anim_t * 0.065 + 0.7, 1.0), Color("#10B981")]
+	]
+	for cs in car_specs:
+		var cp: Vector2 = cs[0].lerp(cs[1], float(cs[2]))
+		draw_circle(cp + Vector2(0, 2), 4.0, Color(0, 0, 0, 0.28))
+		draw_rect(Rect2(cp + Vector2(-5, -3), Vector2(10, 6)), cs[3], true)
+		draw_rect(Rect2(cp + Vector2(-5, -3), Vector2(10, 6)), Color("#0F172A"), false, 1.0)
+
+	# Tiny white-sailed Nile felucca gliding gently across the river (tiles 0..2, 0..1)
+	var f_u := 0.5 + 0.45 * sin(_anim_t * 0.24)
+	var f_pos := tile_to_iso(0.5 + f_u * 1.9, 1.0 + sin(_anim_t * 0.5) * 0.25)
+	draw_colored_polygon(PackedVector2Array([f_pos + Vector2(-10, 0), f_pos + Vector2(10, 0), f_pos + Vector2(6, 5), f_pos + Vector2(-6, 5)]), Color("#6B4423"))
+	draw_colored_polygon(PackedVector2Array([f_pos + Vector2(0, -1), f_pos + Vector2(1, -18), f_pos + Vector2(10, -2)]), Color("#FFFDF7"))
+
 	var wh_pos := Vector2(-9999, -9999)
 	for t in core.tiles:
 		if str(t["building"]) == "warehouse" and int(t.get("build_turns_left", 0)) == 0:
@@ -456,11 +564,16 @@ func _draw() -> void:
 		var st0: Dictionary = core.sites[0]
 		var dst := tile_to_iso(float(st0["x"]), float(st0["y"])) + Vector2(0, HALF_H)
 		var u := fmod(_anim_t * 0.28, 1.0)
-		var truck_p := wh_pos.lerp(dst, u if u < 0.5 else (1.0 - u))
 		var t_pos := wh_pos.lerp(dst, (u * 2.0) if u < 0.5 else ((1.0 - u) * 2.0))
 		draw_circle(t_pos + Vector2(0, 3), 6.0, Color(0, 0, 0, 0.28))
 		draw_rect(Rect2(t_pos + Vector2(-7, -5), Vector2(14, 9)), Color("#F59E0B"), true)
 		draw_rect(Rect2(t_pos + Vector2(-7, -5), Vector2(14, 9)), Color("#0F172A"), false, 1.5)
+
+	# Build placement golden pulse ring FX
+	if _build_fx_timer > 0.0 and _build_fx_tile.x >= 0:
+		var f_pts := _diamond_points(_build_fx_tile.x, _build_fx_tile.y, -4.0 * (1.4 - _build_fx_timer))
+		var alpha_f := clampf(_build_fx_timer / 1.4, 0.0, 1.0)
+		draw_polyline(f_pts + PackedVector2Array([f_pts[0]]), Color(0.98, 0.75, 0.14, alpha_f), 4.5)
 
 	# Pass 4: GhostPreview on Build mode
 	if mode == "build" and ghost_building_id != "" and ghost_tile.x >= 0 and ghost_tile.y >= 0:

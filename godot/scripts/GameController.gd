@@ -1059,11 +1059,15 @@ func _refresh_build_palette_bar() -> void:
 	btn_ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_ok.disabled = not bool(chk["ok"])
 	btn_ok.pressed.connect(func():
-		var res := core.build_on_tile(active_build_id, pending_build_tile.x, pending_build_tile.y)
+		var built_pos := pending_build_tile
+		var res := core.build_on_tile(active_build_id, built_pos.x, built_pos.y)
 		_show_toast(i18n.pick(res, "msg"))
 		core.save_game_file()
 		_refresh_hud()
 		_hide_sheets()
+		if bool(res.get("ok", false)) and built_pos.x >= 0:
+			world.center_on_tile(float(built_pos.x), float(built_pos.y))
+			world.trigger_build_fx(built_pos.x, built_pos.y)
 		world.queue_redraw()
 	)
 	top_r.add_child(btn_ok)

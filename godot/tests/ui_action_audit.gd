@@ -421,6 +421,26 @@ func _run_audit() -> void:
 		errors.append("Test K failed: elv_systems supplier missing")
 	game.supply_tab = "buy"
 
+	# Test L: Persistent completed_landmarks survives handover & save/load + all 13 WorldController sprites loaded
+	game.core.new_game(424242)
+	game.core.company_cash = 3000000
+	game.core.submit_bid("S1", "balanced")
+	game.core.pending_bids[0]["win_prob"] = 1.0
+	game.core.end_quarter()
+	if not game.core.sites.is_empty():
+		game.core.sites[0]["progress"] = 100
+		game.core.actions_this_turn = 1
+		game.core.end_quarter()
+	if not game.core.completed_landmarks.has("S1"):
+		errors.append("Test L failed: completed_landmarks did not persist S1 after handover")
+	var lm_save: Dictionary = JSON.parse_string(JSON.stringify(game.core.save_to_dict()))
+	game.core.new_game(1)
+	game.core.load_from_dict(lm_save)
+	if not game.core.completed_landmarks.has("S1"):
+		errors.append("Test L failed: completed_landmarks lost across save/load")
+	if game.world.textures.size() < 13:
+		errors.append("Test L failed: expected >=13 world textures, got %d" % game.world.textures.size())
+
 	if errors.is_empty():
 		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])
 		quit(0)
