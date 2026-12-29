@@ -67,6 +67,14 @@ var ledger: Array = []           # unified single-entry audit trail
 var vo_pending: Dictionary = {}
 var vo_triggered_sites: Dictionary = {}
 
+# G2.1 Phased procurement (IAS 2 weighted-average yard stock + IFRS 16.5 prepaid short-term hire)
+var inventory: Dictionary = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}}
+var equip_booked: Dictionary = {"qty": 0, "cost": 0}
+var market_prices: Dictionary = {}
+var market_deal_res: String = ""
+var shortage_note_shown: bool = false
+var _note_turn: int = -1
+
 # Historical shocks (2000-2026)
 var shocks_schedule: Array = []       # [{id, start_turn, end_turn, def}]
 var active_shocks: Array = []         # current turn's active shock defs
@@ -101,7 +109,12 @@ var stats := {
 	"owner_injected": 0,
 	"rests_taken": 0,
 	"overtrade_turns": 0,
-	"ld_paid": 0
+	"ld_paid": 0,
+	"inv_purchases": 0,
+	"stock_units_used": 0,
+	"spot_units": 0,
+	"idle_equipment_units": 0,
+	"holding_paid": 0
 }
 
 
@@ -201,6 +214,12 @@ func new_game(explicit_seed: int = 424242) -> void:
 	ledger.clear()
 	vo_pending.clear()
 	vo_triggered_sites.clear()
+	inventory = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}}
+	equip_booked = {"qty": 0, "cost": 0}
+	market_prices = {}
+	market_deal_res = ""
+	shortage_note_shown = false
+	_note_turn = -1
 	active_shocks.clear()
 	upcoming_shock_signal.clear()
 	shocks_seen.clear()
@@ -229,7 +248,12 @@ func new_game(explicit_seed: int = 424242) -> void:
 		"owner_injected": 0,
 		"rests_taken": 0,
 		"overtrade_turns": 0,
-		"ld_paid": 0
+		"ld_paid": 0,
+		"inv_purchases": 0,
+		"stock_units_used": 0,
+		"spot_units": 0,
+		"idle_equipment_units": 0,
+		"holding_paid": 0
 	}
 
 	tiles.clear()
@@ -252,6 +276,9 @@ func new_game(explicit_seed: int = 424242) -> void:
 			"end_turn": st + dur - 1,
 			"def": sd.duplicate(true)
 		})
+
+	# G2.1: opening market prices for Q1 2000 (no shocks yet)
+	_roll_market_prices([])
 
 	# Opening ledger entries
 	post_ledger_entry("company", "capital", company_cash, "رأس مال تأسيسي حر (يناير 2000)", "Free founding capital (Jan 2000)", -1, -1, false)
@@ -278,6 +305,7 @@ func _set_smart_note(v_ar: String, v_en: String, i_ar: String, i_en: String, c_a
 		"case_en": c_en,
 		"theory_id": tid
 	}
+	_note_turn = turn_index
 	if tid != "" and theories_by_id.has(tid):
 		seen_theories[tid] = true
 
@@ -836,6 +864,244 @@ func marry_action(accept: bool) -> Dictionary:
 	return {"ok": true, "msg_ar": "تم تأجيل قرار الزواج دون عقوبة.", "msg_en": "Deferred marriage with no penalty."}
 
 
+# ===================== G2.1 PHASED PROCUREMENT =====================
+const PROC_RES := ["equipment", "structure", "finishing"]
+const PROC_STORED := ["structure", "finishing"]
+
+
+func _proc() -> Dictionary:
+	return config.get("procurement", {})
+
+
+static func res_name(res: String, lang_ar: bool) -> String:
+	if res == "equipment":
+		return "معدات الحفر" if lang_ar else "excavation hire"
+	if res == "structure":
+		return "الحديد والأسمنت والرمل" if lang_ar else "rebar/cement/sand"
+	return "الدهانات والتشطيبات" if lang_ar else "paints/finishes"
+
+
+static func phase_name(res: String, lang_ar: bool) -> String:
+	if res == "equipment":
+		return "الحفر" if lang_ar else "excavation"
+	if res == "structure":
+		return "الأساسات والهيكل" if lang_ar else "foundations"
+	return "التشطيبات" if lang_ar else "finishing"
+
+
+func get_base_price(res: String) -> int:
+	return int(_proc().get("base_price", {}).get(res, 15000))
+
+
+func get_market_price(res: String) -> int:
+	return int(market_prices.get(res, get_base_price(res)))
+
+
+func _roll_market_prices(shock_ids: Array) -> void:
+	## Deterministic quarterly price roll (rng). Prices for quarter T+1 use shocks active in T, so the 1Q market
+	## signal gives the player a real buying window (Buffer Stock vs JIT). A clearance deal only appears in calm
+	## quarters, on one storable item, while the other items get dearer (TOC vs WC dilemma).
+	var pc := _proc()
+	var nb: Array = pc.get("normal_band", [0.90, 1.12])
+	var spm: Dictionary = pc.get("shock_price_mul", {})
+	var muls: Dictionary = {}
+	for res in PROC_RES:
+		var m := rng.randf_range(float(nb[0]), float(nb[1]))
+		for sid in shock_ids:
+			if spm.has(sid):
+				m *= float(spm[sid].get(res, 1.0))
+		muls[res] = m
+	market_deal_res = ""
+	if shock_ids.is_empty() and rng.randf() < float(pc.get("deal_chance", 0.25)):
+		var pick: String = str(PROC_STORED[rng.randi_range(0, PROC_STORED.size() - 1)])
+		var db: Array = pc.get("deal_band", [0.75, 0.80])
+		muls[pick] = rng.randf_range(float(db[0]), float(db[1]))
+		for res in PROC_RES:
+			if str(res) != pick:
+				muls[res] = float(muls[res]) + float(pc.get("deal_others_bump", 0.06))
+		market_deal_res = pick
+	for res in PROC_RES:
+		market_prices[res] = int(round(float(get_base_price(res)) * float(muls[res]) / 100.0)) * 100
+
+
+func get_storage_capacity() -> int:
+	var pc := _proc()
+	var cap := int(pc.get("site_laydown", 2))
+	var lv := get_building_level("warehouse", true)
+	if lv >= 1:
+		var arr: Array = pc.get("warehouse_capacity", [6, 12, 20])
+		cap = maxi(cap, int(arr[clampi(lv - 1, 0, arr.size() - 1)]))
+	return cap
+
+
+func get_stored_units() -> int:
+	return int(inventory["structure"]["qty"]) + int(inventory["finishing"]["qty"])
+
+
+func get_inventory_value() -> int:
+	return int(inventory["structure"]["cost"]) + int(inventory["finishing"]["cost"]) + int(equip_booked["cost"])
+
+
+static func phase_for_progress(progress: int, duration_q: int) -> String:
+	## Equal thirds (0-32 / 33-65 / 66-100) so S0 (3Q) passes 1-1-1 and S5 (6Q) passes 2-2-2.
+	## Short 2Q jobs go structure -> finishing.
+	if duration_q <= 2:
+		return "structure" if progress < 50 else "finishing"
+	if progress < 33:
+		return "equipment"
+	if progress < 66:
+		return "structure"
+	return "finishing"
+
+
+func get_site_phase(s: Dictionary) -> String:
+	## Phase is locked at the START of each quarter, so a mid-quarter inspection (+12%) never burns a booking.
+	if s.has("phase"):
+		return str(s["phase"])
+	return phase_for_progress(int(s.get("progress", 0)), int(s.get("duration_q", 2)))
+
+
+func units_required(s: Dictionary) -> int:
+	var q := mini(int(s.get("direct_cost_remaining", 0)), int(s.get("weekly_cost_base", 0)))
+	if q <= 0:
+		return 0
+	var u := int(_proc().get("units_per_tier", {}).get(str(s.get("tier", "small")), 1))
+	var p := maxi(1, get_base_price(get_site_phase(s)))
+	return clampi(int(ceil(float(q) / float(p))), 0, u)
+
+
+func get_procurement_needs() -> Dictionary:
+	var need := {"equipment": 0, "structure": 0, "finishing": 0}
+	for s in sites:
+		var ph := get_site_phase(s)
+		need[ph] = int(need[ph]) + units_required(s)
+	return need
+
+
+func get_stock_of(res: String) -> int:
+	if res == "equipment":
+		return int(equip_booked["qty"])
+	return int(inventory[res]["qty"])
+
+
+func buy_material(res: String, qty: int = 1) -> Dictionary:
+	## IAS 2: asset swap (cash -> inventory). No P&L impact until issued to a site.
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
+	if not PROC_STORED.has(res):
+		return {"ok": false, "msg_ar": "بند غير قابل للتخزين", "msg_en": "Not a storable item"}
+	qty = maxi(1, qty)
+	if get_stored_units() + qty > get_storage_capacity():
+		return {"ok": false, "msg_ar": "سعة التخزين ممتلئة — ابنِ أو طوّر مخزن خامات", "msg_en": "Storage full — build or upgrade a Material Yard"}
+	var cost := qty * get_market_price(res)
+	if company_cash < cost:
+		return {"ok": false, "msg_ar": "كاش الشركة لا يكفي", "msg_en": "Not enough company cash"}
+	company_cash -= cost
+	inventory[res]["qty"] = int(inventory[res]["qty"]) + qty
+	inventory[res]["cost"] = int(inventory[res]["cost"]) + cost
+	stats["inv_purchases"] = int(stats.get("inv_purchases", 0)) + cost
+	post_ledger_entry("company", "inv_buy", -cost, "شراء %d وحدة %s للمخزن (أصل لا مصروف)" % [qty, res_name(res, true)], "Bought %d unit(s) of %s to stock (asset)" % [qty, res_name(res, false)], -1, -1, false)
+	return {"ok": true, "msg_ar": "اشتريت %d وحدة %s بـ %s." % [qty, res_name(res, true), fmt_money(cost)], "msg_en": "Bought %d %s for %s." % [qty, res_name(res, false), fmt_money(cost)]}
+
+
+func book_equipment(qty: int = 1) -> Dictionary:
+	## IFRS 16.5 short-term hire, prepaid for THIS quarter only; unused units expire as an idle-hire loss.
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
+	qty = maxi(1, qty)
+	if int(equip_booked["qty"]) + qty > int(_proc().get("equipment_cap", 6)):
+		return {"ok": false, "msg_ar": "وصلت للحد الأقصى لحجز المعدات هذا الربع", "msg_en": "Equipment booking cap reached this quarter"}
+	var cost := qty * get_market_price("equipment")
+	if company_cash < cost:
+		return {"ok": false, "msg_ar": "كاش الشركة لا يكفي", "msg_en": "Not enough company cash"}
+	company_cash -= cost
+	equip_booked["qty"] = int(equip_booked["qty"]) + qty
+	equip_booked["cost"] = int(equip_booked["cost"]) + cost
+	post_ledger_entry("company", "equip_prepaid", -cost, "حجز %d وحدة إيجار معدات حفر لهذا الربع (مدفوع مقدمًا)" % qty, "Booked %d unit(s) of excavation hire for this quarter (prepaid)" % qty, -1, -1, false)
+	return {"ok": true, "msg_ar": "حجزت %d وحدة معدات حفر بـ %s." % [qty, fmt_money(cost)], "msg_en": "Booked %d excavation unit(s) for %s." % [qty, fmt_money(cost)]}
+
+
+func cancel_equipment_booking() -> Dictionary:
+	var c := int(equip_booked["cost"])
+	if c <= 0:
+		return {"ok": false, "msg_ar": "لا يوجد حجز معدات", "msg_en": "No equipment booking"}
+	company_cash += c
+	post_ledger_entry("company", "equip_cancel", c, "إلغاء حجز المعدات قبل بدء الربع", "Equipment booking cancelled before quarter start", -1, -1, false)
+	equip_booked = {"qty": 0, "cost": 0}
+	return {"ok": true, "msg_ar": "أُلغي حجز المعدات واستُرد %s." % fmt_money(c), "msg_en": "Booking cancelled; %s refunded." % fmt_money(c)}
+
+
+func secure_quarter_needs() -> Dictionary:
+	## One-tap JIT cover for this quarter's phase needs (bounded by storage capacity and cash).
+	var need := get_procurement_needs()
+	var cash0 := company_cash
+	var missing := 0
+	var sh_eq := int(need["equipment"]) - int(equip_booked["qty"])
+	if sh_eq > 0:
+		if not bool(book_equipment(sh_eq)["ok"]):
+			missing += sh_eq
+	for res in PROC_STORED:
+		var sh := int(need[res]) - int(inventory[res]["qty"])
+		if sh > 0:
+			var q := mini(sh, maxi(0, get_storage_capacity() - get_stored_units()))
+			var got := 0
+			if q > 0 and bool(buy_material(str(res), q)["ok"]):
+				got = q
+			missing += sh - got
+	var spent := cash0 - company_cash
+	if missing == 0 and spent == 0:
+		return {"ok": true, "spent": 0, "missing": 0, "msg_ar": "احتياج هذا الربع مؤمَّن بالفعل.", "msg_en": "This quarter is already covered."}
+	if missing == 0:
+		return {"ok": true, "spent": spent, "missing": 0, "msg_ar": "أُمِّن احتياج الربع بـ %s." % fmt_money(spent), "msg_en": "Quarter covered for %s." % fmt_money(spent)}
+	return {"ok": spent > 0, "spent": spent, "missing": missing, "msg_ar": "تأمين جزئي: ينقص %d وحدة (السعة أو الكاش)." % missing, "msg_en": "Partial cover: %d unit(s) short (storage or cash)." % missing}
+
+
+func _consume_stock(res: String, u: int) -> Array:
+	## Weighted-average issue (IAS 2.25). Returns [units_taken, cogs]. Cash is NOT touched (already paid).
+	var pool: Dictionary = equip_booked if res == "equipment" else inventory[res]
+	var avail := int(pool["qty"])
+	var take := mini(u, avail)
+	if take <= 0:
+		return [0, 0]
+	var cogs := int(pool["cost"]) if take == avail else int(round(float(pool["cost"]) * float(take) / float(avail)))
+	pool["qty"] = avail - take
+	pool["cost"] = int(pool["cost"]) - cogs
+	return [take, cogs]
+
+
+func _resolve_pending_bids(candidates: Array) -> void:
+	var resolved_bids := pending_bids.duplicate(true)
+	pending_bids.clear()
+	for bid in resolved_bids:
+		var sid := str(bid["id"])
+		var bb := int(bid["bid_bond"])
+		var won := rng.randf() < float(bid["win_prob"])
+		if won:
+			stats["bids_won"] = int(stats["bids_won"]) + 1
+			var new_site := _create_site_from_award(bid)
+			sites.append(new_site)
+			candidates.append({
+				"prio": 86, "sev": "good",
+				"tag_ar": "فوز بمناقصة", "tag_en": "Contract Won",
+				"text_ar": "فزت بعقد %s (%s) — جهّز مشتريات مرحلة %s." % [sid, fmt_money(int(bid["v_bid"])), phase_name(str(new_site["phase"]), true)],
+				"text_en": "Won %s (%s) — prepare %s supplies." % [sid, fmt_money(int(bid["v_bid"])), phase_name(str(new_site["phase"]), false)],
+				"theory_id": "gametheory"
+			})
+		else:
+			stats["bids_lost"] = int(stats["bids_lost"]) + 1
+			lg_restricted_cash = maxi(0, lg_restricted_cash - bb)
+			company_cash += bb
+			tender_cooldowns[sid] = 1
+			post_ledger_entry("company", "bid_bond_back", bb, "رد خطاب ضمان ابتدائي %s (خسارة العطاء)" % sid, "Bid Bond refunded %s (lost)" % sid, -1, -1, false)
+			candidates.append({
+				"prio": 72, "sev": "neutral",
+				"tag_ar": "لم يُرسَ العطاء", "tag_en": "Bid Lost",
+				"text_ar": "خسرت مناقصة %s ورُدَّ الضمان الابتدائي (%s)." % [sid, fmt_money(bb)],
+				"text_en": "Lost %s; Bid Bond refunded (%s)." % [sid, fmt_money(bb)],
+				"theory_id": "sunkcost"
+			})
+
+
 func _get_tender_def(site_id: String) -> Dictionary:
 	for td in config.get("tenders", []):
 		if str(td["id"]) == site_id:
@@ -889,6 +1155,21 @@ func has_any_ready_warehouse() -> bool:
 	return get_building_level("warehouse", true) >= 1
 
 
+func get_finishing_sites_count() -> int:
+	## Active sites in their final quarter (expected to hand over at end of this turn).
+	var cnt := 0
+	for s in sites:
+		var base_step := int(ceil(100.0 / float(maxi(1, int(s.get("duration_q", 2))))))
+		if int(s.get("progress", 0)) + base_step >= 100:
+			cnt += 1
+	return cnt
+
+
+func get_effective_occupied_slots() -> int:
+	## Pipeline bidding: frees a slot during a site's final quarter so awarding bids after execution creates zero dead quarters.
+	return maxi(0, sites.size() - get_finishing_sites_count()) + pending_bids.size()
+
+
 func estimate_win_prob(site_id: String, bid_tier: String) -> float:
 	var td := _get_tender_def(site_id)
 	if td.is_empty():
@@ -903,7 +1184,7 @@ func estimate_win_prob(site_id: String, bid_tier: String) -> float:
 	var hq_term: float = [0.0, 0.06, 0.12][clampi(get_hq_level() - 1, 0, 2)]
 	var sales_term := _best_sales_bid_bonus()
 	var track_term := minf(0.09, float(stats["sites_completed"]) * 0.03)
-	var overload_pen := -0.15 if (sites.size() + pending_bids.size()) >= get_max_parallel_sites() else 0.0
+	var overload_pen := -0.15 if get_effective_occupied_slots() >= get_max_parallel_sites() else 0.0
 	var shock_adj := _current_private_prob_adj() if bool(td.get("is_private", false)) else (0.10 if has_active_shock("covid_2020") and str(td.get("sector", "")) in ["healthcare_smart", "datacenter"] else (0.12 if has_active_shock("ai_infra_2025") and tier == "mega" else 0.0))
 	return clampf(base_prob + tier_fit + rep_term + hq_term + sales_term + track_term + overload_pen + shock_adj, 0.08, 0.94)
 
@@ -946,7 +1227,7 @@ func submit_bid(site_id: String, bid_tier: String = "balanced") -> Dictionary:
 		return {"ok": false, "msg_ar": "استراتيجية غير معروفة", "msg_en": "Invalid strategy"}
 	if era < int(strat.get("min_era", 1)) and reputation < int(strat.get("min_rep", 0)):
 		return {"ok": false, "msg_ar": "التسعير المتميز يتطلب العصر 2 أو سمعة 60 فأعلى", "msg_en": "Premium bid requires Era 2 or Rep >= 60"}
-	if (sites.size() + pending_bids.size()) >= get_max_parallel_sites() + 1:
+	if get_effective_occupied_slots() >= get_max_parallel_sites() + 1:
 		return {"ok": false, "msg_ar": "وصلت للحد الأقصى للقدرة (+1 توسع مفرط)", "msg_en": "At max capacity (+1 overtrade cap)"}
 	if ap < 1:
 		return {"ok": false, "msg_ar": "تحتاج 1 AP لتقديم العطاء", "msg_en": "Need 1 AP to bid"}
@@ -989,7 +1270,7 @@ func submit_bid(site_id: String, bid_tier: String = "balanced") -> Dictionary:
 			"Carillion plc UK (Jan 15, 2018) collapsed from thin-margin fixed-price public contracts and debt.",
 			"gametheory"
 		)
-	elif (sites.size() + pending_bids.size()) > get_max_parallel_sites():
+	elif get_effective_occupied_slots() > get_max_parallel_sites():
 		_set_smart_note(
 			"تحذير: تجاوزت سعة المقر — خطر الإفراط في التوسع فوق السيولة!",
 			"Warning: exceeding HQ capacity — Overtrading risk!",
@@ -1070,6 +1351,7 @@ func _create_site_from_award(bid: Dictionary) -> Dictionary:
 		"progress": 0,
 		"vo_value": 0,
 		"status": "active",
+		"phase": phase_for_progress(0, dur_q),
 		"ld_total": 0
 	}
 
@@ -1296,38 +1578,6 @@ func end_quarter() -> Dictionary:
 		else:
 			tender_cooldowns[sid] = nv
 
-	# 3. Resolve submitted pending bids
-	var resolved_bids := pending_bids.duplicate(true)
-	pending_bids.clear()
-	for bid in resolved_bids:
-		var sid := str(bid["id"])
-		var bb := int(bid["bid_bond"])
-		var won := rng.randf() < float(bid["win_prob"])
-		if won:
-			stats["bids_won"] = int(stats["bids_won"]) + 1
-			var new_site := _create_site_from_award(bid)
-			sites.append(new_site)
-			candidates.append({
-				"prio": 86, "sev": "good",
-				"tag_ar": "فوز بمناقصة", "tag_en": "Contract Won",
-				"text_ar": "فزت بعقد %s (%s) — بدأت التعبئة." % [sid, fmt_money(int(bid["v_bid"]))],
-				"text_en": "Won %s (%s) — mobilization started." % [sid, fmt_money(int(bid["v_bid"]))],
-				"theory_id": "gametheory"
-			})
-		else:
-			stats["bids_lost"] = int(stats["bids_lost"]) + 1
-			lg_restricted_cash = maxi(0, lg_restricted_cash - bb)
-			company_cash += bb
-			tender_cooldowns[sid] = 1
-			post_ledger_entry("company", "bid_bond_back", bb, "رد خطاب ضمان ابتدائي %s (خسارة العطاء)" % sid, "Bid Bond refunded %s (lost)" % sid, -1, -1, false)
-			candidates.append({
-				"prio": 72, "sev": "neutral",
-				"tag_ar": "لم يُرسَ العطاء", "tag_en": "Bid Lost",
-				"text_ar": "خسرت مناقصة %s ورُدَّ الضمان الابتدائي (%s)." % [sid, fmt_money(bb)],
-				"text_en": "Lost %s; Bid Bond refunded (%s)." % [sid, fmt_money(bb)],
-				"theory_id": "sunkcost"
-			})
-
 	# 4. Fixed OpEx, Showroom SLA net, Sales Office quick orders, Utilization-tied HQ retainer
 	var total_opex := 0
 	var showroom_income := 0
@@ -1436,10 +1686,23 @@ func end_quarter() -> Dictionary:
 		post_ledger_entry("company", "holding_fee", -hfee, "رسوم حيازة أراضٍ غير مبنية", "Unbuilt land holding fee", -1, -1, true)
 
 	# 5. Evaluate Overtrading & Site Neglect
-	var total_direct_next := 0
+	# Pre-funded stock/hire covering THIS quarter's active site phases is already paid — only uncovered outflow strains cash!
+	# Speculative wrong-phase stock (e.g. cheap paints during a steel shortage) does NOT count as covered.
+	var total_cash_need_next := 0
+	var rem_avail := {
+		"equipment": int(equip_booked["qty"]),
+		"structure": int(inventory["structure"]["qty"]),
+		"finishing": int(inventory["finishing"]["qty"])
+	}
 	for s in sites:
-		total_direct_next += mini(int(s["direct_cost_remaining"]), int(s["weekly_cost_base"]))
-	overtrading_active = (sites.size() > get_max_parallel_sites()) or (sites.size() >= 2 and company_cash < total_direct_next)
+		var q_plan := mini(int(s["direct_cost_remaining"]), int(s["weekly_cost_base"]))
+		var ph := get_site_phase(s)
+		var u_req := units_required(s)
+		var u_cov := mini(u_req, int(rem_avail[ph]))
+		rem_avail[ph] = int(rem_avail[ph]) - u_cov
+		var covered_budget := mini(q_plan, u_cov * get_base_price(ph))
+		total_cash_need_next += maxi(0, q_plan - covered_budget)
+	overtrading_active = (sites.size() > get_max_parallel_sites()) or (sites.size() >= 2 and company_cash < total_cash_need_next)
 	if overtrading_active:
 		stats["overtrade_turns"] = int(stats["overtrade_turns"]) + 1
 		candidates.append({
@@ -1465,21 +1728,47 @@ func end_quarter() -> Dictionary:
 	var shock_prog_m := _current_shock_progress_mul()
 	var covid_active := has_active_shock("covid_2020")
 	var still_active: Array = []
+	var shortage_ids: Array = []
+	var shortage_phase := ""
+	var pc := _proc()
+	var labor_m := 1.0 + maxf(0.0, shock_cost_m - 1.0) * float(pc.get("labor_shock_share", 0.25))
+	var spot_prem := float(pc.get("spot_premium", 1.18))
+	var bottleneck := float(pc.get("bottleneck_slowdown", 0.35))
 
 	for s in sites:
 		s["turns_active"] = int(s["turns_active"]) + 1
 		var wh_disc := _best_warehouse_discount_for(int(s["x"]), int(s["y"]))
-		# Warehouse buffer stock cushions 2003 / 2016 / 2020 COVID supply-chain spikes!
-		var eff_shock_cost := shock_cost_m
-		if eff_shock_cost > 1.0 and has_any_ready_warehouse():
-			eff_shock_cost = 1.0 + (eff_shock_cost - 1.0) * 0.35
 		var over_mul := 1.12 if overtrading_active else 1.0
+		# G2.1 BOQ carve-out: phase material units come from stock/booking (cost already paid) or spot (+18%).
 		var q_cost_planned := mini(int(s["direct_cost_remaining"]), int(s["weekly_cost_base"]))
-		var q_cost_actual := int(round(float(q_cost_planned) * (1.0 - wh_disc) * eff_shock_cost * over_mul))
+		var phase_now := get_site_phase(s)
+		var u_req := units_required(s)
+		var material_budget := mini(q_cost_planned, u_req * get_base_price(phase_now))
+		var non_mat := q_cost_planned - material_budget
+		var shortage_ratio := 0.0
 		if q_cost_planned > 0:
 			s["direct_cost_remaining"] = int(s["direct_cost_remaining"]) - q_cost_planned
-			company_cash -= q_cost_actual
-			post_ledger_entry("company", "site_cost", -q_cost_actual, "تكلفة تنفيذ %s" % str(s["id"]), "Execution cost %s" % str(s["id"]), int(s["x"]), int(s["y"]), true)
+			var non_mat_actual := int(round(float(non_mat) * (1.0 - wh_disc) * labor_m * over_mul))
+			if non_mat_actual > 0:
+				company_cash -= non_mat_actual
+				post_ledger_entry("company", "site_cost", -non_mat_actual, "عمالة وتنفيذ %s" % str(s["id"]), "Labour & execution %s" % str(s["id"]), int(s["x"]), int(s["y"]), true)
+			if u_req > 0:
+				var took := _consume_stock(phase_now, u_req)
+				var u_stock := int(took[0])
+				var cogs := int(took[1])
+				if cogs > 0:
+					# COGS (IAS 2.34): profit impact only — cash was paid at purchase/booking (zero double count)
+					post_ledger_entry("company", "stock_issue", -cogs, "صرف %d وحدة %s من المخزون لـ %s" % [u_stock, res_name(phase_now, true), str(s["id"])], "Issued %d %s from stock to %s" % [u_stock, res_name(phase_now, false), str(s["id"])], int(s["x"]), int(s["y"]), true)
+				stats["stock_units_used"] = int(stats["stock_units_used"]) + u_stock
+				var u_spot := u_req - u_stock
+				if u_spot > 0:
+					var spot_cost := u_spot * int(round(float(get_market_price(phase_now)) * spot_prem * over_mul))
+					company_cash -= spot_cost
+					post_ledger_entry("company", "spot_buy", -spot_cost, "شراء طارئ +18%% لـ %d وحدة %s (%s)" % [u_spot, res_name(phase_now, true), str(s["id"])], "Spot buy +18%% for %d %s (%s)" % [u_spot, res_name(phase_now, false), str(s["id"])], int(s["x"]), int(s["y"]), true)
+					stats["spot_units"] = int(stats["spot_units"]) + u_spot
+					shortage_ratio = float(u_spot) / float(u_req)
+					shortage_ids.append(str(s["id"]))
+					shortage_phase = phase_now
 
 		var base_step := int(ceil(100.0 / float(maxi(1, int(s["duration_q"])))))
 		var eff_prog_m := shock_prog_m
@@ -1489,8 +1778,11 @@ func end_quarter() -> Dictionary:
 			eff_prog_m *= 0.60
 		if site_neglected:
 			eff_prog_m *= 0.40
+		if shortage_ratio > 0.0:
+			eff_prog_m *= (1.0 - bottleneck * shortage_ratio) # TOC: the missing input throttles the whole site
 		var step := maxi(8, int(round(float(base_step) * eff_prog_m)))
 		s["progress"] = clampi(int(s["progress"]) + step, 0, 100)
+		s["phase"] = phase_for_progress(int(s["progress"]), int(s["duration_q"]))
 
 		# Overdue LD penalty (compressed 3%/Q capped 10%)
 		if int(s["turns_active"]) >= int(s["duration_q"]) + 2 and int(s["progress"]) < 100:
@@ -1561,6 +1853,47 @@ func end_quarter() -> Dictionary:
 			still_active.append(s)
 	sites = still_active
 
+	# 6b. G2.1 idle equipment hire expires (IFRS 16.5 prepaid -> loss) + variable holding cost on yard stock (IAS 2.16)
+	if int(equip_booked["qty"]) > 0:
+		var idle_cost := int(equip_booked["cost"])
+		stats["idle_equipment_units"] = int(stats["idle_equipment_units"]) + int(equip_booked["qty"])
+		post_ledger_entry("company", "idle_hire", -idle_cost, "خسارة إيجار معدات بلا عمل (%d وحدة)" % int(equip_booked["qty"]), "Idle equipment hire loss (%d unit(s))" % int(equip_booked["qty"]), -1, -1, true)
+		candidates.append({
+			"prio": 74, "sev": "warn",
+			"tag_ar": "معدات بلا عمل", "tag_en": "Idle Equipment",
+			"text_ar": "دفعت %s إيجار معدات ولم يكن هناك موقع في مرحلة الحفر." % fmt_money(idle_cost),
+			"text_en": "Paid %s for equipment with no site in excavation." % fmt_money(idle_cost),
+			"theory_id": "jit"
+		})
+		equip_booked = {"qty": 0, "cost": 0}
+	var stock_val := int(inventory["structure"]["cost"]) + int(inventory["finishing"]["cost"])
+	if stock_val > 0:
+		var h_rate := float(pc.get("holding_rate_inflation", 0.05)) if has_active_shock("inflation_rates_2022") else float(pc.get("holding_rate", 0.03))
+		var hcost := int(round(float(stock_val) * h_rate))
+		if hcost > 0:
+			company_cash -= hcost
+			stats["holding_paid"] = int(stats["holding_paid"]) + hcost
+			post_ledger_entry("company", "stock_holding", -hcost, "تكلفة حيازة مخزون (تأمين وتلف وتمويل)", "Stock holding cost (insurance, wastage, financing)", -1, -1, true)
+	if not shortage_ids.is_empty():
+		candidates.append({
+			"prio": 89, "sev": "bad",
+			"tag_ar": "عجز خامات", "tag_en": "Supply Shortage",
+			"text_ar": "%s اشترى %s طارئًا بـ +18%% وتباطأ الإنجاز." % ["، ".join(shortage_ids), res_name(shortage_phase, true)],
+			"text_en": "%s bought %s at spot +18%% and slowed down." % [", ".join(shortage_ids), res_name(shortage_phase, false)],
+			"theory_id": "toc"
+		})
+		if not shortage_note_shown and _note_turn != turn_index:
+			shortage_note_shown = true
+			_set_smart_note(
+				"عنق زجاجة: الموقع دخل مرحلة %s وخاماتها غير مؤمَّنة." % phase_name(shortage_phase, true),
+				"Bottleneck: the site entered %s without its inputs secured." % phase_name(shortage_phase, false),
+				"شراء طارئ بـ +18% وتباطؤ حتى 35% — الرخيص الذي لا تحتاجه الآن لا يعوّض عجز ما تحتاجه.",
+				"Spot +18% and up to 35% slower — a cheap item you do not need yet never offsets a shortage of the one you do.",
+				"نظرية القيود (Goldratt): أبطأ حلقة تحدد سرعة المشروع كله. تويوتا 2020–2021 احتفظت بمخزون أمان للمكونات الحرجة فاستمرت بينما توقفت مصانع منافسيها.",
+				"Theory of Constraints (Goldratt): the slowest link sets the pace. Toyota kept safety stock of critical parts in 2020-2021 and kept running while rivals halted.",
+				"toc"
+			)
+
 	# 7. Settle maturing cash receivables (IPC cash + Retention asset swap)
 	var collected := 0
 	var rem_rec: Array = []
@@ -1581,6 +1914,10 @@ func end_quarter() -> Dictionary:
 			"text_en": "Collected %s into company cash." % fmt_money(collected),
 			"theory_id": "ccc"
 		})
+
+	# 7b. G2.1: resolve bids AFTER site execution — newly won sites start next quarter at 0% so the player
+	# sees the Excavation phase and books equipment deliberately (no forced spot penalty on award).
+	_resolve_pending_bids(candidates)
 
 	# 8. Burnout / energy / cash insolvency
 	var excess_sites := maxi(0, sites.size() - get_max_parallel_sites())
@@ -1610,6 +1947,20 @@ func end_quarter() -> Dictionary:
 		})
 	else:
 		negative_cash_turns = 0
+
+	# 9. G2.1: roll next quarter's market prices (lagged 1Q behind active shocks => the market signal is a buying window)
+	var cur_ids: Array = []
+	for sh in active_shocks:
+		cur_ids.append(str(sh["id"]))
+	_roll_market_prices(cur_ids)
+	if market_deal_res != "":
+		candidates.append({
+			"prio": 76, "sev": "neutral",
+			"tag_ar": "عرض تصفية", "tag_en": "Clearance Deal",
+			"text_ar": "مورد يعرض %s بـ %s للوحدة — مفيد فقط لو ستحتاجه قريبًا." % [res_name(market_deal_res, true), fmt_money(get_market_price(market_deal_res))],
+			"text_en": "A supplier offers %s at %s/unit — only useful if you need it soon." % [res_name(market_deal_res, false), fmt_money(get_market_price(market_deal_res))],
+			"theory_id": "wc"
+		})
 
 	var delta_cash := company_cash - start_cash
 	if candidates.is_empty():
@@ -1687,7 +2038,7 @@ func compute_net_equity() -> int:
 	var rec_sum := 0
 	for r in receivables:
 		rec_sum += int(r["amount"])
-	return company_cash + lg_restricted_cash + land_val + bld_val + rec_sum
+	return company_cash + lg_restricted_cash + land_val + bld_val + rec_sum + get_inventory_value()
 
 
 func _evaluate_rank() -> void:
@@ -1757,6 +2108,11 @@ func save_to_dict() -> Dictionary:
 		"ledger": ledger,
 		"vo_pending": vo_pending,
 		"vo_triggered_sites": vo_triggered_sites,
+		"inventory": inventory,
+		"equip_booked": equip_booked,
+		"market_prices": market_prices,
+		"market_deal_res": market_deal_res,
+		"shortage_note_shown": shortage_note_shown,
 		"shocks_schedule": shocks_schedule,
 		"active_shocks": active_shocks,
 		"shocks_seen": shocks_seen,
@@ -1856,6 +2212,32 @@ func load_from_dict(d: Dictionary) -> bool:
 	final_equity = int(d.get("final_equity", 0))
 	if d.get("stats") is Dictionary:
 		stats = d["stats"].duplicate(true)
+	for sk in ["inv_purchases", "stock_units_used", "spot_units", "idle_equipment_units", "holding_paid"]:
+		if not stats.has(sk):
+			stats[sk] = 0
+	# G2.1 procurement state (safe defaults for older G2 saves)
+	inventory = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}}
+	var inv_d = d.get("inventory", {})
+	if inv_d is Dictionary:
+		for res in PROC_STORED:
+			if inv_d.has(res) and inv_d[res] is Dictionary:
+				inventory[res] = {"qty": clampi(int(inv_d[res].get("qty", 0)), 0, 999), "cost": maxi(0, int(inv_d[res].get("cost", 0)))}
+	equip_booked = {"qty": 0, "cost": 0}
+	var eb = d.get("equip_booked", {})
+	if eb is Dictionary:
+		equip_booked = {"qty": clampi(int(eb.get("qty", 0)), 0, 99), "cost": maxi(0, int(eb.get("cost", 0)))}
+	market_prices = {}
+	var mp = d.get("market_prices", {})
+	for res in PROC_RES:
+		var dflt := get_base_price(str(res))
+		market_prices[res] = maxi(100, int(mp.get(res, dflt))) if mp is Dictionary else dflt
+	market_deal_res = str(d.get("market_deal_res", ""))
+	if not PROC_STORED.has(market_deal_res):
+		market_deal_res = ""
+	shortage_note_shown = bool(d.get("shortage_note_shown", false))
+	for s in sites:
+		if not s.has("phase") or not PROC_RES.has(str(s["phase"])):
+			s["phase"] = phase_for_progress(int(s.get("progress", 0)), int(s.get("duration_q", 2)))
 	return true
 
 
