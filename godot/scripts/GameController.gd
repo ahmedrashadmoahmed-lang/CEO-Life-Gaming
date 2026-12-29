@@ -20,11 +20,15 @@ var safe_margin: MarginContainer
 var top_hud: PanelContainer
 var btn_era_pill: Button
 var lbl_date_ap: Label
-var lbl_corp: Label
-var lbl_pers: Label
+var btn_corp: Button
+var btn_pers: Button
 var btn_lang_hud: Button
 var btn_log: Button
 var energy_bar: ColorRect
+var quarter_bar: ColorRect
+var btn_objective: Button
+var spd_buttons: Dictionary = {}
+var lbl_ticker: Label
 var land_legend: PanelContainer
 var era_banner: PanelContainer
 var era_banner_timer: float = 0.0
@@ -46,6 +50,7 @@ var tile_inspector: PanelContainer
 var build_palette: PanelContainer
 var tenders_sheet: PanelContainer
 var supply_sheet: PanelContainer
+var treasury_sheet: PanelContainer
 var era_sheet: PanelContainer
 var weekly_report: PanelContainer
 var notebook_drawer: PanelContainer
@@ -60,6 +65,13 @@ var pending_build_tile := Vector2i(-1, -1)
 var inspected_tile := Vector2i(-1, -1)
 var tenders_tab := "available"
 var nb_tab := "ledger"
+var bank_tenor_mode := "bridge" # bridge (match project remaining) | growth (6Q)
+# M1 Live Clock (0=Pause, 1=1x [18s/Q], 2=2x [9s/Q], 4=4x [4.5s/Q])
+var sim_speed: int = 1
+var quarter_elapsed: float = 0.0
+const BASE_Q_SECONDS := 18.0
+var _last_seen_shock_cnt: int = 0
+var _last_era_ready: bool = false
 
 # Warm sunlit palette (WCAG >= 5.0:1 verified by studio-ui-designer)
 const BG_CREAM := Color("#FBF7F0")
@@ -104,6 +116,17 @@ func _process(delta: float) -> void:
 		era_banner_timer -= delta
 		if era_banner_timer <= 0.0 and era_banner:
 			era_banner.visible = false
+	# M1 Live Real-Time Quarter Clock (auto-pauses on overlays, sheets, modals, or important decisions)
+	if sim_speed > 0 and core and not core.game_over and start_overlay and not start_overlay.visible and not _any_sheet_open() and not _any_modal_open():
+		var dur := BASE_Q_SECONDS / float(sim_speed)
+		quarter_elapsed += delta
+		if quarter_bar:
+			quarter_bar.anchor_right = clampf(quarter_elapsed / dur, 0.0, 1.0)
+		if quarter_elapsed >= dur:
+			quarter_elapsed = 0.0
+			if quarter_bar:
+				quarter_bar.anchor_right = 0.0
+			_on_end_quarter(true)
 
 
 func _notification(what: int) -> void:
@@ -119,8 +142,15 @@ func _notification(what: int) -> void:
 
 
 func _any_sheet_open() -> bool:
-	for s in [tile_inspector, build_palette, tenders_sheet, supply_sheet, era_sheet, weekly_report, notebook_drawer]:
+	for s in [tile_inspector, build_palette, tenders_sheet, supply_sheet, treasury_sheet, era_sheet, weekly_report, notebook_drawer]:
 		if s and s.visible:
+			return true
+	return false
+
+
+func _any_modal_open() -> bool:
+	for m in [note_dialog, theory_dialog, marriage_dialog, quarter_dialog]:
+		if m and m.visible:
 			return true
 	return false
 
@@ -227,10 +257,10 @@ func _build_scene_tree() -> void:
 	main_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	safe_margin.add_child(main_v)
 
-	# TopHUD (48px, 4px side padding per studio-ui-designer)
+	# TopHUD (48px, Executive Navy #0F172A + Gold #D97706)
 	top_hud = PanelContainer.new()
 	top_hud.custom_minimum_size = Vector2(0, 48)
-	var th_style := _make_style(BG_CREAM, BORDER_WARM, 0, 1, 4)
+	var th_style := _make_style(Color("#0F172A"), Color("#D97706"), 0, 1, 4)
 	th_style.content_margin_top = 2
 	th_style.content_margin_bottom = 2
 	top_hud.add_theme_stylebox_override("panel", th_style)
@@ -241,22 +271,34 @@ func _build_scene_tree() -> void:
 	top_h.add_theme_constant_override("separation", 4)
 	top_hud.add_child(top_h)
 
-	btn_era_pill = _make_button("ع1", AMBER_BG, AMBER_INK, 44, 12)
+	btn_era_pill = _make_button("ع1", Color("#D97706"), Color.WHITE, 44, 12)
 	btn_era_pill.custom_minimum_size = Vector2(44, 44)
-	btn_era_pill.add_theme_stylebox_override("normal", _make_style(AMBER_BG, AMBER_BORDER, 10, 1, 2))
+	btn_era_pill.add_theme_stylebox_override("normal", _make_style(Color("#D97706"), Color("#FDE68A"), 10, 1, 2))
 	btn_era_pill.pressed.connect(_open_era_sheet)
 	top_h.add_child(btn_era_pill)
 
 	lbl_date_ap = _add_hud_cell(top_h, 1.35, "2000 Q1\nAP 6/6")
-	lbl_corp = _add_hud_cell(top_h, 1.0, "شركة\n240K")
-	lbl_pers = _add_hud_cell(top_h, 0.9, "شخصي\n25K")
+	lbl_date_ap.add_theme_color_override("font_color", Color("#F8FAFC"))
+	btn_corp = _make_button("شركة\n240K", Color("#1E293B"), Color("#34D399"), 44, 11)
+	btn_corp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_corp.size_flags_stretch_ratio = 1.05
+	btn_corp.add_theme_stylebox_override("normal", _make_style(Color("#1E293B"), Color("#334155"), 8, 1, 2))
+	btn_corp.pressed.connect(_open_treasury_sheet)
+	top_h.add_child(btn_corp)
 
-	btn_lang_hud = _make_button("EN", SURFACE_INSET, TEAL_TEXT, 44, 12)
+	btn_pers = _make_button("شخصي\n25K", Color("#1E293B"), Color("#FDE68A"), 44, 11)
+	btn_pers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_pers.size_flags_stretch_ratio = 0.95
+	btn_pers.add_theme_stylebox_override("normal", _make_style(Color("#1E293B"), Color("#334155"), 8, 1, 2))
+	btn_pers.pressed.connect(_open_treasury_sheet)
+	top_h.add_child(btn_pers)
+
+	btn_lang_hud = _make_button("EN", Color("#1E293B"), Color("#E2E8F0"), 44, 12)
 	btn_lang_hud.custom_minimum_size = Vector2(44, 44)
 	btn_lang_hud.pressed.connect(_on_toggle_lang)
 	top_h.add_child(btn_lang_hud)
 
-	btn_log = _make_button("دفتر", SURFACE_INSET, INK_DARK, 44, 12)
+	btn_log = _make_button("دفتر", Color("#1E293B"), Color("#E2E8F0"), 44, 12)
 	btn_log.custom_minimum_size = Vector2(46, 44)
 	btn_log.pressed.connect(_open_notebook)
 	top_h.add_child(btn_log)
@@ -275,6 +317,66 @@ func _build_scene_tree() -> void:
 	energy_bar.size_flags_horizontal = Control.SIZE_FILL
 	ebar_bg.add_child(energy_bar)
 
+	# M1: 3px Quarter Progress Bar (live clock)
+	var qbar_bg := ColorRect.new()
+	qbar_bg.color = Color("#CBD5E1")
+	qbar_bg.custom_minimum_size = Vector2(0, 3)
+	qbar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main_v.add_child(qbar_bg)
+
+	quarter_bar = ColorRect.new()
+	quarter_bar.color = PRIMARY_TEAL
+	quarter_bar.custom_minimum_size = Vector2(0, 3)
+	quarter_bar.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	quarter_bar.anchor_right = 0.0
+	qbar_bg.add_child(quarter_bar)
+
+	# M1: Compact Campaign Objective + Speed Strip (38px, zero scroll at 390x844)
+	var obj_panel := PanelContainer.new()
+	obj_panel.custom_minimum_size = Vector2(0, 38)
+	var obj_st := _make_style(Color("#F6F1E7"), BORDER_WARM, 0, 1, 4)
+	obj_st.content_margin_top = 2
+	obj_st.content_margin_bottom = 2
+	obj_panel.add_theme_stylebox_override("panel", obj_st)
+	obj_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	main_v.add_child(obj_panel)
+
+	var obj_h := HBoxContainer.new()
+	obj_h.add_theme_constant_override("separation", 4)
+	obj_panel.add_child(obj_h)
+
+	btn_objective = _make_button("الهدف 1/6", TEAL_BG, TEAL_TEXT, 32, 11)
+	btn_objective.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_objective.clip_text = true
+	btn_objective.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn_objective.pressed.connect(_on_objective_pressed)
+	obj_h.add_child(btn_objective)
+
+	spd_buttons.clear()
+	for sp_item in [{"v": 0, "t": "||"}, {"v": 1, "t": "1x"}, {"v": 2, "t": "2x"}, {"v": 4, "t": "4x"}]:
+		var sv: int = int(sp_item["v"])
+		var sb := _make_button(str(sp_item["t"]), SURFACE_INSET, INK_DARK, 32, 11)
+		sb.custom_minimum_size = Vector2(30, 32)
+		sb.pressed.connect(func(): _set_sim_speed(sv))
+		obj_h.add_child(sb)
+		spd_buttons[sv] = sb
+
+	# M1: Live Market Ticker Strip (24px dark navy)
+	var tick_panel := PanelContainer.new()
+	tick_panel.custom_minimum_size = Vector2(0, 24)
+	var tick_st := _make_style(INK_DARK, AMBER_BORDER, 0, 1, 6)
+	tick_st.content_margin_top = 1
+	tick_st.content_margin_bottom = 1
+	tick_panel.add_theme_stylebox_override("panel", tick_st)
+	tick_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main_v.add_child(tick_panel)
+
+	lbl_ticker = Label.new()
+	lbl_ticker.clip_text = true
+	lbl_ticker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style_label(lbl_ticker, 11, Color("#FDE68A"), HORIZONTAL_ALIGNMENT_CENTER)
+	tick_panel.add_child(lbl_ticker)
+
 	# Playfield Spacer
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -285,7 +387,7 @@ func _build_scene_tree() -> void:
 	land_legend = PanelContainer.new()
 	land_legend.visible = false
 	land_legend.add_theme_stylebox_override("panel", _make_style(BG_CREAM, BORDER_WARM, 999, 1, 6))
-	land_legend.position = Vector2(16, 60)
+	land_legend.position = Vector2(16, 122)
 	ui_root.add_child(land_legend)
 
 	# Non-blocking celebratory Era Banner
@@ -293,7 +395,7 @@ func _build_scene_tree() -> void:
 	era_banner.visible = false
 	era_banner.add_theme_stylebox_override("panel", _make_style(INK_DARK, AMBER_BORDER, 14, 2, 12))
 	era_banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	era_banner.position = Vector2(12, 60)
+	era_banner.position = Vector2(12, 122)
 	ui_root.add_child(era_banner)
 
 	# Floating Toast
@@ -304,10 +406,10 @@ func _build_scene_tree() -> void:
 	_style_label(toast_label, 12, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	main_v.add_child(toast_label)
 
-	# BuildDock (56px flush bottom, 5 primary buttons >= 48px height)
+	# BuildDock (56px flush bottom, Executive Navy #0F172A + Teal primary CTA)
 	build_dock = PanelContainer.new()
 	build_dock.custom_minimum_size = Vector2(0, 56)
-	build_dock.add_theme_stylebox_override("panel", _make_style(BG_CREAM, BORDER_WARM, 0, 1, 4))
+	build_dock.add_theme_stylebox_override("panel", _make_style(Color("#0F172A"), Color("#D97706"), 0, 1, 4))
 	build_dock.mouse_filter = Control.MOUSE_FILTER_STOP
 	main_v.add_child(build_dock)
 
@@ -315,33 +417,33 @@ func _build_scene_tree() -> void:
 	dock_h.add_theme_constant_override("separation", 4)
 	build_dock.add_child(dock_h)
 
-	btn_dock_land = _make_button("أرض", SURFACE_INSET, INK_DARK, 48, 12)
+	btn_dock_land = _make_button("أرض", Color("#1E293B"), Color("#F8FAFC"), 48, 12)
 	btn_dock_land.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_dock_land.pressed.connect(func(): _enter_mode("buy_land"))
 	dock_h.add_child(btn_dock_land)
 
-	btn_dock_build = _make_button("بناء", SURFACE_INSET, INK_DARK, 48, 12)
+	btn_dock_build = _make_button("بناء", Color("#1E293B"), Color("#F8FAFC"), 48, 12)
 	btn_dock_build.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_dock_build.pressed.connect(_open_build_palette)
 	dock_h.add_child(btn_dock_build)
 
-	btn_dock_tenders = _make_button("المناقصات", SURFACE_INSET, INK_DARK, 48, 12)
+	btn_dock_tenders = _make_button("المناقصات", Color("#1E293B"), Color("#F8FAFC"), 48, 12)
 	btn_dock_tenders.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_dock_tenders.size_flags_stretch_ratio = 1.25
 	btn_dock_tenders.pressed.connect(_open_tenders_sheet)
 	dock_h.add_child(btn_dock_tenders)
 
-	btn_dock_supply = _make_button("المخزن", SURFACE_INSET, INK_DARK, 48, 12)
+	btn_dock_supply = _make_button("المخزن", Color("#1E293B"), Color("#F8FAFC"), 48, 12)
 	btn_dock_supply.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_dock_supply.pressed.connect(_open_supply_sheet)
 	dock_h.add_child(btn_dock_supply)
 
-	btn_dock_era = _make_button("العصر", SURFACE_INSET, INK_DARK, 48, 12)
+	btn_dock_era = _make_button("العصر", Color("#1E293B"), Color("#F8FAFC"), 48, 12)
 	btn_dock_era.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_dock_era.pressed.connect(_open_era_sheet)
 	dock_h.add_child(btn_dock_era)
 
-	btn_dock_next = _make_button("الربع التالي «", INK_DARK, BG_CREAM, 48, 12)
+	btn_dock_next = _make_button("الربع التالي «", PRIMARY_TEAL, Color.WHITE, 48, 12)
 	btn_dock_next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_dock_next.size_flags_stretch_ratio = 1.45
 	btn_dock_next.pressed.connect(_on_end_quarter)
@@ -377,6 +479,7 @@ func _build_scene_tree() -> void:
 	build_palette = _create_sheet_panel(sheet_anchor)
 	tenders_sheet = _create_sheet_panel(sheet_anchor)
 	supply_sheet = _create_sheet_panel(sheet_anchor)
+	treasury_sheet = _create_sheet_panel(sheet_anchor)
 	era_sheet = _create_sheet_panel(sheet_anchor)
 	weekly_report = _create_sheet_panel(sheet_anchor)
 	notebook_drawer = _create_sheet_panel(sheet_anchor)
@@ -464,49 +567,133 @@ func _clear_children(c: Control) -> void:
 		ch.queue_free()
 
 
+func _load_hero_texture() -> Texture2D:
+	var hpath := "res://assets/ui/start_hero.png"
+	if ResourceLoader.exists(hpath):
+		var r := load(hpath)
+		if r is Texture2D:
+			return r
+	var img := Image.load_from_file(ProjectSettings.globalize_path(hpath))
+	if img and not img.is_empty():
+		return ImageTexture.create_from_image(img)
+	return null
+
+
 func _rebuild_start_overlay() -> void:
+	## AAA Full-Bleed Key Art Title Screen (Cairo & Nile skyline + curved glass HQ + cranes).
 	_clear_children(start_overlay)
-	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	start_overlay.add_child(cc)
+	start_overlay.color = Color("#0B1120")
 
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(336, 0)
-	card.add_theme_stylebox_override("panel", _make_style(BG_CREAM, AMBER_BORDER, 18, 2, 20))
-	cc.add_child(card)
+	var hero_tex := _load_hero_texture()
+	if hero_tex != null:
+		var bg_rect := TextureRect.new()
+		bg_rect.texture = hero_tex
+		bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		start_overlay.add_child(bg_rect)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
-	card.add_child(vb)
+	# Smooth vertical twilight scrim so skyline & cranes shine on top and typography pops below
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.42, 0.72, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.05, 0.09, 0.16, 0.25),
+		Color(0.05, 0.09, 0.16, 0.15),
+		Color(0.05, 0.09, 0.16, 0.86),
+		Color(0.04, 0.07, 0.13, 0.97)
+	])
+	var gtex := GradientTexture2D.new()
+	gtex.gradient = grad
+	gtex.fill_from = Vector2(0.5, 0.0)
+	gtex.fill_to = Vector2(0.5, 1.0)
+	var scrim := TextureRect.new()
+	scrim.texture = gtex
+	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	start_overlay.add_child(scrim)
 
+	var outer_m := MarginContainer.new()
+	outer_m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	outer_m.add_theme_constant_override("margin_left", 16)
+	outer_m.add_theme_constant_override("margin_right", 16)
+	outer_m.add_theme_constant_override("margin_top", 22)
+	outer_m.add_theme_constant_override("margin_bottom", 28)
+	start_overlay.add_child(outer_m)
+
+	var root_v := VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 10)
+	outer_m.add_child(root_v)
+
+	# Floating top bar: Brand Era pill + crisp AR/EN switch
 	var top_row := HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 8)
-	vb.add_child(top_row)
+	root_v.add_child(top_row)
+
 	var badge := Label.new()
-	badge.text = i18n.t("start_badge")
-	badge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	badge.text = "2000–2026+ · CEO EMPIRE" if not i18n.is_rtl() else "2000–2026+ · إمبراطورية المقاولات"
+	badge.add_theme_stylebox_override("normal", _make_style(Color(0.06, 0.09, 0.16, 0.72), Color("#F59E0B"), 999, 1, 8))
+	_style_label(badge, 12, Color("#FDE68A"), HORIZONTAL_ALIGNMENT_CENTER)
 	badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	badge.add_theme_stylebox_override("normal", _make_style(AMBER_BG, AMBER_BORDER, 999, 1, 6))
-	_style_label(badge, 12, AMBER_INK, HORIZONTAL_ALIGNMENT_CENTER)
 	top_row.add_child(badge)
 
-	var lbtn := _make_button(i18n.t("btn_lang_toggle"), SURFACE_INSET, TEAL_TEXT, 44, 12)
-	lbtn.custom_minimum_size = Vector2(56, 44)
+	var lbtn := _make_button(i18n.t("btn_lang_toggle"), Color(0.06, 0.09, 0.16, 0.78), Color("#F8FAFC"), 44, 12)
+	lbtn.add_theme_stylebox_override("normal", _make_style(Color(0.06, 0.09, 0.16, 0.78), Color("#94A3B8"), 10, 1, 4))
+	lbtn.custom_minimum_size = Vector2(58, 44)
 	lbtn.pressed.connect(_on_toggle_lang)
 	top_row.add_child(lbtn)
 
+	# Open skyline window spacer
+	var sky_spacer := Control.new()
+	sky_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sky_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_v.add_child(sky_spacer)
+
+	# Lower Hero Title Block
+	var hero_center := CenterContainer.new()
+	root_v.add_child(hero_center)
+
+	var hero_v := VBoxContainer.new()
+	hero_v.custom_minimum_size = Vector2(344, 0)
+	hero_v.add_theme_constant_override("separation", 10)
+	hero_center.add_child(hero_v)
+
+	var kicker := Label.new()
+	kicker.text = ("بناء · تفاوض · مناقصات · أزمات عالمية" if i18n.is_rtl() else "BUILD · BID · FINANCE · CONQUER")
+	_style_label(kicker, 11, Color("#F59E0B"), HORIZONTAL_ALIGNMENT_CENTER)
+	hero_v.add_child(kicker)
+
 	var title := Label.new()
 	title.text = i18n.t("app_title")
-	_style_label(title, 28, INK_DARK, HORIZONTAL_ALIGNMENT_CENTER)
-	vb.add_child(title)
+	_style_label(title, 34, Color("#FFFFFF"), HORIZONTAL_ALIGNMENT_CENTER)
+	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	title.add_theme_constant_override("shadow_offset_y", 3)
+	hero_v.add_child(title)
 
 	var sub := Label.new()
 	sub.text = i18n.t("start_sub")
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_style_label(sub, 13, INK_BODY, HORIZONTAL_ALIGNMENT_CENTER)
-	vb.add_child(sub)
+	_style_label(sub, 12, Color("#E2E8F0"), HORIZONTAL_ALIGNMENT_CENTER)
+	hero_v.add_child(sub)
 
-	var btn_start := _make_button(i18n.t("btn_start") + " " + i18n.arrow_next(), PRIMARY_TEAL, Color.WHITE, 48, 15)
+	# 3 compact executive feature chips
+	var chip_r := HBoxContainer.new()
+	chip_r.add_theme_constant_override("separation", 6)
+	hero_v.add_child(chip_r)
+	var chips := ["فئة 5 ← 1", "تمويل بنكي", "2000–2026+"] if i18n.is_rtl() else ["Grade 5->1", "Bank Loans", "2000–2026+"]
+	for ch_txt in chips:
+		var cl := Label.new()
+		cl.text = ch_txt
+		cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cl.add_theme_stylebox_override("normal", _make_style(Color(0.09, 0.14, 0.24, 0.82), Color("#0F766E"), 999, 1, 5))
+		_style_label(cl, 11, Color("#A7F3D0"), HORIZONTAL_ALIGNMENT_CENTER)
+		chip_r.add_child(cl)
+
+	# Vivid Gold-Trimmed Primary Start CTA
+	var btn_start := _make_button(i18n.t("btn_start") + " " + i18n.arrow_next(), PRIMARY_TEAL, Color.WHITE, 52, 16)
+	btn_start.add_theme_stylebox_override("normal", _make_style(Color("#0F766E"), Color("#F59E0B"), 14, 2, 10))
 	btn_start.pressed.connect(func():
 		core.new_game(int(Time.get_unix_time_from_system()) & 0x7FFFFFFF)
 		core.save_game_file()
@@ -515,10 +702,11 @@ func _rebuild_start_overlay() -> void:
 		_refresh_hud()
 		world.queue_redraw()
 	)
-	vb.add_child(btn_start)
+	hero_v.add_child(btn_start)
 
 	if FileAccess.file_exists(EconomyCore.SAVE_PATH) or FileAccess.file_exists(EconomyCore.LEGACY_G1_SAVE_PATH):
-		var btn_res := _make_button(i18n.t("btn_resume"), SURFACE_INSET, INK_DARK, 46, 13)
+		var btn_res := _make_button(i18n.t("btn_resume"), Color(0.09, 0.14, 0.24, 0.86), Color("#FDE68A"), 46, 13)
+		btn_res.add_theme_stylebox_override("normal", _make_style(Color(0.09, 0.14, 0.24, 0.86), Color("#64748B"), 12, 1, 8))
 		btn_res.pressed.connect(func():
 			if core.load_game_file():
 				start_overlay.visible = false
@@ -526,7 +714,7 @@ func _rebuild_start_overlay() -> void:
 				_refresh_hud()
 				world.queue_redraw()
 		)
-		vb.add_child(btn_res)
+		hero_v.add_child(btn_res)
 
 
 func _apply_safe_area() -> void:
@@ -552,6 +740,8 @@ func _apply_language_direction() -> void:
 	ui_root.layout_direction = dir
 	sheet_root.layout_direction = dir
 	modal_root.layout_direction = dir
+	if world:
+		world.is_rtl_ui = i18n.is_rtl()
 	_rebuild_start_overlay()
 	_rebuild_land_legend()
 	_refresh_hud()
@@ -594,22 +784,25 @@ func _show_toast(msg: String) -> void:
 func _refresh_hud() -> void:
 	btn_era_pill.text = i18n.t("hud_era_short") + str(core.era)
 	if core.can_advance_era():
-		btn_era_pill.add_theme_stylebox_override("normal", _make_style(AMBER_BORDER, INK_DARK, 10, 2, 2))
-		btn_era_pill.add_theme_color_override("font_color", Color.WHITE)
+		btn_era_pill.add_theme_stylebox_override("normal", _make_style(Color("#F59E0B"), Color.WHITE, 10, 2, 2))
+		btn_era_pill.add_theme_color_override("font_color", Color("#0F172A"))
 	else:
-		btn_era_pill.add_theme_stylebox_override("normal", _make_style(AMBER_BG, AMBER_BORDER, 10, 1, 2))
-		btn_era_pill.add_theme_color_override("font_color", AMBER_INK)
+		btn_era_pill.add_theme_stylebox_override("normal", _make_style(Color("#D97706"), Color("#FDE68A"), 10, 1, 2))
+		btn_era_pill.add_theme_color_override("font_color", Color.WHITE)
 
 	lbl_date_ap.text = "%s·%d%s\nAP %d/%d" % [i18n.fmt_quarter(core.get_year(), core.get_quarter()), core.age, ("س" if i18n.is_rtl() else "y"), core.ap, core.ap_max]
-	lbl_corp.text = "%s\n%s" % [i18n.t("hud_corp"), EconomyCore.fmt_money(core.company_cash)]
-	lbl_pers.text = "%s\n%s" % [i18n.t("hud_pers"), EconomyCore.fmt_money(core.personal_cash)]
+	btn_corp.text = "%s\n%s" % [i18n.t("hud_corp"), EconomyCore.fmt_money(core.company_cash)]
+	btn_corp.add_theme_color_override("font_color", Color("#FCA5A5") if core.company_cash < 0 else Color("#34D399"))
+	btn_pers.text = "%s\n%s" % [i18n.t("hud_pers"), EconomyCore.fmt_money(core.personal_cash)]
 	btn_lang_hud.text = i18n.t("btn_lang_toggle")
 	btn_log.text = i18n.t("hud_log")
 
 	btn_dock_land.text = i18n.t("dock_land")
 	btn_dock_build.text = i18n.t("dock_build")
 	btn_dock_tenders.text = i18n.t("dock_tenders") + (" !" if not core.vo_pending.is_empty() else "")
-	btn_dock_supply.text = i18n.t("dock_supply") + (" !" if _has_supply_shortage() else (" •" if core.market_deal_res != "" else ""))
+	var has_sh := _has_supply_shortage()
+	btn_dock_supply.text = i18n.t("dock_supply") + (" !" if has_sh else (" •" if core.market_deal_res != "" else ""))
+	btn_dock_supply.add_theme_stylebox_override("normal", _make_style(Color("#B45309") if has_sh else Color("#1E293B"), Color("#FDE68A") if has_sh else Color("#334155"), 8, 1, 4))
 	btn_dock_era.text = i18n.t("dock_era") + (" •" if core.can_advance_era() else "")
 	btn_dock_next.text = i18n.t("dock_next_q") + " " + i18n.arrow_next()
 
@@ -617,9 +810,48 @@ func _refresh_hud() -> void:
 	energy_bar.anchor_right = ratio
 	energy_bar.color = GOOD_GREEN if core.energy >= 55 else (AMBER_BORDER if core.energy >= 30 else BAD_RED)
 
+	# M1: Update Campaign Objective, Speed buttons & Live Market Ticker
+	if btn_objective:
+		var obj := core.get_current_objective()
+		btn_objective.text = "%s %d/%d: %s" % [i18n.t("lbl_objective"), int(obj["step"]), int(obj["total"]), i18n.pick(obj, "text")]
+	_refresh_speed_buttons()
+	if lbl_ticker:
+		lbl_ticker.text = core.get_market_ticker_text(i18n.is_rtl())
+
+
+func _set_sim_speed(v: int) -> void:
+	sim_speed = v
+	if v == 0:
+		_show_toast(i18n.t("spd_pause"))
+	_refresh_speed_buttons()
+
+
+func _refresh_speed_buttons() -> void:
+	for k in spd_buttons.keys():
+		var sb: Button = spd_buttons[k]
+		var active: bool = (int(k) == sim_speed)
+		var bg := (AMBER_BORDER if int(k) == 0 else PRIMARY_TEAL) if active else SURFACE_INSET
+		var fg := Color.WHITE if active else INK_DARK
+		sb.add_theme_stylebox_override("normal", _make_style(bg, BORDER_WARM, 6, 1, 2))
+		sb.add_theme_color_override("font_color", fg)
+
+
+func _on_objective_pressed() -> void:
+	var act := str(core.get_current_objective().get("action", "tenders"))
+	if act == "buy_land":
+		_enter_mode("buy_land")
+	elif act == "build":
+		_open_build_palette()
+	elif act == "supply":
+		_open_supply_sheet()
+	elif act == "era":
+		_open_era_sheet()
+	else:
+		_open_tenders_sheet()
+
 
 func _hide_sheets() -> void:
-	for s in [tile_inspector, build_palette, tenders_sheet, supply_sheet, era_sheet, weekly_report, notebook_drawer]:
+	for s in [tile_inspector, build_palette, tenders_sheet, supply_sheet, treasury_sheet, era_sheet, weekly_report, notebook_drawer]:
 		if s:
 			s.visible = false
 	sheet_scrim.visible = false
@@ -770,10 +1002,31 @@ func _open_tile_inspector(tx: int, ty: int) -> void:
 				_hide_sheets()
 			)
 			vb.add_child(btn_r)
+			var btn_inj := _make_button(i18n.t("btn_inject_10k"), PRIMARY_TEAL if core.personal_cash >= 10000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 10000 else INK_MUTED, 44, 12)
+			btn_inj.disabled = core.personal_cash < 10000
+			btn_inj.pressed.connect(func():
+				var ri := core.inject_owner_equity(10000)
+				_show_toast(i18n.pick(ri, "msg"))
+				core.save_game_file()
+				_refresh_hud()
+				_hide_sheets()
+			)
+			vb.add_child(btn_inj)
 		elif b_id == "warehouse" and int(t.get("build_turns_left", 0)) == 0:
 			var btn_sup := _make_button(i18n.t("supply_title") if i18n.is_rtl() else "Open Yard & Supply", TEAL_BG, TEAL_TEXT, 44, 12)
 			btn_sup.pressed.connect(func(): _open_supply_sheet())
 			vb.add_child(btn_sup)
+		if b_id != "hq" and b_id != "apartment":
+			var btn_sp := _make_button(i18n.t("btn_sell_prop"), SURFACE_INSET, BAD_RED, 44, 12)
+			btn_sp.pressed.connect(func():
+				var rs := core.sell_property(tx, ty)
+				_show_toast(i18n.pick(rs, "msg"))
+				core.save_game_file()
+				_refresh_hud()
+				_hide_sheets()
+				world.queue_redraw()
+			)
+			vb.add_child(btn_sp)
 
 
 func _open_build_palette() -> void:
@@ -851,6 +1104,21 @@ func _open_tenders_sheet() -> void:
 
 	_make_sheet_header(vb, "%s (%s %d/%d)" % [i18n.t("tenders_title"), i18n.t("lbl_slots"), core.get_effective_occupied_slots(), core.get_max_parallel_sites()])
 
+	# M1: Dynamic Contractor Grade Banner (5 -> 1)
+	var cg := core.get_contractor_grade()
+	var g_card := PanelContainer.new()
+	g_card.add_theme_stylebox_override("panel", _make_style(AMBER_BG, AMBER_BORDER, 10, 1, 6))
+	vb.add_child(g_card)
+	var g_lbl := Label.new()
+	var g_head := "%s: %s %d · %s (×%.2f)" % [i18n.t("lbl_grade"), i18n.t("lbl_grade_short"), int(cg["grade"]), i18n.pick(cg, "name"), float(cg["scale_mul"])]
+	if int(cg["grade"]) > 1:
+		var next_s := ("%d مشاريع · %s حقوق" % [int(cg["next_sites"]), EconomyCore.fmt_money(int(cg["next_equity"]))]) if i18n.is_rtl() else ("%d sites · %s eq" % [int(cg["next_sites"]), EconomyCore.fmt_money(int(cg["next_equity"]))])
+		g_head += " | " + (("%s %d: %s" % [i18n.t("lbl_grade_short"), int(cg["grade"]) - 1, next_s]))
+	g_lbl.text = g_head
+	g_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_style_label(g_lbl, 11, AMBER_INK, HORIZONTAL_ALIGNMENT_CENTER)
+	g_card.add_child(g_lbl)
+
 	if core.overtrading_active:
 		var ow := Label.new()
 		ow.text = i18n.t("lbl_overtrading_warn")
@@ -906,11 +1174,20 @@ func _open_tenders_sheet() -> void:
 			r1.add_child(bfoc)
 
 			var meta := Label.new()
-			var bb := int(round(float(td["v_ref"]) * float(td["bid_bond_rate"])))
-			meta.text = "%s: %s · %s: %dQ · %s: %s" % [i18n.t("lbl_contract"), EconomyCore.fmt_money(int(td["v_ref"])), i18n.t("lbl_duration"), int(td["duration_q"]), i18n.t("lbl_bid_bond"), EconomyCore.fmt_money(bb)]
+			var v_eff := int(item.get("v_ref_eff", int(td["v_ref"])))
+			var bb := int(round(float(v_eff) * float(td["bid_bond_rate"])))
+			var cash_n := int(item.get("cash_needed", bb))
+			meta.text = "%s: %s · %s: %dQ · %s: %s" % [i18n.t("lbl_contract"), EconomyCore.fmt_money(v_eff), i18n.t("lbl_duration"), int(td["duration_q"]), i18n.t("lbl_req_cash"), EconomyCore.fmt_money(cash_n)]
 			meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_style_label(meta, 12, INK_MUTED)
 			cv.add_child(meta)
+
+			var fit_key := str(item.get("fit", "good"))
+			var fit_lbl := Label.new()
+			fit_lbl.text = i18n.t("lbl_fit_" + fit_key) + " · %s: %s" % [i18n.t("lbl_bid_bond"), EconomyCore.fmt_money(bb)]
+			var fit_col := GOOD_GREEN if fit_key == "good" else (AMBER_INK if fit_key == "tight" else BAD_RED)
+			_style_label(fit_lbl, 11, fit_col)
+			cv.add_child(fit_lbl)
 
 			if bool(item["busy"]):
 				var bl := Label.new()
@@ -919,7 +1196,7 @@ func _open_tenders_sheet() -> void:
 				cv.add_child(bl)
 			elif bool(item["locked"]):
 				var ll := Label.new()
-				ll.text = "Requires Era %d / Rep >= %d" % [int(item["min_era"]), int(item["min_rep"])] if not i18n.is_rtl() else "يتطلب العصر %d وسمعة %d فأعلى" % [int(item["min_era"]), int(item["min_rep"])]
+				ll.text = "Requires Era %d (or G%d) / Rep >= %d" % [int(item["min_era"]), int(item.get("unlock_grade", 5)), int(item["min_rep"])] if not i18n.is_rtl() else "يتطلب العصر %d (أو فئة %d) وسمعة %d فأعلى" % [int(item["min_era"]), int(item.get("unlock_grade", 5)), int(item["min_rep"])]
 				_style_label(ll, 12, BAD_RED)
 				cv.add_child(ll)
 			elif int(item["cooldown"]) > 0:
@@ -1126,11 +1403,206 @@ func _open_supply_sheet() -> void:
 	)
 	vb.add_child(bsec)
 
+	if core.get_stock_of("equipment") > 0:
+		var bcancel := _make_button(i18n.t("btn_cancel_equip"), Color("#FEE2E2"), BAD_RED, 44, 12)
+		bcancel.pressed.connect(func():
+			var rc := core.cancel_equipment_booking()
+			_show_toast(i18n.pick(rc, "msg"))
+			core.save_game_file()
+			_refresh_hud()
+			_open_supply_sheet()
+		)
+		vb.add_child(bcancel)
+
 	var hint := Label.new()
 	hint.text = i18n.t("supply_hint")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_style_label(hint, 12, INK_MUTED)
 	vb.add_child(hint)
+
+
+func _open_treasury_sheet() -> void:
+	## Clickable Treasury, Owner Equity Inject (10K/20K) & Sellable Assets sheet (closes Ahmed's live-playtest gap!).
+	_hide_sheets()
+	land_legend.visible = false
+	sheet_scrim.visible = true
+	treasury_sheet.visible = true
+	_clear_children(treasury_sheet)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	treasury_sheet.add_child(vb)
+	_make_sheet_header(vb, i18n.t("treasury_title"))
+
+	var summary := Label.new()
+	var debt := core.get_total_bank_debt()
+	var avail_cr := maxi(0, core.get_bank_credit_limit() - debt)
+	summary.text = "%s: %s · %s: %s · %s: %s\n%s: %s · %s: %s · %s: %s" % [
+		i18n.t("hud_corp"), EconomyCore.fmt_money(core.company_cash),
+		i18n.t("hud_pers"), EconomyCore.fmt_money(core.personal_cash),
+		i18n.t("lbl_debt"), EconomyCore.fmt_money(debt),
+		i18n.t("lbl_lg"), EconomyCore.fmt_money(core.lg_restricted_cash),
+		i18n.t("lbl_re"), EconomyCore.fmt_money(core.retained_earnings),
+		i18n.t("lbl_eq"), EconomyCore.fmt_money(core.compute_net_equity())
+	]
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary.add_theme_stylebox_override("normal", _make_style(SURFACE_INSET, BORDER_WARM, 10, 1, 8))
+	_style_label(summary, 11, INK_DARK)
+	vb.add_child(summary)
+
+	# M1: Bank Financing Card (match remaining project duration OR hold cash longer for new projects)
+	var b_card := PanelContainer.new()
+	b_card.add_theme_stylebox_override("panel", _make_style(TEAL_BG, PRIMARY_TEAL, 10, 1, 8))
+	vb.add_child(b_card)
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 5)
+	b_card.add_child(bv)
+	var b_title := Label.new()
+	b_title.text = "%s · %s: %s · %.1f%%/Q" % [i18n.t("bank_title"), i18n.t("lbl_credit_avail"), EconomyCore.fmt_money(avail_cr), core.get_bank_rate_q() * 100.0]
+	b_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_style_label(b_title, 11, TEAL_TEXT)
+	bv.add_child(b_title)
+
+	var tr_row := HBoxContainer.new()
+	tr_row.add_theme_constant_override("separation", 4)
+	bv.add_child(tr_row)
+	var bridge_q := core.get_bridge_tenor_q()
+	var b_br := _make_button("%s (%dQ)" % [i18n.t("btn_tenor_bridge"), bridge_q], INK_DARK if bank_tenor_mode == "bridge" else CARD_WHITE, Color.WHITE if bank_tenor_mode == "bridge" else INK_DARK, 36, 11)
+	b_br.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_br.pressed.connect(func(): bank_tenor_mode = "bridge"; _open_treasury_sheet())
+	tr_row.add_child(b_br)
+	var b_gr := _make_button(i18n.t("btn_tenor_growth"), INK_DARK if bank_tenor_mode == "growth" else CARD_WHITE, Color.WHITE if bank_tenor_mode == "growth" else INK_DARK, 36, 11)
+	b_gr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_gr.pressed.connect(func(): bank_tenor_mode = "growth"; _open_treasury_sheet())
+	tr_row.add_child(b_gr)
+
+	var chosen_q := bridge_q if bank_tenor_mode == "bridge" else 6
+	var l_row := HBoxContainer.new()
+	l_row.add_theme_constant_override("separation", 4)
+	bv.add_child(l_row)
+	for l_item in [{"amt": 50000, "k": "btn_loan_50k"}, {"amt": 100000, "k": "btn_loan_100k"}, {"amt": 200000, "k": "btn_loan_200k"}]:
+		var l_amt: int = int(l_item["amt"])
+		var lb := _make_button(i18n.t(str(l_item["k"])), PRIMARY_TEAL if avail_cr >= l_amt else SURFACE_INSET, Color.WHITE if avail_cr >= l_amt else INK_MUTED, 38, 11)
+		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lb.disabled = avail_cr < l_amt
+		lb.pressed.connect(func():
+			var rl := core.take_bank_loan(l_amt, chosen_q)
+			_show_toast(i18n.pick(rl, "msg"))
+			core.save_game_file()
+			_refresh_hud()
+			_open_treasury_sheet()
+		)
+		l_row.add_child(lb)
+
+	if debt > 0:
+		var brp := _make_button("%s (%s)" % [i18n.t("btn_repay_loan"), EconomyCore.fmt_money(int(core.bank_loans[0]["remaining"]))], AMBER_BORDER, Color.WHITE, 38, 11)
+		brp.disabled = core.company_cash < int(core.bank_loans[0]["remaining"])
+		brp.pressed.connect(func():
+			var rr := core.repay_bank_loan()
+			_show_toast(i18n.pick(rr, "msg"))
+			core.save_game_file()
+			_refresh_hud()
+			_open_treasury_sheet()
+		)
+		bv.add_child(brp)
+
+	var inj_r := HBoxContainer.new()
+	inj_r.add_theme_constant_override("separation", 6)
+	vb.add_child(inj_r)
+	var b10 := _make_button(i18n.t("btn_inject_10k"), PRIMARY_TEAL if core.personal_cash >= 10000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 10000 else INK_MUTED, 44, 11)
+	b10.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b10.disabled = core.personal_cash < 10000
+	b10.pressed.connect(func():
+		var r := core.inject_owner_equity(10000)
+		_show_toast(i18n.pick(r, "msg"))
+		core.save_game_file()
+		_refresh_hud()
+		_open_treasury_sheet()
+	)
+	inj_r.add_child(b10)
+	var b20 := _make_button(i18n.t("btn_inject_20k"), PRIMARY_TEAL if core.personal_cash >= 20000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 20000 else INK_MUTED, 44, 11)
+	b20.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b20.disabled = core.personal_cash < 20000
+	b20.pressed.connect(func():
+		var r := core.inject_owner_equity(20000)
+		_show_toast(i18n.pick(r, "msg"))
+		core.save_game_file()
+		_refresh_hud()
+		_open_treasury_sheet()
+	)
+	inj_r.add_child(b20)
+
+	var bdiv := _make_button(i18n.t("lbl_dividend"), AMBER_BG, AMBER_INK, 42, 12)
+	bdiv.pressed.connect(func():
+		var r := core.pay_dividend(15000)
+		_show_toast(i18n.pick(r, "msg"))
+		core.save_game_file()
+		_refresh_hud()
+		_open_treasury_sheet()
+	)
+	vb.add_child(bdiv)
+
+	var s_head := Label.new()
+	s_head.text = i18n.t("lbl_sellable_assets")
+	_style_label(s_head, 13, INK_DARK)
+	vb.add_child(s_head)
+
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 120)
+	vb.add_child(sc)
+	var lv_box := VBoxContainer.new()
+	lv_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lv_box.add_theme_constant_override("separation", 6)
+	sc.add_child(lv_box)
+
+	var bdefs: Dictionary = core.config.get("buildings", {})
+	var found_any := false
+	for t in core.tiles:
+		if str(t["owner"]) != "player":
+			continue
+		var bid := str(t["building"])
+		if bid == "hq" or bid == "apartment":
+			continue
+		found_any = true
+		var tx := int(t["x"])
+		var ty := int(t["y"])
+		var basis := int(t.get("purchase_price", 0))
+		var title_s := ("أرض فارغة (%d,%d)" % [tx, ty]) if i18n.is_rtl() else ("Empty Plot (%d,%d)" % [tx, ty])
+		var sale_val := int(round(float(basis) * 0.75))
+		if bid != "" and bdefs.has(bid):
+			var costs: Array = bdefs[bid]["costs"]
+			var blv := clampi(int(t["level"]), 1, costs.size())
+			for i in range(blv):
+				basis += int(costs[i])
+			sale_val = int(round(float(basis) * 0.70))
+			title_s = "%s (L%d · %d,%d)" % [i18n.pick(bdefs[bid], "name"), blv, tx, ty]
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _make_style(CARD_WHITE, BORDER_WARM, 10, 1, 8))
+		lv_box.add_child(card)
+		var row := HBoxContainer.new()
+		card.add_child(row)
+		var lbl := Label.new()
+		lbl.text = "%s\n+%s" % [title_s, EconomyCore.fmt_money(sale_val)]
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_label(lbl, 12, INK_DARK)
+		row.add_child(lbl)
+		var bs := _make_button("بيع" if i18n.is_rtl() else "Sell", Color("#FEE2E2"), BAD_RED, 44, 12)
+		bs.custom_minimum_size = Vector2(72, 44)
+		bs.pressed.connect(func():
+			var rs := core.sell_property(tx, ty)
+			_show_toast(i18n.pick(rs, "msg"))
+			core.save_game_file()
+			_refresh_hud()
+			_open_treasury_sheet()
+			world.queue_redraw()
+		)
+		row.add_child(bs)
+	if not found_any:
+		var nl := Label.new()
+		nl.text = i18n.t("lbl_no_sellable")
+		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_style_label(nl, 12, INK_MUTED)
+		lv_box.add_child(nl)
 
 
 func _open_era_sheet() -> void:
@@ -1210,19 +1682,33 @@ func _show_era_celebration(new_era: int) -> void:
 	era_banner_timer = 6.0
 
 
-func _on_end_quarter() -> void:
+func _on_end_quarter(from_clock: bool = false) -> void:
 	if core.game_over:
 		_open_quarter_end()
 		return
+	quarter_elapsed = 0.0
+	if quarter_bar:
+		quarter_bar.anchor_right = 0.0
 	var res := core.end_quarter()
 	core.save_game_file()
 	_refresh_hud()
 	world.queue_redraw()
+	# M1 Smart Auto-Pause on important events (new shock, VO, marriage, era ready, shortage)
+	var shock_new: bool = core.shocks_seen.size() > _last_seen_shock_cnt
+	_last_seen_shock_cnt = core.shocks_seen.size()
+	var era_ready_now: bool = core.can_advance_era()
+	var era_just_ready: bool = era_ready_now and not _last_era_ready
+	_last_era_ready = era_ready_now
+	var important: bool = shock_new or era_just_ready or (not core.vo_pending.is_empty()) or core.marriage_pending or _has_supply_shortage()
+	if from_clock and important:
+		sim_speed = 0
+		_refresh_speed_buttons()
+		_show_toast(i18n.t("lbl_auto_paused"))
 	if bool(res.get("game_over", false)):
 		_open_quarter_end()
 	elif core.marriage_pending:
 		_open_marriage_dialog()
-	else:
+	elif not from_clock or important:
 		_open_weekly_report(res)
 
 
@@ -1247,6 +1733,12 @@ func _open_weekly_report(res: Dictionary) -> void:
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_style_label(lbl, 13, INK_DARK)
 		card.add_child(lbl)
+
+	# Direct cash-rescue button when company cash is negative!
+	if core.company_cash < 0:
+		var bfix := _make_button(i18n.t("btn_fix_cash"), BAD_RED, Color.WHITE, 46, 13)
+		bfix.pressed.connect(_open_treasury_sheet)
+		vb.add_child(bfix)
 
 	# Game-First Optional 3-Line Smart Note button (collapsed by default!)
 	if not core.last_note.is_empty():
