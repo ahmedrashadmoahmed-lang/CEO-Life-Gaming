@@ -537,7 +537,16 @@ const strings = {
   btn_need_cash_help: { ar: 'نقص كاش؟ اضخ أو اقترض', en: 'Need Cash? Inject / Bank' },
   btn_expand_yard: { ar: 'توسيع المخزن', en: 'Build/Upgrade Yard' },
   btn_inject_5k: { ar: 'ضخ 5K', en: 'Inject 5K' },
-  btn_inject_all: { ar: 'ضخ الكل', en: 'Inject All' }
+  btn_inject_all: { ar: 'ضخ الكل', en: 'Inject All' },
+  tab_supply_buy: { ar: 'شراء وبيع المخزن', en: 'Buy & Sell Yard' },
+  tab_supply_dispatch: { ar: 'توزيع على المشاريع', en: 'Dispatch to Sites' },
+  btn_dispatch_one: { ar: 'نقل +1', en: 'Dispatch +1' },
+  btn_recall_one: { ar: 'إرجاع −1', en: 'Recall -1' },
+  lbl_allocated: { ar: 'مخصص للموقع', en: 'Dispatched' },
+  lbl_next_ipc: { ar: 'مستخلص قادم', en: 'Next IPC' },
+  lbl_ready_site: { ar: 'جاهز للتنفيذ', en: 'Ready' },
+  btn_open_dispatch: { ar: 'توزيع خامات للموقع', en: 'Dispatch Stock' },
+  lbl_no_sites_dispatch: { ar: 'لا توجد مشاريع نشطة لتوزيع المخزون عليها — قدّم على مناقصة أولًا.', en: 'No active sites to dispatch stock to — bid on a tender first.' }
 };
 
 fs.writeFileSync(path.join(GODOT_DATA, 'strings_i18n.json'), JSON.stringify(strings, null, 2), 'utf8');

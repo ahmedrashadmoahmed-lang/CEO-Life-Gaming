@@ -64,6 +64,7 @@ var active_build_id: String = ""
 var pending_build_tile := Vector2i(-1, -1)
 var inspected_tile := Vector2i(-1, -1)
 var tenders_tab := "available"
+var supply_tab := "buy"
 var nb_tab := "ledger"
 var bank_tenor_mode := "bridge" # bridge (match project remaining) | growth (6Q)
 var supply_qty: Dictionary = {"equipment": 1, "structure": 1, "finishing": 1}
@@ -1284,12 +1285,18 @@ func _open_tenders_sheet() -> void:
 			_style_label(sm, 12, INK_MUTED)
 			sv.add_child(sm)
 			var ph_now := core.get_site_phase(s)
+			var u_req_s := core.units_required(s)
+			var u_alc_s := core.get_site_allocated_qty(s)
 			var phl := Label.new()
-			phl.text = "%s: %s · %s %d" % [i18n.t("lbl_phase_now"), i18n.t("phase_" + ph_now), i18n.t("lbl_need_q"), core.units_required(s)]
+			phl.text = "%s: %s · %s %d (%s %d/%d)" % [i18n.t("lbl_phase_now"), i18n.t("phase_" + ph_now), i18n.t("lbl_need_q"), u_req_s, i18n.t("lbl_allocated"), u_alc_s, u_req_s]
 			phl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_style_label(phl, 12, TEAL_TEXT)
 			sv.add_child(phl)
-			var bi := _make_button(i18n.t("btn_inspect"), PRIMARY_TEAL, Color.WHITE, 44, 12)
+			var btn_r := HBoxContainer.new()
+			btn_r.add_theme_constant_override("separation", 6)
+			sv.add_child(btn_r)
+			var bi := _make_button(i18n.t("btn_inspect"), PRIMARY_TEAL, Color.WHITE, 42, 12)
+			bi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			bi.pressed.connect(func():
 				var r := core.inspect_site_action(str(s["id"]))
 				_show_toast(i18n.pick(r, "msg"))
@@ -1298,7 +1305,14 @@ func _open_tenders_sheet() -> void:
 				_open_tenders_sheet()
 				world.queue_redraw()
 			)
-			sv.add_child(bi)
+			btn_r.add_child(bi)
+			var bdsp := _make_button(i18n.t("btn_open_dispatch"), TEAL_BG, TEAL_TEXT, 42, 11)
+			bdsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bdsp.pressed.connect(func():
+				supply_tab = "dispatch"
+				_open_supply_sheet()
+			)
+			btn_r.add_child(bdsp)
 
 
 func _has_supply_shortage() -> bool:
@@ -1310,7 +1324,7 @@ func _has_supply_shortage() -> bool:
 
 
 func _open_supply_sheet() -> void:
-	## G2.1: phase-aware procurement — excavation hire, then rebar/cement/sand, then paints/finishes.
+	## G2.1 + M1: phase-aware procurement AND site-by-site stock dispatch / IPC priority allocation.
 	_hide_sheets()
 	land_legend.visible = false
 	sheet_scrim.visible = true
@@ -1318,9 +1332,122 @@ func _open_supply_sheet() -> void:
 	_clear_children(supply_sheet)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
+	vb.add_theme_constant_override("separation", 6)
 	supply_sheet.add_child(vb)
 	_make_sheet_header(vb, i18n.t("supply_title"))
+
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	vb.add_child(tabs)
+	var b_tab_buy := _make_button(i18n.t("tab_supply_buy"), INK_DARK if supply_tab == "buy" else SURFACE_INSET, BG_CREAM if supply_tab == "buy" else INK_DARK, 38, 12)
+	b_tab_buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_tab_buy.pressed.connect(func(): supply_tab = "buy"; _open_supply_sheet())
+	tabs.add_child(b_tab_buy)
+	var d_cnt := (" (%d)" % core.sites.size()) if not core.sites.is_empty() else ""
+	var b_tab_dsp := _make_button(i18n.t("tab_supply_dispatch") + d_cnt, INK_DARK if supply_tab == "dispatch" else SURFACE_INSET, BG_CREAM if supply_tab == "dispatch" else INK_DARK, 38, 12)
+	b_tab_dsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_tab_dsp.pressed.connect(func(): supply_tab = "dispatch"; _open_supply_sheet())
+	tabs.add_child(b_tab_dsp)
+
+	if supply_tab == "dispatch":
+		var pool_lbl := Label.new()
+		pool_lbl.text = "%s: %d · %s: %d · %s: %d" % [
+			i18n.t("phase_equipment"), core.get_stock_of("equipment"),
+			i18n.t("phase_structure"), core.get_stock_of("structure"),
+			i18n.t("phase_finishing"), core.get_stock_of("finishing")
+		]
+		pool_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pool_lbl.add_theme_stylebox_override("normal", _make_style(SURFACE_INSET, BORDER_WARM, 8, 1, 6))
+		_style_label(pool_lbl, 11, INK_DARK, HORIZONTAL_ALIGNMENT_CENTER)
+		vb.add_child(pool_lbl)
+
+		var dsc := ScrollContainer.new()
+		dsc.custom_minimum_size = Vector2(0, 320)
+		dsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		vb.add_child(dsc)
+		var dv := VBoxContainer.new()
+		dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dv.add_theme_constant_override("separation", 6)
+		dsc.add_child(dv)
+
+		if core.sites.is_empty():
+			var el_d := Label.new()
+			el_d.text = i18n.t("lbl_no_sites_dispatch")
+			el_d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_style_label(el_d, 13, INK_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			dv.add_child(el_d)
+		else:
+			for s in core.sites:
+				var sid := str(s["id"])
+				var ph := core.get_site_phase(s)
+				var u_req := core.units_required(s)
+				var u_alc := core.get_site_allocated_qty(s)
+				var rem := maxi(0, u_req - u_alc)
+				var yard_avail := core.get_stock_of(ph)
+				var ipc_info := core.get_site_next_ipc_info(s)
+				var is_near := bool(ipc_info["has_next"]) and int(ipc_info["gap_pct"]) <= 25
+
+				var sc := PanelContainer.new()
+				sc.add_theme_stylebox_override("panel", _make_style(CARD_WHITE, GOOD_GREEN if (u_alc >= u_req and u_req > 0) else (AMBER_BORDER if is_near else BORDER_WARM), 12, 2 if (is_near or (u_alc >= u_req and u_req > 0)) else 1, 8))
+				dv.add_child(sc)
+				var sv := VBoxContainer.new()
+				sv.add_theme_constant_override("separation", 4)
+				sc.add_child(sv)
+
+				var st := Label.new()
+				st.text = "%s · %s (%d%% · Q%d/%d)" % [sid, i18n.pick(s, "name"), int(s["progress"]), int(s["turns_active"]), int(s["duration_q"])]
+				st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				_style_label(st, 13, INK_DARK)
+				sv.add_child(st)
+
+				if bool(ipc_info["has_next"]):
+					var ipcl := Label.new()
+					ipcl.text = "%s · %s #%d @ %d%% (+%s)" % [i18n.t("phase_" + ph), i18n.t("lbl_next_ipc"), int(ipc_info["idx"]), int(ipc_info["threshold"]), EconomyCore.fmt_money(int(ipc_info["net_cash"]))]
+					ipcl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					_style_label(ipcl, 11, GOOD_GREEN if is_near else TEAL_TEXT)
+					sv.add_child(ipcl)
+
+				var al_lbl := Label.new()
+				al_lbl.text = "%s: %d / %d · %s: %d" % [i18n.t("lbl_allocated"), u_alc, u_req, i18n.t("lbl_stock"), yard_avail]
+				if u_req > 0 and u_alc >= u_req:
+					al_lbl.text += " · " + i18n.t("lbl_ready_site")
+				al_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				_style_label(al_lbl, 11, GOOD_GREEN if (u_alc >= u_req and u_req > 0) else (BAD_RED if rem > 0 else INK_MUTED))
+				sv.add_child(al_lbl)
+
+				var ar := HBoxContainer.new()
+				ar.add_theme_constant_override("separation", 6)
+				sv.add_child(ar)
+				var bd := _make_button(i18n.t("btn_dispatch_one"), PRIMARY_TEAL if (rem > 0 and yard_avail > 0) else SURFACE_INSET, Color.WHITE if (rem > 0 and yard_avail > 0) else INK_MUTED, 38, 11)
+				bd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				bd.disabled = (rem <= 0 or yard_avail <= 0)
+				bd.pressed.connect(func():
+					var rd := core.dispatch_to_site(sid, 1)
+					_show_toast(i18n.pick(rd, "msg"))
+					core.save_game_file()
+					_refresh_hud()
+					_open_supply_sheet()
+				)
+				ar.add_child(bd)
+
+				var br := _make_button(i18n.t("btn_recall_one"), SURFACE_INSET, INK_DARK if u_alc > 0 else INK_MUTED, 38, 11)
+				br.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				br.disabled = (u_alc <= 0)
+				br.pressed.connect(func():
+					var rr := core.recall_from_site(sid, 1)
+					_show_toast(i18n.pick(rr, "msg"))
+					core.save_game_file()
+					_refresh_hud()
+					_open_supply_sheet()
+				)
+				ar.add_child(br)
+
+				if rem > 0 and yard_avail == 0:
+					var bgo := _make_button("شراء" if i18n.is_rtl() else "Buy", AMBER_BG, AMBER_INK, 38, 11)
+					bgo.custom_minimum_size = Vector2(58, 38)
+					bgo.pressed.connect(func(): supply_tab = "buy"; _open_supply_sheet())
+					ar.add_child(bgo)
+		return
 
 	var cap := Label.new()
 	cap.text = "%s: %d/%d · %s: %d/%d" % [i18n.t("lbl_capacity"), core.get_stored_units(), core.get_storage_capacity(), i18n.t("res_equipment"), core.get_stock_of("equipment"), int(core.config.get("procurement", {}).get("equipment_cap", 6))]
@@ -1345,7 +1472,7 @@ func _open_supply_sheet() -> void:
 		vb.add_child(pl)
 
 	var cards_sc := ScrollContainer.new()
-	cards_sc.custom_minimum_size = Vector2(0, 320)
+	cards_sc.custom_minimum_size = Vector2(0, 326)
 	cards_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(cards_sc)
 	var cards_v := VBoxContainer.new()

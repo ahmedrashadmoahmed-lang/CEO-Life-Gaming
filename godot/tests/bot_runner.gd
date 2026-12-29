@@ -357,6 +357,40 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	if not bool(dr["ok"]) or int(pv_d["direct_units"]) != 2 or int(sm.inventory["structure"]["qty"]) != 2 or sm.compute_net_equity() != eq_d0:
 		errors.append("M1_E failed Direct-to-Site purchase: " + str(dr) + " pv=" + str(pv_d))
 
+	# M1_F. Site-by-site dispatch prioritizes Site 2 (IPC priority) even though Site 1 is index 0
+	var dp = EconomyCoreScript.new()
+	dp.new_game(202)
+	dp.era = 2
+	dp.company_cash = 350000
+	var a1: Dictionary = dp._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	a1["phase"] = "structure"
+	a1["tier"] = "medium"
+	a1["progress"] = 10
+	a1["direct_cost_remaining"] = 80000
+	a1["weekly_cost_base"] = 80000
+	var a2: Dictionary = dp._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	a2["phase"] = "structure"
+	a2["tier"] = "medium"
+	a2["progress"] = 55
+	a2["direct_cost_remaining"] = 80000
+	a2["weekly_cost_base"] = 80000
+	dp.sites = [a1, a2]
+	dp.buy_material("structure", 2)
+	var eq_f0: int = dp.compute_net_equity()
+	var d_res_f: Dictionary = dp.dispatch_to_site("S2", 2)
+	if not bool(d_res_f["ok"]) or dp.get_stock_of("structure") != 0 or dp.get_site_allocated_qty(dp.sites[1]) != 2 or dp.compute_net_equity() != eq_f0:
+		errors.append("M1_F failed dispatch_to_site equity-neutral reserve: " + str(d_res_f))
+	dp.actions_this_turn = 1
+	var spot_f0: int = int(dp.stats["spot_units"])
+	dp.end_quarter()
+	# S1 (index 0, unallocated) must have suffered spot buy & slowdown; S2 (index 1, dispatched) progressed cleanly!
+	var s1_after: Dictionary = dp.sites[0] if not dp.sites.is_empty() else {}
+	var s2_after: Dictionary = dp.sites[1] if dp.sites.size() > 1 else {}
+	var p1_gain := int(s1_after.get("progress", 0)) - 10
+	var p2_gain := (100 if s2_after.is_empty() else int(s2_after.get("progress", 0))) - 55
+	if int(dp.stats["spot_units"]) - spot_f0 <= 0 or p2_gain <= p1_gain:
+		errors.append("M1_F failed priority execution: spot_d=%d p1_gain=%d p2_gain=%d" % [int(dp.stats["spot_units"]) - spot_f0, p1_gain, p2_gain])
+
 	print("PROCUREMENT_CHECKS_DONE p4=" + JSON.stringify(runs) + " m1_s0=" + str(v_g5) + "->" + str(v_g4) + "->" + str(v_g1) + " errors=" + str(errors.size() - n0))
 
 

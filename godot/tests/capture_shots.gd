@@ -91,6 +91,21 @@ func _run_captures() -> void:
 	game._refresh_hud()
 	game._open_supply_sheet()
 	await _save_shot("g2-supply-dilemma-ar-390x844.png")
+	# Dispatch tab shot: 2 sites (one close to IPC!), stock dispatched to prioritized site
+	var d_s2: Dictionary = game.core._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	d_s2["phase"] = "structure"
+	d_s2["tier"] = "medium"
+	d_s2["progress"] = 58
+	d_s2["direct_cost_remaining"] = 80000
+	d_s2["weekly_cost_base"] = 80000
+	game.core.sites.append(d_s2)
+	game.core.company_cash = maxi(game.core.company_cash, 80000)
+	game.core.buy_material("structure", 2)
+	game.core.dispatch_to_site("S2", 1)
+	game.supply_tab = "dispatch"
+	game._open_supply_sheet()
+	await _save_shot("g2-supply-dispatch-ar-390x844.png")
+	game.supply_tab = "buy"
 	game._hide_sheets()
 
 	# Optional 3-Line Smart Note (COVID-19 2020 real case!)

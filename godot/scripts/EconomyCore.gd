@@ -1073,7 +1073,11 @@ func get_stored_units() -> int:
 
 
 func get_inventory_value() -> int:
-	return int(inventory["structure"]["cost"]) + int(inventory["finishing"]["cost"]) + int(equip_booked["cost"])
+	var tot := int(inventory["structure"]["cost"]) + int(inventory["finishing"]["cost"]) + int(equip_booked["cost"])
+	for s in sites:
+		var alloc: Dictionary = s.get("allocated", {})
+		tot += int(alloc.get("cost", 0))
+	return tot
 
 
 static func phase_for_progress(progress: int, duration_q: int) -> String:
@@ -1104,12 +1108,98 @@ func units_required(s: Dictionary) -> int:
 	return clampi(int(ceil(float(q) / float(p))), 0, u)
 
 
+func get_site_allocated_qty(s: Dictionary) -> int:
+	var alloc: Dictionary = s.get("allocated", {})
+	if str(alloc.get("res", "")) != get_site_phase(s):
+		return 0
+	return maxi(0, int(alloc.get("qty", 0)))
+
+
+func get_site_remaining_need(s: Dictionary) -> int:
+	return maxi(0, units_required(s) - get_site_allocated_qty(s))
+
+
+func get_site_next_ipc_info(s: Dictionary) -> Dictionary:
+	var ths: Array = s.get("ipc_thresholds", [])
+	var issued := int(s.get("ipcs_issued", 0))
+	if issued >= ths.size():
+		return {"has_next": false, "idx": issued, "threshold": 100, "gap_pct": 0, "net_cash": 0}
+	var idx := issued + 1
+	var is_last := (idx == int(s.get("ipc_count", ths.size())))
+	var gross_amt: int = (int(s.get("contract_value", 0)) - int(s.get("ipc_gross_booked", 0))) if is_last else int(s.get("ipc_gross_per", 0))
+	var adv_cut: int = (int(s.get("advance_received", 0)) - int(s.get("advance_deducted", 0))) if is_last else int(s.get("advance_deduct_per", 0))
+	var ret_cut: int = (int(s.get("total_retention", 0)) - int(s.get("retention_booked", 0))) if is_last else int(s.get("ret_deduct_per", 0))
+	var threshold := int(ths[issued])
+	var gap_pct := maxi(0, threshold - int(s.get("progress", 0)))
+	return {"has_next": true, "idx": idx, "threshold": threshold, "gap_pct": gap_pct, "net_cash": gross_amt - adv_cut - ret_cut}
+
+
 func get_procurement_needs() -> Dictionary:
 	var need := {"equipment": 0, "structure": 0, "finishing": 0}
 	for s in sites:
 		var ph := get_site_phase(s)
-		need[ph] = int(need[ph]) + units_required(s)
+		need[ph] = int(need[ph]) + get_site_remaining_need(s)
 	return need
+
+
+func dispatch_to_site(site_id: String, qty: int = 1) -> Dictionary:
+	## Move stock/equipment from central yard directly to a specific site (equity-neutral transfer).
+	## Dispatched units are reserved exclusively for that site so the player controls IPC priority.
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
+	var target: Dictionary = {}
+	for s in sites:
+		if str(s["id"]) == site_id:
+			target = s
+			break
+	if target.is_empty():
+		return {"ok": false, "msg_ar": "الموقع غير موجود", "msg_en": "Site not found"}
+	var ph := get_site_phase(target)
+	var alloc: Dictionary = target.get("allocated", {})
+	if str(alloc.get("res", "")) != ph:
+		alloc = {"qty": 0, "cost": 0, "res": ph}
+	var room := get_site_remaining_need(target)
+	if room <= 0:
+		return {"ok": false, "msg_ar": "الموقع مستوفي احتياجه لهذا الربع بالفعل", "msg_en": "Site is already fully supplied this quarter"}
+	var avail := get_stock_of(ph)
+	if avail <= 0:
+		return {"ok": false, "msg_ar": "لا يوجد رصيد %s في المخزن — اشترِ أولًا" % res_name(ph, true), "msg_en": "No %s in yard — buy first" % res_name(ph, false)}
+	var move_q := mini(maxi(1, qty), mini(room, avail))
+	var moved := _consume_stock(ph, move_q)
+	var taken := int(moved[0])
+	var cost_m := int(moved[1])
+	target["allocated"] = {"qty": int(alloc.get("qty", 0)) + taken, "cost": int(alloc.get("cost", 0)) + cost_m, "res": ph}
+	return {"ok": true, "moved": taken, "msg_ar": "نُقل %d وحدة %s إلى موقع %s." % [taken, res_name(ph, true), site_id], "msg_en": "Dispatched %d %s to %s." % [taken, res_name(ph, false), site_id]}
+
+
+func recall_from_site(site_id: String, qty: int = 1) -> Dictionary:
+	## Return dispatched stock/equipment from a site back to the central yard (equity-neutral transfer).
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
+	var target: Dictionary = {}
+	for s in sites:
+		if str(s["id"]) == site_id:
+			target = s
+			break
+	if target.is_empty():
+		return {"ok": false, "msg_ar": "الموقع غير موجود", "msg_en": "Site not found"}
+	var alloc: Dictionary = target.get("allocated", {})
+	var have := int(alloc.get("qty", 0))
+	var ph := str(alloc.get("res", ""))
+	if have <= 0 or ph == "":
+		return {"ok": false, "msg_ar": "لا توجد خامات مخصصة لإرجاعها", "msg_en": "No dispatched stock to recall"}
+	var take := mini(maxi(1, qty), have)
+	var cost_back := int(alloc["cost"]) if take == have else int(round(float(alloc["cost"]) * float(take) / float(have)))
+	var rem_q := have - take
+	var rem_c := int(alloc["cost"]) - cost_back
+	target["allocated"] = {"qty": rem_q, "cost": rem_c, "res": ph if rem_q > 0 else ""}
+	if ph == "equipment":
+		equip_booked["qty"] = int(equip_booked["qty"]) + take
+		equip_booked["cost"] = int(equip_booked["cost"]) + cost_back
+	elif inventory.has(ph):
+		inventory[ph]["qty"] = int(inventory[ph]["qty"]) + take
+		inventory[ph]["cost"] = int(inventory[ph]["cost"]) + cost_back
+	return {"ok": true, "recalled": take, "msg_ar": "أُرجع %d وحدة %s من %s إلى المخزن." % [take, res_name(ph, true), site_id], "msg_en": "Recalled %d %s from %s to yard." % [take, res_name(ph, false), site_id]}
 
 
 func get_stock_of(res: String) -> int:
@@ -2021,8 +2111,11 @@ func end_quarter() -> Dictionary:
 		var q_plan := mini(int(s["direct_cost_remaining"]), int(s["weekly_cost_base"]))
 		var ph := get_site_phase(s)
 		var u_req := units_required(s)
-		var u_cov := mini(u_req, int(rem_avail[ph]))
-		rem_avail[ph] = int(rem_avail[ph]) - u_cov
+		var alloc_q := get_site_allocated_qty(s)
+		var rem_need := maxi(0, u_req - alloc_q)
+		var u_from_pool := mini(rem_need, int(rem_avail[ph]))
+		rem_avail[ph] = int(rem_avail[ph]) - u_from_pool
+		var u_cov := alloc_q + u_from_pool
 		var covered_budget := mini(q_plan, u_cov * get_base_price(ph))
 		total_cash_need_next += maxi(0, q_plan - covered_budget)
 	overtrading_active = (sites.size() > get_max_parallel_sites()) or (sites.size() >= 2 and company_cash < total_cash_need_next)
@@ -2076,9 +2169,32 @@ func end_quarter() -> Dictionary:
 				company_cash -= non_mat_actual
 				post_ledger_entry("company", "site_cost", -non_mat_actual, "عمالة وتنفيذ %s" % str(s["id"]), "Labour & execution %s" % str(s["id"]), int(s["x"]), int(s["y"]), true)
 			if u_req > 0:
-				var took := _consume_stock(phase_now, u_req)
-				var u_stock := int(took[0])
-				var cogs := int(took[1])
+				var u_alloc := 0
+				var cogs_alloc := 0
+				var alloc_d: Dictionary = s.get("allocated", {})
+				if str(alloc_d.get("res", "")) == phase_now and int(alloc_d.get("qty", 0)) > 0:
+					var aq := int(alloc_d["qty"])
+					var ac := int(alloc_d["cost"])
+					u_alloc = mini(u_req, aq)
+					cogs_alloc = ac if u_alloc == aq else int(round(float(ac) * float(u_alloc) / float(aq)))
+					var left_q := aq - u_alloc
+					var left_c := ac - cogs_alloc
+					if left_q > 0:
+						if phase_now == "equipment":
+							equip_booked["qty"] = int(equip_booked["qty"]) + left_q
+							equip_booked["cost"] = int(equip_booked["cost"]) + left_c
+						elif inventory.has(phase_now):
+							inventory[phase_now]["qty"] = int(inventory[phase_now]["qty"]) + left_q
+							inventory[phase_now]["cost"] = int(inventory[phase_now]["cost"]) + left_c
+				s["allocated"] = {"qty": 0, "cost": 0, "res": ""}
+				var u_pool := 0
+				var cogs_pool := 0
+				if u_req - u_alloc > 0:
+					var took := _consume_stock(phase_now, u_req - u_alloc)
+					u_pool = int(took[0])
+					cogs_pool = int(took[1])
+				var u_stock := u_alloc + u_pool
+				var cogs := cogs_alloc + cogs_pool
 				if cogs > 0:
 					# COGS (IAS 2.34): profit impact only — cash was paid at purchase/booking (zero double count)
 					post_ledger_entry("company", "stock_issue", -cogs, "صرف %d وحدة %s من المخزون لـ %s" % [u_stock, res_name(phase_now, true), str(s["id"])], "Issued %d %s from stock to %s" % [u_stock, res_name(phase_now, false), str(s["id"])], int(s["x"]), int(s["y"]), true)

@@ -19,6 +19,8 @@ const REQUIRED_ACTIONS := [
 	"advance_era",
 	"buy_material",
 	"sell_material",
+	"dispatch_to_site",
+	"recall_from_site",
 	"book_equipment",
 	"cancel_equipment_booking",
 	"secure_quarter_needs",
@@ -259,6 +261,48 @@ func _run_audit() -> void:
 		await process_frame
 		if game.core.personal_cash != 500 or game.core.company_cash != corp_pre_all + 17000:
 			errors.append("Inject All did not transfer 17K leaving 500 (pers=%d corp_d=%d)" % [game.core.personal_cash, game.core.company_cash - corp_pre_all])
+
+	# Test H: Site-by-site Dispatch +1 / Recall -1 inside Supply Dispatch tab (equity-neutral)
+	game.core.new_game(424242)
+	game.core.company_cash = 300000
+	var s1: Dictionary = game.core._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	s1["phase"] = "structure"
+	s1["tier"] = "medium"
+	s1["progress"] = 30
+	s1["direct_cost_remaining"] = 80000
+	s1["weekly_cost_base"] = 80000
+	var s2: Dictionary = game.core._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	s2["phase"] = "structure"
+	s2["tier"] = "medium"
+	s2["progress"] = 62
+	s2["direct_cost_remaining"] = 80000
+	s2["weekly_cost_base"] = 80000
+	game.core.sites = [s1, s2]
+	game.core.buy_material("structure", 2)
+	var eq_h0: int = game.core.compute_net_equity()
+	game.supply_tab = "dispatch"
+	game._open_supply_sheet()
+	await process_frame
+	await process_frame
+	var btn_dsp := _find_button_by_text(game.supply_sheet, "Dispatch +1")
+	if btn_dsp == null or btn_dsp.disabled:
+		errors.append("Dispatch +1 button missing or disabled in Supply Dispatch tab")
+	else:
+		btn_dsp.emit_signal("pressed")
+		await process_frame
+		await process_frame
+		if game.core.get_site_allocated_qty(game.core.sites[0]) != 1 or int(game.core.inventory["structure"]["qty"]) != 1 or game.core.compute_net_equity() != eq_h0:
+			errors.append("Dispatch +1 did not transfer 1 unit equity-neutrally")
+		var btn_rec := _find_button_by_text(game.supply_sheet, "Recall -1")
+		if btn_rec == null or btn_rec.disabled:
+			errors.append("Recall -1 button missing or disabled after dispatching 1 unit")
+		else:
+			btn_rec.emit_signal("pressed")
+			await process_frame
+			await process_frame
+			if game.core.get_site_allocated_qty(game.core.sites[0]) != 0 or int(game.core.inventory["structure"]["qty"]) != 2 or game.core.compute_net_equity() != eq_h0:
+				errors.append("Recall -1 did not return 1 unit to yard equity-neutrally")
+	game.supply_tab = "buy"
 
 	if errors.is_empty():
 		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])
