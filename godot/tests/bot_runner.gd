@@ -167,6 +167,108 @@ func _run_unit_checks(errors: Array[String]) -> void:
 				errors.append("Unsupported glyph " + bc + " in I18n key: " + str(k))
 
 	print("UNIT_CHECKS_DONE counts=" + JSON.stringify(counts) + " tier4=7 shocks=8 i18n=" + str(i18n.strings.size()) + " errors=" + str(errors.size()))
+	_run_procurement_checks(errors)
+
+
+func _run_procurement_checks(errors: Array[String]) -> void:
+	var n0 := errors.size()
+	# P1. Phase thresholds (equal thirds; 2Q jobs structure -> finishing)
+	var pc = EconomyCoreScript.new()
+	pc.new_game(4242)
+	var exp_ph := [[0, 3, "equipment"], [34, 3, "structure"], [68, 3, "finishing"], [0, 6, "equipment"], [17, 6, "equipment"], [34, 6, "structure"], [51, 6, "structure"], [68, 6, "finishing"], [0, 2, "structure"], [50, 2, "finishing"]]
+	for e in exp_ph:
+		if pc.phase_for_progress(int(e[0]), int(e[1])) != str(e[2]):
+			errors.append("Phase mapping failed for p=" + str(e[0]) + " d=" + str(e[1]))
+
+	# P2. Zero double count: buying stock / booking hire is equity-neutral (IAS 2 asset swap)
+	var eq0: int = pc.compute_net_equity()
+	var re0: int = pc.retained_earnings
+	var rb: Dictionary = pc.buy_material("structure", 2)
+	var re1: Dictionary = pc.book_equipment(1)
+	if not bool(rb["ok"]) or not bool(re1["ok"]):
+		errors.append("Procurement buy/book failed: " + str(rb) + " / " + str(re1))
+	if pc.compute_net_equity() != eq0 or pc.retained_earnings != re0:
+		errors.append("Procurement purchase changed equity/RE (double count!)")
+	# Site laydown capacity = 2 without a yard
+	if bool(pc.buy_material("finishing", 1)["ok"]):
+		errors.append("Laydown capacity (2) not enforced without warehouse")
+
+	# P3. Award timing: a won bid starts NEXT quarter at 0% in Excavation (S0, 3Q)
+	var ac = EconomyCoreScript.new()
+	ac.new_game(9001)
+	ac.submit_bid("S0", "balanced")
+	ac.pending_bids[0]["win_prob"] = 1.0
+	ac.end_quarter()
+	if ac.sites.size() != 1 or int(ac.sites[0]["progress"]) != 0 or ac.get_site_phase(ac.sites[0]) != "equipment":
+		errors.append("Award timing/phase failed (expected new site at 0% equipment)")
+
+	# P4. Shortage vs stocked: same seed & state, the stocked site progresses faster and keeps more cash
+	var runs: Array = []
+	for stocked in [true, false]:
+		var sc = EconomyCoreScript.new()
+		sc.new_game(9001)
+		sc.submit_bid("S0", "balanced")
+		sc.pending_bids[0]["win_prob"] = 1.0
+		sc.end_quarter()
+		if stocked:
+			sc.secure_quarter_needs()
+		sc.actions_this_turn = 1
+		var spot0: int = int(sc.stats["spot_units"])
+		sc.end_quarter()
+		runs.append({"prog": int(sc.sites[0]["progress"]) if not sc.sites.is_empty() else 100, "eq": sc.compute_net_equity(), "spot": int(sc.stats["spot_units"]) - spot0})
+	if int(runs[0]["spot"]) != 0 or int(runs[1]["spot"]) <= 0:
+		errors.append("Spot shortage accounting failed: " + str(runs))
+	if int(runs[0]["prog"]) <= int(runs[1]["prog"]) or int(runs[0]["eq"]) <= int(runs[1]["eq"]):
+		errors.append("Stocked site should beat shortage site (progress & equity): " + str(runs))
+
+	# P5. Idle equipment hire expires as a loss (no site in excavation)
+	var ic = EconomyCoreScript.new()
+	ic.new_game(77)
+	ic.book_equipment(1)
+	var ic_re: int = ic.retained_earnings
+	ic.end_quarter()
+	if int(ic.equip_booked["qty"]) != 0 or int(ic.stats["idle_equipment_units"]) != 1 or ic.retained_earnings >= ic_re:
+		errors.append("Idle equipment hire not expensed")
+
+	# P6. Save/load roundtrip preserves inventory, prices and site phase
+	var rc = EconomyCoreScript.new()
+	rc.new_game(31337)
+	rc.buy_material("structure", 1)
+	var dct: Dictionary = JSON.parse_string(JSON.stringify(rc.save_to_dict()))
+	var rl = EconomyCoreScript.new()
+	if not rl.load_from_dict(dct) or int(rl.inventory["structure"]["qty"]) != 1 or int(rl.inventory["structure"]["cost"]) != int(rc.inventory["structure"]["cost"]) or rl.get_market_price("finishing") != rc.get_market_price("finishing") or rl.compute_net_equity() != rc.compute_net_equity():
+		errors.append("Procurement save/load roundtrip failed")
+
+	# P7. 2008 is deflationary for steel/equipment, 2003 inflationary
+	var mc = EconomyCoreScript.new()
+	mc.new_game(5)
+	var spm: Dictionary = mc.config["procurement"]["shock_price_mul"]
+	if float(spm["gfc_2008"]["structure"]) >= 1.0 or float(spm["fx_steel_2003"]["structure"]) <= 1.3:
+		errors.append("Shock price table direction wrong")
+
+	# P8. Pre-funded stock covering active sites must NOT falsely trigger Overtrading
+	var oc = EconomyCoreScript.new()
+	oc.new_game(42)
+	oc.era = 2
+	oc.company_cash = 300000
+	oc.sites.append(oc._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 120000, "v_ref": 120000, "bid_bond": 0}))
+	oc.sites.append(oc._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0}))
+	oc.secure_quarter_needs()
+	var non_mat_sum := 0
+	for st in oc.sites:
+		var q_p := mini(int(st["direct_cost_remaining"]), int(st["weekly_cost_base"]))
+		non_mat_sum += maxi(0, q_p - mini(q_p, int(oc.units_required(st)) * int(oc.get_base_price(oc.get_site_phase(st)))))
+	var full_plan_sum := 0
+	for st in oc.sites:
+		full_plan_sum += mini(int(st["direct_cost_remaining"]), int(st["weekly_cost_base"]))
+	# Set cash safely above non_mat + opex + salary, yet BELOW full_plan_sum (which includes already-paid stock!)
+	oc.company_cash = maxi(non_mat_sum + 18000, full_plan_sum - 10000)
+	oc.actions_this_turn = 1
+	oc.end_quarter()
+	if oc.overtrading_active:
+		errors.append("P8 failed: pre-funded 2-site contractor falsely triggered Overtrading")
+
+	print("PROCUREMENT_CHECKS_DONE p4=" + JSON.stringify(runs) + " errors=" + str(errors.size() - n0))
 
 
 func _run_determinism_check(errors: Array[String]) -> void:
@@ -215,6 +317,28 @@ func _upgrade_if_ready(c, b_id: String, max_lv: int, min_cash: int) -> void:
 				return
 
 
+func _procure_smart(c) -> void:
+	# 1) Cover this quarter's phase needs first (avoid spot +18% and the TOC slowdown)
+	c.secure_quarter_needs()
+	# 2) Market signal or deflationary dip => buffer stock of structure (keep 2 slots free for finishing)
+	var struct_dip: bool = c.get_market_price("structure") <= int(round(c.get_base_price("structure") * 0.90))
+	if (not c.upcoming_shock_signal.is_empty() or struct_dip) and c.company_cash >= 320000:
+		var q: int = mini(4, maxi(0, c.get_storage_capacity() - c.get_stored_units() - 2))
+		if q > 0:
+			c.buy_material("structure", q)
+	# 3) Clearance deal ONLY if an active site will need that item in its coming phases (keep 1 slot free)
+	if c.market_deal_res != "" and c.company_cash >= 280000:
+		var needed_soon := false
+		for s in c.sites:
+			var ph: String = c.get_site_phase(s)
+			if ph == "equipment" or ph == c.market_deal_res or (ph == "structure" and c.market_deal_res == "finishing"):
+				needed_soon = true
+		if needed_soon:
+			var q2: int = mini(2, maxi(0, c.get_storage_capacity() - c.get_stored_units() - 1))
+			if q2 > 0:
+				c.buy_material(c.market_deal_res, q2)
+
+
 func _play_one(strategy: String, seed_val: int) -> Dictionary:
 	var c = EconomyCoreScript.new()
 	c.new_game(seed_val)
@@ -230,6 +354,8 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 		if strategy == "empire_builder":
 			if c.can_advance_era():
 				c.advance_era()
+			# Disciplined CEO funds active sites' required materials FIRST before committing cash to CapEx or new bids!
+			c.secure_quarter_needs()
 			# Wait out cash crunches safely before spending CapEx during active macro shocks
 			var in_shock: bool = not c.active_shocks.is_empty() and not c.has_active_shock("ai_infra_2025")
 			var wh_lv: int = c.get_building_level("warehouse", false)
@@ -256,13 +382,13 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 				if c.era >= 3 and not c.owns_tier4() and c.reputation >= 72 and c.company_cash >= 900000:
 					_buy_closest(c, 3, 1, 4, 300000)
 			# Bid up to capacity only with strong cash reserve covering mobilization + LG + shock buffer!
-			var slots_open: int = c.get_max_parallel_sites() - (c.sites.size() + c.pending_bids.size())
+			var slots_open: int = c.get_max_parallel_sites() - c.get_effective_occupied_slots()
 			if slots_open > 0:
 				var pref_order := ["S5", "S4", "S3", "S0", "S2", "S1"] if c.era >= 3 else (["S3", "S0", "S2", "S1"] if c.era == 2 else ["S0", "S2", "S1"])
 				for sid in pref_order:
 					if slots_open <= 0:
 						break
-					var min_buf := 440000 if sid == "S5" else (320000 if sid == "S4" else (200000 if sid == "S3" else (120000 if sid == "S0" else 30000)))
+					var min_buf := 380000 if sid == "S5" else (260000 if sid == "S4" else (160000 if sid == "S3" else (90000 if sid == "S0" else 20000)))
 					if c.company_cash < min_buf:
 						continue
 					var bt := "balanced" if c.turn_index < 8 else ("premium" if c.reputation >= 66 and c.era >= 2 and not c.sites.is_empty() else "balanced")
@@ -271,6 +397,7 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 						slots_open -= 1
 			if not c.sites.is_empty():
 				c.inspect_site_action(str(c.sites[0]["id"]))
+			_procure_smart(c)
 			if c.burnout >= 42 or c.energy < 45:
 				if c.ap >= 1:
 					c.rest_action()
@@ -278,12 +405,13 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 		elif strategy == "conservative_small":
 			if c.can_advance_era() and c.era < 2:
 				c.advance_era()
-			if c.sites.is_empty() and c.pending_bids.is_empty():
+			if c.get_effective_occupied_slots() == 0:
 				var r: Dictionary = c.submit_bid("S2", "competitive")
 				if not bool(r["ok"]):
 					c.submit_bid("S1", "competitive")
 			if not c.sites.is_empty():
 				c.inspect_site_action(str(c.sites[0]["id"]))
+			c.secure_quarter_needs() # pure JIT
 			if c.burnout >= 40 and c.ap >= 1:
 				c.rest_action()
 
@@ -306,7 +434,7 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 			var tries := 0
 			while c.ap > 0 and tries < 3 and not c.game_over:
 				tries += 1
-				var pk := bot_rng.randi_range(0, 5)
+				var pk := bot_rng.randi_range(0, 6)
 				if pk == 0:
 					_buy_closest(c, 6, 6, bot_rng.randi_range(1, 3), 15000)
 				elif pk == 1:
@@ -318,8 +446,11 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 					c.pay_dividend(15000)
 				elif pk == 4:
 					c.inspect_site_action()
-				else:
+				elif pk == 5:
 					c.rest_action()
+				else:
+					# Deal-chaser: grabs whatever is cheap regardless of the site phase
+					c.buy_material("finishing" if bot_rng.randf() < 0.5 else "structure", 1)
 
 		elif strategy == "neglectful":
 			# Zero constructive actions ever
@@ -336,6 +467,8 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 		"tier4": c.owns_tier4(),
 		"gfc": c.shocks_survived.has("gfc_2008"),
 		"covid": c.shocks_survived.has("covid_2020"),
+		"spot": int(c.stats["spot_units"]),
+		"stock": int(c.stats["stock_units_used"]),
 		"rng_state": c.rng.state
 	}
 
@@ -351,8 +484,12 @@ func _run_batch(seed_base: int, n: int) -> Dictionary:
 		var era3_cnt := 0
 		var gfc_cnt := 0
 		var cov_cnt := 0
+		var sum_spot := 0
+		var sum_stock := 0
 		for i in range(n):
 			var r := _play_one(strat, seed_base + i * 19)
+			sum_spot += int(r["spot"])
+			sum_stock += int(r["stock"])
 			counts[r["outcome"]] = int(counts.get(r["outcome"], 0)) + 1
 			ranks[r["rank"]] = int(ranks.get(r["rank"], 0)) + 1
 			sum_eq += int(r["equity"])
@@ -372,7 +509,9 @@ func _run_batch(seed_base: int, n: int) -> Dictionary:
 			"thriv_plus_pct": snappedf(100.0 * float(ranks["legendary"] + ranks["thriving"]) / n, 0.1),
 			"fail_pct": snappedf(100.0 * float(ranks["failed"]) / n, 0.1),
 			"gfc_pct": snappedf(100.0 * float(gfc_cnt) / n, 0.1),
-			"cov_pct": snappedf(100.0 * float(cov_cnt) / n, 0.1)
+			"cov_pct": snappedf(100.0 * float(cov_cnt) / n, 0.1),
+			"avg_spot": snappedf(float(sum_spot) / n, 0.1),
+			"avg_stock": snappedf(float(sum_stock) / n, 0.1)
 		}
 	return out
 
@@ -389,6 +528,7 @@ func _print_and_check_batch(label: String, res: Dictionary, errors: Array[String
 			" | thriv+=" + str(s["thriv_plus_pct"]) + "%" +
 			" | fail=" + str(s["fail_pct"]) + "%" +
 			" | 08=" + str(s["gfc_pct"]) + "% cov=" + str(s["cov_pct"]) + "%" +
+			" | stock/spot=" + str(s["avg_stock"]) + "/" + str(s["avg_spot"]) +
 			" | out=" + JSON.stringify(s["counts"])
 		)
 

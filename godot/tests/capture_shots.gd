@@ -69,6 +69,24 @@ func _run_captures() -> void:
 	game._open_era_sheet()
 	await _save_shot("g2-era-ar-390x844.png")
 
+	# G2.1 Supply: S0 just awarded -> Excavation phase, equipment hire not booked yet
+	game._open_supply_sheet()
+	await _save_shot("g2-supply-excavation-ar-390x844.png")
+
+	# Next quarter: S0 in Foundations, rebar/cement short while paints are on clearance (the cheap-paint trap)
+	game._hide_sheets()
+	game.core.secure_quarter_needs()
+	game.core.actions_this_turn = 1
+	game.core.end_quarter()
+	game.core.market_deal_res = "finishing"
+	game.core.market_prices["finishing"] = 11600
+	game.core.market_prices["structure"] = 22800
+	game.world.setup(game.core)
+	game._refresh_hud()
+	game._open_supply_sheet()
+	await _save_shot("g2-supply-dilemma-ar-390x844.png")
+	game._hide_sheets()
+
 	# Optional 3-Line Smart Note (COVID-19 2020 real case!)
 	game._hide_sheets()
 	var cov: Dictionary = {}
@@ -86,6 +104,9 @@ func _run_captures() -> void:
 	game._apply_language_direction()
 	game.world.queue_redraw()
 	await _save_shot("g2-city-en-390x844.png")
+	game._open_supply_sheet()
+	await _save_shot("g2-supply-dilemma-en-390x844.png")
+	game._hide_sheets()
 
 	# Desktop 1366x768 AR overview
 	game.i18n.set_lang("ar")
