@@ -67,6 +67,9 @@ var ledger: Array = []           # unified single-entry audit trail
 var vo_pending: Dictionary = {}
 var vo_triggered_sites: Dictionary = {}
 
+# M1 Bank Financing (IFRS 9 / WACC — variable rate tied to macro cycle & reputation)
+var bank_loans: Array = []
+
 # G2.1 Phased procurement (IAS 2 weighted-average yard stock + IFRS 16.5 prepaid short-term hire)
 var inventory: Dictionary = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}}
 var equip_booked: Dictionary = {"qty": 0, "cost": 0}
@@ -214,6 +217,7 @@ func new_game(explicit_seed: int = 424242) -> void:
 	ledger.clear()
 	vo_pending.clear()
 	vo_triggered_sites.clear()
+	bank_loans.clear()
 	inventory = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}}
 	equip_booked = {"qty": 0, "cost": 0}
 	market_prices = {}
@@ -729,6 +733,126 @@ func sell_unbuilt_land(x: int, y: int) -> Dictionary:
 	return {"ok": true, "msg_ar": "تم البيع واسترداد %s (خسارة %s)" % [fmt_money(refund), fmt_money(capital_loss)], "msg_en": "Sold for %s (loss %s)" % [fmt_money(refund), fmt_money(capital_loss)]}
 
 
+func sell_property(tx: int, ty: int) -> Dictionary:
+	## Sell any player-owned non-starter tile (empty land -> 75% via sell_unbuilt_land, built property -> 70% of land + build basis).
+	## HQ and starter Apartment are protected. Zero double-count: explicit capital loss posted to retained_earnings.
+	var t := get_tile(tx, ty)
+	if t.is_empty() or str(t["owner"]) != "player":
+		return {"ok": false, "msg_ar": "لا تملك هذه القطعة", "msg_en": "Not owned"}
+	var b_id := str(t["building"])
+	if b_id == "":
+		return sell_unbuilt_land(tx, ty)
+	if b_id == "hq" or b_id == "apartment":
+		return {"ok": false, "msg_ar": "المقر والشقة الأساسية محميان من البيع", "msg_en": "HQ and starter home cannot be sold"}
+	var bdefs: Dictionary = config.get("buildings", {})
+	var b_cost := 0
+	if bdefs.has(b_id):
+		var costs: Array = bdefs[b_id]["costs"]
+		var lv := clampi(int(t["level"]), 1, costs.size())
+		for i in range(lv):
+			b_cost += int(costs[i])
+	var basis := int(t.get("purchase_price", 0)) + b_cost
+	if basis <= 0:
+		basis = 50000
+	var refund := int(round(float(basis) * 0.70))
+	var cap_loss := basis - refund
+	company_cash += refund
+	retained_earnings -= cap_loss
+	var b_name_ar := str(bdefs[b_id]["name_ar"]) if bdefs.has(b_id) else b_id
+	var b_name_en := str(bdefs[b_id]["name_en"]) if bdefs.has(b_id) else b_id
+	t["owner"] = "none"
+	t["building"] = ""
+	t["level"] = 0
+	t["build_turns_left"] = 0
+	t["purchase_price"] = 0
+	stats["lands_sold"] = int(stats["lands_sold"]) + 1
+	post_ledger_entry("company", "prop_sale", refund, "بيع %s والأرض (70%% من التكلفة)" % b_name_ar, "Sold %s & plot (70%% basis)" % b_name_en, tx, ty, false)
+	return {"ok": true, "refund": refund, "msg_ar": "بعت %s والأرض بـ %s (خسارة رأسمالية %s)." % [b_name_ar, fmt_money(refund), fmt_money(cap_loss)], "msg_en": "Sold %s & plot for %s (loss %s)." % [b_name_en, fmt_money(refund), fmt_money(cap_loss)]}
+
+
+# ===================== M1 BANK FINANCING (IFRS 9 / WACC) =====================
+func get_total_bank_debt() -> int:
+	var tot := 0
+	for l in bank_loans:
+		tot += int(l.get("remaining", 0))
+	return tot
+
+
+func get_bank_rate_q() -> float:
+	var r := 0.025
+	if has_active_shock("inflation_rates_2022"):
+		r = 0.045
+	elif has_active_shock("gfc_2008"):
+		r = 0.035
+	if reputation >= 70:
+		r -= 0.003
+	return maxf(0.015, r)
+
+
+func get_bank_credit_limit() -> int:
+	if reputation < 40:
+		return 0
+	var lim := maxi(120000, int(round(float(maxi(0, compute_net_equity())) * 0.45)))
+	if has_active_shock("gfc_2008"):
+		lim = int(round(float(lim) * 0.75))
+	return lim
+
+
+func get_bridge_tenor_q() -> int:
+	var max_rem := 2
+	for s in sites:
+		var rem_q := maxi(1, int(s.get("duration_q", 2)) - int(s.get("turns_active", 0)))
+		if rem_q > max_rem:
+			max_rem = rem_q
+	return clampi(max_rem, 2, 4)
+
+
+func take_bank_loan(amount: int, tenor_q: int = 3) -> Dictionary:
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
+	if amount <= 0:
+		return {"ok": false, "msg_ar": "مبلغ غير صالح", "msg_en": "Invalid amount"}
+	var avail := get_bank_credit_limit() - get_total_bank_debt()
+	if amount > avail:
+		return {"ok": false, "msg_ar": "المبلغ يتجاوز الائتمان المتاح (%s)" % fmt_money(maxi(0, avail)), "msg_en": "Exceeds available credit (%s)" % fmt_money(maxi(0, avail))}
+	var tq := clampi(tenor_q, 2, 8)
+	var r_q := get_bank_rate_q()
+	bank_loans.append({
+		"id": ledger.size() + 1,
+		"principal": amount,
+		"remaining": amount,
+		"quarters_left": tq,
+		"total_q": tq,
+		"rate_q": r_q
+	})
+	company_cash += amount
+	# Zero fake equity: cash +amount, debt +amount => delta Net Equity == 0!
+	post_ledger_entry("company", "bank_loan", amount, "صرف قرض بنكي (%d أرباع · %.1f%%/Q)" % [tq, r_q * 100.0], "Bank loan drawn (%dQ · %.1f%%/Q)" % [tq, r_q * 100.0], -1, -1, false)
+	_set_smart_note(
+		"اخترت تمويلًا بنكيًا لمدة %d أرباع بفائدة %.1f%% ربعيًا." % [tq, r_q * 100.0],
+		"Drew a %dQ bank loan at %.1f%%/Q." % [tq, r_q * 100.0],
+		"المطابقة مع مدة المشروع تقلّل الفوائد، والمدة الأطول تمنحك سيولة لدخول مشاريع جديدة بعائد أعلى من تكلفة الدين.",
+		"Matching project tenor saves interest; longer tenor keeps working cash for higher-return tenders.",
+		"تكلفة رأس المال (WACC): الاقتراض مفيد فقط حين يفوق عائد المشاريع سعر الفائدة، مع الحذر في دورات رفع الفائدة (2022–2024).",
+		"WACC discipline: leverage helps only when project returns beat borrowing rates — beware 2022-2024 rate hikes.",
+		"wacc"
+	)
+	return {"ok": true, "msg_ar": "تم صرف قرض %s لمدة %d أرباع." % [fmt_money(amount), tq], "msg_en": "Drew %s loan for %dQ." % [fmt_money(amount), tq]}
+
+
+func repay_bank_loan() -> Dictionary:
+	if bank_loans.is_empty():
+		return {"ok": false, "msg_ar": "لا توجد قروض قائمة", "msg_en": "No active loans"}
+	var l: Dictionary = bank_loans[0]
+	var rem := int(l["remaining"])
+	if company_cash < rem:
+		return {"ok": false, "msg_ar": "الكاش لا يكفي للسداد المبكر (%s)" % fmt_money(rem), "msg_en": "Insufficient cash to repay (%s)" % fmt_money(rem)}
+	company_cash -= rem
+	bank_loans.remove_at(0)
+	post_ledger_entry("company", "loan_repay", -rem, "سداد مبكر لقرض بنكي", "Early bank loan repayment", -1, -1, false)
+	return {"ok": true, "msg_ar": "تم سداد القرض (%s) وتوفير الفوائد المتبقية." % fmt_money(rem), "msg_en": "Repaid loan (%s); saved future interest." % fmt_money(rem)}
+
+
 func build_on_tile(b_id: String, x: int, y: int) -> Dictionary:
 	var check := can_place_building(b_id, x, y)
 	if not bool(check["ok"]):
@@ -1189,15 +1313,130 @@ func estimate_win_prob(site_id: String, bid_tier: String) -> float:
 	return clampf(base_prob + tier_fit + rep_term + hq_term + sales_term + track_term + overload_pen + shock_adj, 0.08, 0.94)
 
 
+func get_contractor_grade() -> Dictionary:
+	## M1: Dynamic Contractor Classification (Grade 5 Starter -> Grade 1 Flagship Group).
+	## Completing projects and growing net equity/reputation unlocks larger scaled contracts!
+	var sites_done := int(stats.get("sites_completed", 0))
+	var eq := compute_net_equity()
+	if sites_done >= 16 and eq >= 3000000 and reputation >= 72:
+		return {
+			"grade": 1, "scale_mul": 2.10,
+			"name_ar": "مجموعة قيادية", "name_en": "Flagship Group",
+			"next_sites": 0, "next_equity": 0, "next_rep": 0
+		}
+	if sites_done >= 10 and eq >= 1500000 and reputation >= 65:
+		return {
+			"grade": 2, "scale_mul": 1.65,
+			"name_ar": "شركة كبرى", "name_en": "Major Contractor",
+			"next_sites": 16, "next_equity": 3000000, "next_rep": 72
+		}
+	if sites_done >= 5 and eq >= 650000 and reputation >= 58:
+		return {
+			"grade": 3, "scale_mul": 1.35,
+			"name_ar": "فئة متوسطة", "name_en": "Mid-Tier Firm",
+			"next_sites": 10, "next_equity": 1500000, "next_rep": 65
+		}
+	if sites_done >= 2 and eq >= 320000:
+		return {
+			"grade": 4, "scale_mul": 1.15,
+			"name_ar": "مقاول معتمد", "name_en": "Certified Contractor",
+			"next_sites": 5, "next_equity": 650000, "next_rep": 58
+		}
+	return {
+		"grade": 5, "scale_mul": 1.00,
+		"name_ar": "تأسيس", "name_en": "Starter",
+		"next_sites": 2, "next_equity": 320000, "next_rep": 0
+	}
+
+
+func get_effective_tender_value(td: Dictionary) -> int:
+	## Scales contract values smoothly with your Contractor Grade while keeping small cashflow jobs accessible.
+	var base_v := int(td.get("v_ref", 120000))
+	var mul := float(get_contractor_grade()["scale_mul"])
+	if str(td.get("tier", "small")) == "small":
+		var sm_mul := minf(1.35, mul)
+		return int(round(float(base_v) * sm_mul / 5000.0)) * 5000
+	return int(round(float(base_v) * mul / 10000.0)) * 10000
+
+
+func _tender_unlock_grade(td: Dictionary) -> int:
+	## Allows capital & track record to unlock bigger tenders even before Era upgrade!
+	var sid := str(td.get("id", ""))
+	if sid == "S3":
+		return 4
+	if sid == "S4" or sid == "S5":
+		return 2
+	return 5
+
+
+func _estimate_tender_cash_needed(td: Dictionary, v_ref_eff: int, bid_tier: String = "balanced") -> int:
+	var strat: Dictionary = config.get("bid_strategies", {}).get(bid_tier, {})
+	var mult := float(strat.get("mult", 1.0))
+	var v_bid := int(round(float(v_ref_eff) * mult / 100.0)) * 100
+	var direct_tot := int(round(float(v_ref_eff) * 0.81))
+	var mob := int(round(float(direct_tot) * float(td.get("mob_ratio", 0.10))))
+	var adv := int(round(float(v_bid) * 0.15))
+	var lg_total := int(round(float(v_bid) * float(td.get("lg_rate", 0.08))))
+	var prep := int(td.get("bid_prep_cost", 0))
+	var bid_bond := int(round(float(v_bid) * float(td.get("bid_bond_rate", 0.015))))
+	# Upfront liquidity peak: prep + bid bond + max(0, mob + lg_delta - advance)
+	return maxi(bid_bond + prep, prep + lg_total + mob - adv)
+
+
+func get_current_objective() -> Dictionary:
+	## AoE-style progressive Campaign Objective guiding the player cleanly without walls of text.
+	if int(stats.get("lands_bought", 0)) == 0:
+		return {"step": 1, "total": 6, "action": "buy_land", "text_ar": "اشترِ أرضًا تأسيسية (فئة 1)", "text_en": "Buy a Tier 1 yard plot"}
+	if int(stats.get("buildings_built", 0)) == 0:
+		return {"step": 2, "total": 6, "action": "build", "text_ar": "ابنِ مخزن خامات على أرضك", "text_en": "Build a Material Yard"}
+	if sites.is_empty() and pending_bids.is_empty() and int(stats.get("sites_completed", 0)) == 0:
+		return {"step": 3, "total": 6, "action": "tenders", "text_ar": "قدّم على أول مناقصة (S1/S2/S0)", "text_en": "Bid on your first tender"}
+	var need := get_procurement_needs()
+	for res in PROC_RES:
+		if int(need[res]) > get_stock_of(str(res)):
+			return {"step": 4, "total": 6, "action": "supply", "text_ar": "أمّن %s في المخزن" % res_name(str(res), true), "text_en": "Cover %s in Supply" % res_name(str(res), false)}
+	if era < 2:
+		return {"step": 5, "total": 6, "action": "era", "text_ar": "سلّم مشروعًا وطور المقر لعصر 2", "text_en": "Grow to Era 2 (Growth)"}
+	if era < 3:
+		return {"step": 6, "total": 6, "action": "era", "text_ar": "ارفع تصنيفك وتطور لعصر 3", "text_en": "Reach Era 3 (Empire)"}
+	var g := get_contractor_grade()
+	if int(g["grade"]) > 1:
+		return {"step": 6, "total": 6, "action": "tenders", "text_ar": "سلّم عقودًا أكبر لبلوغ فئة %d" % (int(g["grade"]) - 1), "text_en": "Win bigger bids for Grade %d" % (int(g["grade"]) - 1)}
+	return {"step": 6, "total": 6, "action": "endless", "text_ar": "أنت فئة 1 · حافظ على الإمبراطورية", "text_en": "Grade 1 · Lead the Empire"}
+
+
+func get_market_ticker_text(lang_ar: bool) -> String:
+	var g := get_contractor_grade()
+	var g_txt := ("فئة %d (%s)" % [int(g["grade"]), str(g["name_ar"])]) if lang_ar else ("G%d (%s)" % [int(g["grade"]), str(g["name_en"])])
+	if not active_shocks.is_empty():
+		var sh: Dictionary = active_shocks[0]
+		return "%d Q%d · %s · %s" % [get_year(), get_quarter(), g_txt, str(sh["title_ar"] if lang_ar else sh["title_en"])]
+	if not upcoming_shock_signal.is_empty():
+		return "%d Q%d · %s · %s" % [get_year(), get_quarter(), g_txt, str(upcoming_shock_signal["signal_ar"] if lang_ar else upcoming_shock_signal["signal_en"])]
+	if market_deal_res != "":
+		var deal_s := ("عرض تصفية: %s (%s)" % [res_name(market_deal_res, true), fmt_money(get_market_price(market_deal_res))]) if lang_ar else ("Deal: %s (%s)" % [res_name(market_deal_res, false), fmt_money(get_market_price(market_deal_res))])
+		return "%d Q%d · %s · %s" % [get_year(), get_quarter(), g_txt, deal_s]
+	return ("%d Q%d · %s · السوق مستقر — اختر مشاريع تناسب كاشك" if lang_ar else "%d Q%d · %s · Market steady — size bids to cash") % [get_year(), get_quarter(), g_txt]
+
+
 func get_available_tenders() -> Array:
 	var out: Array = []
+	var cur_grade := int(get_contractor_grade()["grade"])
 	for td in config.get("tenders", []):
 		var id := str(td["id"])
 		var cd := int(tender_cooldowns.get(id, 0))
 		var min_era := int(td.get("min_era", 1))
 		var min_rep := int(td.get("min_rep", 0))
+		var unlock_g := _tender_unlock_grade(td)
 		var busy := _is_site_busy(id)
-		var locked := (era < min_era or reputation < min_rep)
+		var locked := ((era < min_era and cur_grade > unlock_g) or reputation < min_rep)
+		var v_ref_eff := get_effective_tender_value(td)
+		var cash_needed := _estimate_tender_cash_needed(td, v_ref_eff, "balanced")
+		var fit := "high"
+		if company_cash >= int(round(float(cash_needed) * 1.4)):
+			fit = "good"
+		elif company_cash >= cash_needed:
+			fit = "tight"
 		out.append({
 			"def": td,
 			"id": id,
@@ -1205,7 +1444,11 @@ func get_available_tenders() -> Array:
 			"cooldown": cd,
 			"locked": locked,
 			"min_era": min_era,
-			"min_rep": min_rep
+			"min_rep": min_rep,
+			"unlock_grade": unlock_g,
+			"v_ref_eff": v_ref_eff,
+			"cash_needed": cash_needed,
+			"fit": fit
 		})
 	return out
 
@@ -1220,8 +1463,10 @@ func submit_bid(site_id: String, bid_tier: String = "balanced") -> Dictionary:
 		return {"ok": false, "msg_ar": "لديك عطاء أو عقد نشط على هذا الموقع", "msg_en": "Already active/pending"}
 	if int(tender_cooldowns.get(site_id, 0)) > 0:
 		return {"ok": false, "msg_ar": "الموقع قيد إعادة الطرح الربع القادم", "msg_en": "Re-tendering next quarter"}
-	if era < int(td.get("min_era", 1)) or reputation < int(td.get("min_rep", 0)):
-		return {"ok": false, "msg_ar": "يتطلب العصر %d وسمعة %d فأعلى" % [int(td["min_era"]), int(td["min_rep"])], "msg_en": "Requires Era %d & Rep >= %d" % [int(td["min_era"]), int(td["min_rep"])]}
+	var cur_grade := int(get_contractor_grade()["grade"])
+	var unlock_g := _tender_unlock_grade(td)
+	if (era < int(td.get("min_era", 1)) and cur_grade > unlock_g) or reputation < int(td.get("min_rep", 0)):
+		return {"ok": false, "msg_ar": "يتطلب العصر %d (أو فئة %d) وسمعة %d فأعلى" % [int(td["min_era"]), unlock_g, int(td["min_rep"])], "msg_en": "Requires Era %d (or G%d) & Rep >= %d" % [int(td["min_era"]), unlock_g, int(td["min_rep"])]}
 	var strat: Dictionary = config.get("bid_strategies", {}).get(bid_tier, {})
 	if strat.is_empty():
 		return {"ok": false, "msg_ar": "استراتيجية غير معروفة", "msg_en": "Invalid strategy"}
@@ -1232,7 +1477,7 @@ func submit_bid(site_id: String, bid_tier: String = "balanced") -> Dictionary:
 	if ap < 1:
 		return {"ok": false, "msg_ar": "تحتاج 1 AP لتقديم العطاء", "msg_en": "Need 1 AP to bid"}
 
-	var v_ref := int(td["v_ref"])
+	var v_ref := get_effective_tender_value(td)
 	var v_bid := int(round(float(v_ref) * float(strat["mult"]) / 100.0)) * 100
 	var bid_bond := int(round(float(v_bid) * float(td["bid_bond_rate"])))
 	var prep_cost := int(td.get("bid_prep_cost", 0))
@@ -1646,6 +1891,24 @@ func end_quarter() -> Dictionary:
 		company_cash -= od_int
 		post_ledger_entry("company", "overdraft_int", -od_int, "فائدة سحب على المكشوف (عجز سيولة مؤقت)", "Overdraft interest (short-term cash dip)", -1, -1, true)
 
+	# M1: Service active bank loans (interest hits RE, principal is balance-sheet swap)
+	var rem_loans: Array = []
+	for l in bank_loans:
+		var rem_b := int(l["remaining"])
+		var ql := int(l["quarters_left"])
+		var rq := float(l["rate_q"])
+		var interest := int(round(float(rem_b) * rq))
+		var princ := rem_b if ql <= 1 else int(round(float(rem_b) / float(ql)))
+		company_cash -= interest + princ
+		post_ledger_entry("company", "loan_interest", -interest, "فائدة قرض بنكي", "Bank loan interest", -1, -1, true)
+		post_ledger_entry("company", "loan_principal", -princ, "قسط أصل قرض بنكي", "Bank loan principal repayment", -1, -1, false)
+		var new_rem := rem_b - princ
+		if new_rem > 0 and ql - 1 > 0:
+			l["remaining"] = new_rem
+			l["quarters_left"] = ql - 1
+			rem_loans.append(l)
+	bank_loans = rem_loans
+
 	company_cash -= total_opex
 	post_ledger_entry("company", "opex", -total_opex, "مصروفات تشغيل ربع سنوية", "Quarterly OpEx", -1, -1, true)
 	if showroom_income > 0:
@@ -2038,7 +2301,7 @@ func compute_net_equity() -> int:
 	var rec_sum := 0
 	for r in receivables:
 		rec_sum += int(r["amount"])
-	return company_cash + lg_restricted_cash + land_val + bld_val + rec_sum + get_inventory_value()
+	return company_cash + lg_restricted_cash + land_val + bld_val + rec_sum + get_inventory_value() - get_total_bank_debt()
 
 
 func _evaluate_rank() -> void:
@@ -2108,6 +2371,7 @@ func save_to_dict() -> Dictionary:
 		"ledger": ledger,
 		"vo_pending": vo_pending,
 		"vo_triggered_sites": vo_triggered_sites,
+		"bank_loans": bank_loans,
 		"inventory": inventory,
 		"equip_booked": equip_booked,
 		"market_prices": market_prices,
@@ -2235,6 +2499,7 @@ func load_from_dict(d: Dictionary) -> bool:
 	if not PROC_STORED.has(market_deal_res):
 		market_deal_res = ""
 	shortage_note_shown = bool(d.get("shortage_note_shown", false))
+	bank_loans = d.get("bank_loans", []).duplicate(true) if d.get("bank_loans") is Array else []
 	for s in sites:
 		if not s.has("phase") or not PROC_RES.has(str(s["phase"])):
 			s["phase"] = phase_for_progress(int(s.get("progress", 0)), int(s.get("duration_q", 2)))

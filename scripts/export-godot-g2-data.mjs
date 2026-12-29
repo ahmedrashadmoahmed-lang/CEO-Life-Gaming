@@ -503,7 +503,35 @@ const strings = {
   btn_secure_needs: { ar: 'تأمين احتياج الربع بنقرة', en: 'Secure this Q in one tap' },
   btn_buy_one: { ar: 'شراء +1', en: 'Buy +1' },
   btn_book_one: { ar: 'حجز +1', en: 'Book +1' },
-  supply_hint: { ar: 'العجز يُشترى طارئًا بـ +18% ويبطئ الموقع. المعدات غير المستغلة تُحسب خسارة، والمخزون يكلّف 3% حيازة ربعيًا.', en: 'Shortfalls are bought at spot +18% and slow the site. Idle hire is a loss; stock costs 3% holding per quarter.' }
+  supply_hint: { ar: 'العجز يُشترى طارئًا بـ +18% ويبطئ الموقع. المعدات غير المستغلة تُحسب خسارة، والمخزون يكلّف 3% حيازة ربعيًا.', en: 'Shortfalls are bought at spot +18% and slow the site. Idle hire is a loss; stock costs 3% holding per quarter.' },
+  // M1: Live clock, Campaign Objective, News Ticker, Contractor Grade (5->1) & Tender Fit Badges
+  spd_pause: { ar: 'إيقاف', en: 'Pause' },
+  lbl_grade: { ar: 'تصنيف المقاول', en: 'Contractor Grade' },
+  lbl_grade_short: { ar: 'فئة', en: 'G' },
+  lbl_objective: { ar: 'الهدف', en: 'Goal' },
+  lbl_fit_good: { ar: 'مناسب لكاشك', en: 'Fits Cash' },
+  lbl_fit_tight: { ar: 'ضغط سيولة', en: 'Tight Cash' },
+  lbl_fit_high: { ar: 'أكبر من كاشك', en: 'Above Cash' },
+  lbl_req_cash: { ar: 'سيولة مطلوبة', en: 'Cash Needed' },
+  lbl_news: { ar: 'أخبار السوق', en: 'Market News' },
+  lbl_auto_paused: { ar: 'إيقاف تلقائي لقرار مهم', en: 'Auto-paused for decision' },
+  treasury_title: { ar: 'الخزينة والأصول والسيولة', en: 'Treasury, Assets & Cash' },
+  btn_inject_10k: { ar: 'ضخ 10K من جيبك للشركة', en: 'Inject 10K Personal -> Corp' },
+  btn_inject_20k: { ar: 'ضخ 20K من جيبك للشركة', en: 'Inject 20K Personal -> Corp' },
+  btn_sell_prop: { ar: 'بيع العقار والأرض (70%)', en: 'Sell Property & Plot (70%)' },
+  lbl_sellable_assets: { ar: 'أراضٍ وعقارات قابلة للبيع', en: 'Sellable Plots & Properties' },
+  lbl_no_sellable: { ar: 'لا تملك أراضي أو عقارات إضافية للبيع (المقر والشقة غير قابلين للبيع).', en: 'No extra plots or properties to sell (HQ & Home are protected).' },
+  btn_fix_cash: { ar: 'عالج السيولة الآن (ضخ كاش / بيع أصل)', en: 'Fix Cash Now (Inject / Sell Asset)' },
+  btn_cancel_equip: { ar: 'إلغاء حجز المعدات', en: 'Cancel Hire' },
+  bank_title: { ar: 'تمويل البنك (سعر فائدة متغير)', en: 'Bank Financing (Variable Rate)' },
+  btn_tenor_bridge: { ar: 'جسر مشروع', en: 'Project Bridge' },
+  btn_tenor_growth: { ar: 'تمويل توسّع 6Q', en: 'Growth 6Q' },
+  btn_loan_50k: { ar: 'قرض 50K', en: 'Loan 50K' },
+  btn_loan_100k: { ar: 'قرض 100K', en: 'Loan 100K' },
+  btn_loan_200k: { ar: 'قرض 200K', en: 'Loan 200K' },
+  btn_repay_loan: { ar: 'سداد مبكر للقرض', en: 'Repay Loan Early' },
+  lbl_debt: { ar: 'ديون البنك', en: 'Bank Debt' },
+  lbl_credit_avail: { ar: 'ائتمان متاح', en: 'Credit Avail' }
 };
 
 fs.writeFileSync(path.join(GODOT_DATA, 'strings_i18n.json'), JSON.stringify(strings, null, 2), 'utf8');
