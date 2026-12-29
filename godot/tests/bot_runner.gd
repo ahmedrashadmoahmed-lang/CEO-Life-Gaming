@@ -330,6 +330,33 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	if not bool(rr["ok"]) or bk.get_total_bank_debt() != 0 or bk.compute_net_equity() != eq_b0:
 		errors.append("M1_D failed on repay: " + str(rr))
 
+	# M1_E. sell_material() IAS 2 identity (d_eq == d_re) & Direct-to-Site (+6%) when yard is full
+	var sm = EconomyCoreScript.new()
+	sm.new_game(101)
+	sm.buy_material("finishing", 2) # fills 2/2 laydown
+	var eq_s0: int = sm.compute_net_equity()
+	var re_s0: int = sm.retained_earnings
+	var cash_s0: int = sm.company_cash
+	var sr: Dictionary = sm.sell_material("finishing", 1)
+	if not bool(sr["ok"]) or int(sm.inventory["finishing"]["qty"]) != 1 or sm.company_cash <= cash_s0 or (sm.compute_net_equity() - eq_s0) != (sm.retained_earnings - re_s0):
+		errors.append("M1_E failed sell_material IAS 2 identity: " + str(sr))
+	sm.buy_material("finishing", 1) # back to full 2/2
+	var ds := sm._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	ds["phase"] = "structure"
+	ds["tier"] = "medium"
+	ds["direct_cost_remaining"] = 80000
+	ds["weekly_cost_base"] = 80000
+	sm.sites.append(ds)
+	# Speculative finishing buy should still be blocked (no active finishing need)
+	if bool(sm.buy_material("finishing", 1, true)["ok"]):
+		errors.append("M1_E failed: speculative overflow beyond active need should remain blocked")
+	# Active structure shortage SHOULD succeed via Direct-to-Site (+6%)
+	var pv_d := sm.preview_material_purchase("structure", 2, true)
+	var eq_d0: int = sm.compute_net_equity()
+	var dr: Dictionary = sm.buy_material("structure", 2, true)
+	if not bool(dr["ok"]) or int(pv_d["direct_units"]) != 2 or int(sm.inventory["structure"]["qty"]) != 2 or sm.compute_net_equity() != eq_d0:
+		errors.append("M1_E failed Direct-to-Site purchase: " + str(dr) + " pv=" + str(pv_d))
+
 	print("PROCUREMENT_CHECKS_DONE p4=" + JSON.stringify(runs) + " m1_s0=" + str(v_g5) + "->" + str(v_g4) + "->" + str(v_g1) + " errors=" + str(errors.size() - n0))
 
 

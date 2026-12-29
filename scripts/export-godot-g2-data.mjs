@@ -532,7 +532,12 @@ const strings = {
   btn_repay_loan: { ar: 'سداد مبكر للقرض', en: 'Repay Loan Early' },
   lbl_debt: { ar: 'ديون البنك', en: 'Bank Debt' },
   lbl_credit_avail: { ar: 'ائتمان متاح', en: 'Credit Avail' },
-  btn_open_deal: { ar: 'شراء عرض التصفية (اختر الكمية)', en: 'Buy Clearance Deal (Pick Qty)' }
+  btn_open_deal: { ar: 'شراء عرض التصفية (اختر الكمية)', en: 'Buy Clearance Deal (Pick Qty)' },
+  lbl_direct_site: { ar: 'توصيل مباشر للموقع (+6%)', en: 'Direct-to-Site (+6%)' },
+  btn_need_cash_help: { ar: 'نقص كاش؟ اضخ أو اقترض', en: 'Need Cash? Inject / Bank' },
+  btn_expand_yard: { ar: 'توسيع المخزن', en: 'Build/Upgrade Yard' },
+  btn_inject_5k: { ar: 'ضخ 5K', en: 'Inject 5K' },
+  btn_inject_all: { ar: 'ضخ الكل', en: 'Inject All' }
 };
 
 fs.writeFileSync(path.join(GODOT_DATA, 'strings_i18n.json'), JSON.stringify(strings, null, 2), 'utf8');

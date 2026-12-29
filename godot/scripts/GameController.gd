@@ -1344,6 +1344,15 @@ func _open_supply_sheet() -> void:
 		_style_label(pl, 13, TEAL_TEXT)
 		vb.add_child(pl)
 
+	var cards_sc := ScrollContainer.new()
+	cards_sc.custom_minimum_size = Vector2(0, 320)
+	cards_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(cards_sc)
+	var cards_v := VBoxContainer.new()
+	cards_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards_v.add_theme_constant_override("separation", 6)
+	cards_sc.add_child(cards_v)
+
 	var need := core.get_procurement_needs()
 	for res in EconomyCore.PROC_RES:
 		var r := str(res)
@@ -1356,8 +1365,8 @@ func _open_supply_sheet() -> void:
 
 		var card := PanelContainer.new()
 		var border := BAD_RED if short > 0 else (GOOD_GREEN if is_deal else BORDER_WARM)
-		card.add_theme_stylebox_override("panel", _make_style(CARD_WHITE, border, 12, 2 if (short > 0 or is_deal) else 1, 8))
-		vb.add_child(card)
+		card.add_theme_stylebox_override("panel", _make_style(CARD_WHITE, border, 12, 2 if (short > 0 or is_deal) else 1, 6))
+		cards_v.add_child(card)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		card.add_child(row)
@@ -1375,16 +1384,25 @@ func _open_supply_sheet() -> void:
 		_style_label(nm, 13, INK_DARK)
 		info.add_child(nm)
 
+		var max_q := maxi(1, core.get_max_buyable(r, true))
+		var sel_q := clampi(int(supply_qty.get(r, 1)), 1, max_q)
+		supply_qty[r] = sel_q
+		var is_direct := false
+		var tot_cost := sel_q * price
+		if r != "equipment":
+			var pv := core.preview_material_purchase(r, sel_q, true)
+			tot_cost = int(pv["cost"])
+			is_direct = int(pv["direct_units"]) > 0
+
 		var st := Label.new()
 		st.text = "%s %d · %s %d" % [i18n.t("lbl_need_q"), req, i18n.t("lbl_booked" if r == "equipment" else "lbl_stock"), have]
 		if short > 0:
 			st.text += " · %s %d" % [i18n.t("lbl_shortage"), short]
-		_style_label(st, 12, BAD_RED if short > 0 else (GOOD_GREEN if req > 0 else INK_MUTED))
+		if is_direct:
+			st.text += " · " + i18n.t("lbl_direct_site")
+		st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_style_label(st, 12, AMBER_INK if is_direct else (BAD_RED if short > 0 else (GOOD_GREEN if req > 0 else INK_MUTED)))
 		info.add_child(st)
-
-		var max_q := maxi(1, int(core.config.get("procurement", {}).get("equipment_cap", 6)) - have) if r == "equipment" else maxi(1, core.get_storage_capacity() - core.get_stored_units())
-		var sel_q := clampi(int(supply_qty.get(r, 1)), 1, max_q)
-		supply_qty[r] = sel_q
 
 		var ctrl_v := VBoxContainer.new()
 		ctrl_v.add_theme_constant_override("separation", 4)
@@ -1416,12 +1434,11 @@ func _open_supply_sheet() -> void:
 		)
 		step_r.add_child(b_plus)
 
-		var tot_cost := sel_q * price
 		var act_verb := ("حجز %d (%s)" if r == "equipment" else "شراء %d (%s)") if i18n.is_rtl() else ("Book %d (%s)" if r == "equipment" else "Buy %d (%s)")
 		var bbuy := _make_button(act_verb % [sel_q, EconomyCore.fmt_money(tot_cost)], PRIMARY_TEAL if (short > 0 or is_deal) else SURFACE_INSET, Color.WHITE if (short > 0 or is_deal) else INK_DARK, 38, 11)
-		bbuy.custom_minimum_size = Vector2(92, 38)
+		bbuy.custom_minimum_size = Vector2(96, 38)
 		bbuy.pressed.connect(func():
-			var resd: Dictionary = core.book_equipment(sel_q) if r == "equipment" else core.buy_material(r, sel_q)
+			var resd: Dictionary = core.book_equipment(sel_q) if r == "equipment" else core.buy_material(r, sel_q, true)
 			_show_toast(i18n.pick(resd, "msg"))
 			supply_qty[r] = 1
 			core.save_game_file()
@@ -1430,7 +1447,21 @@ func _open_supply_sheet() -> void:
 		)
 		ctrl_v.add_child(bbuy)
 
-	var bsec := _make_button(i18n.t("btn_secure_needs"), INK_DARK if _has_supply_shortage() else SURFACE_INSET, BG_CREAM if _has_supply_shortage() else INK_MUTED, 48, 14)
+		if r != "equipment" and have > 0:
+			var sale_p := int(round(float(price) * 0.85 / 100.0)) * 100
+			var sell_lbl := ("بيع 1 (+%s)" if i18n.is_rtl() else "Sell 1 (+%s)") % EconomyCore.fmt_money(sale_p)
+			var bsell := _make_button(sell_lbl, Color("#FEE2E2"), BAD_RED, 34, 11)
+			bsell.custom_minimum_size = Vector2(96, 34)
+			bsell.pressed.connect(func():
+				var rsell := core.sell_material(r, 1)
+				_show_toast(i18n.pick(rsell, "msg"))
+				core.save_game_file()
+				_refresh_hud()
+				_open_supply_sheet()
+			)
+			ctrl_v.add_child(bsell)
+
+	var bsec := _make_button(i18n.t("btn_secure_needs"), INK_DARK if _has_supply_shortage() else SURFACE_INSET, BG_CREAM if _has_supply_shortage() else INK_MUTED, 44, 13)
 	bsec.disabled = not _has_supply_shortage()
 	bsec.pressed.connect(func():
 		var rs := core.secure_quarter_needs()
@@ -1440,6 +1471,22 @@ func _open_supply_sheet() -> void:
 		_open_supply_sheet()
 	)
 	vb.add_child(bsec)
+
+	var help_r := HBoxContainer.new()
+	help_r.add_theme_constant_override("separation", 6)
+	vb.add_child(help_r)
+	var bcash := _make_button(i18n.t("btn_need_cash_help"), AMBER_BG, AMBER_INK, 40, 11)
+	bcash.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bcash.pressed.connect(func(): _open_treasury_sheet())
+	help_r.add_child(bcash)
+	if core.get_stored_units() >= core.get_storage_capacity():
+		var byard := _make_button(i18n.t("btn_expand_yard"), TEAL_BG, TEAL_TEXT, 40, 11)
+		byard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		byard.pressed.connect(func():
+			active_build_id = "warehouse"
+			_open_build_palette()
+		)
+		help_r.add_child(byard)
 
 	if core.get_stock_of("equipment") > 0:
 		var bcancel := _make_button(i18n.t("btn_cancel_equip"), Color("#FEE2E2"), BAD_RED, 44, 12)
@@ -1545,9 +1592,20 @@ func _open_treasury_sheet() -> void:
 		bv.add_child(brp)
 
 	var inj_r := HBoxContainer.new()
-	inj_r.add_theme_constant_override("separation", 6)
+	inj_r.add_theme_constant_override("separation", 4)
 	vb.add_child(inj_r)
-	var b10 := _make_button(i18n.t("btn_inject_10k"), PRIMARY_TEAL if core.personal_cash >= 10000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 10000 else INK_MUTED, 44, 11)
+	var b5 := _make_button(i18n.t("btn_inject_5k"), PRIMARY_TEAL if core.personal_cash >= 5000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 5000 else INK_MUTED, 42, 11)
+	b5.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b5.disabled = core.personal_cash < 5000
+	b5.pressed.connect(func():
+		var r := core.inject_owner_equity(5000)
+		_show_toast(i18n.pick(r, "msg"))
+		core.save_game_file()
+		_refresh_hud()
+		_open_treasury_sheet()
+	)
+	inj_r.add_child(b5)
+	var b10 := _make_button("ضخ 10K" if i18n.is_rtl() else "Inject 10K", PRIMARY_TEAL if core.personal_cash >= 10000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 10000 else INK_MUTED, 42, 11)
 	b10.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b10.disabled = core.personal_cash < 10000
 	b10.pressed.connect(func():
@@ -1558,7 +1616,7 @@ func _open_treasury_sheet() -> void:
 		_open_treasury_sheet()
 	)
 	inj_r.add_child(b10)
-	var b20 := _make_button(i18n.t("btn_inject_20k"), PRIMARY_TEAL if core.personal_cash >= 20000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 20000 else INK_MUTED, 44, 11)
+	var b20 := _make_button("ضخ 20K" if i18n.is_rtl() else "Inject 20K", PRIMARY_TEAL if core.personal_cash >= 20000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 20000 else INK_MUTED, 42, 11)
 	b20.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b20.disabled = core.personal_cash < 20000
 	b20.pressed.connect(func():
@@ -1569,6 +1627,18 @@ func _open_treasury_sheet() -> void:
 		_open_treasury_sheet()
 	)
 	inj_r.add_child(b20)
+	var all_amt := int(floor(float(core.personal_cash) / 1000.0)) * 1000
+	var ball := _make_button(i18n.t("btn_inject_all"), INK_DARK if all_amt >= 1000 else SURFACE_INSET, Color.WHITE if all_amt >= 1000 else INK_MUTED, 42, 11)
+	ball.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ball.disabled = all_amt < 1000
+	ball.pressed.connect(func():
+		var r := core.inject_owner_equity(all_amt)
+		_show_toast(i18n.pick(r, "msg"))
+		core.save_game_file()
+		_refresh_hud()
+		_open_treasury_sheet()
+	)
+	inj_r.add_child(ball)
 
 	var bdiv := _make_button(i18n.t("lbl_dividend"), AMBER_BG, AMBER_INK, 42, 12)
 	bdiv.pressed.connect(func():

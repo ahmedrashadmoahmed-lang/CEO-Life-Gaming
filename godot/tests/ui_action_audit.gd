@@ -18,6 +18,7 @@ const REQUIRED_ACTIONS := [
 	"resolve_vo_decision",
 	"advance_era",
 	"buy_material",
+	"sell_material",
 	"book_equipment",
 	"cancel_equipment_booking",
 	"secure_quarter_needs",
@@ -191,6 +192,73 @@ func _run_audit() -> void:
 			await process_frame
 			if int(game.core.inventory["finishing"]["qty"]) != 2:
 				errors.append("Buy 2 did not add 2 finishing units to inventory")
+
+	# Test G: Sell 1 from full laydown -> Direct-to-Site (+6%) when full -> Need Cash shortcut -> Inject All
+	var eq_pre_sell: int = game.core.compute_net_equity()
+	var re_pre_sell: int = game.core.retained_earnings
+	var cash_pre_sell: int = game.core.company_cash
+	game._open_supply_sheet()
+	await process_frame
+	await process_frame
+	var btn_sell1 := _find_button_by_text(game.supply_sheet, "Sell 1")
+	if btn_sell1 == null:
+		errors.append("Sell 1 button missing in supply_sheet when finishing stock = 2")
+	else:
+		btn_sell1.emit_signal("pressed")
+		await process_frame
+		await process_frame
+		var d_eq: int = game.core.compute_net_equity() - eq_pre_sell
+		var d_re: int = game.core.retained_earnings - re_pre_sell
+		if int(game.core.inventory["finishing"]["qty"]) != 1 or game.core.company_cash <= cash_pre_sell or d_eq != d_re:
+			errors.append("Sell 1 failed IAS 2 check: qty=%d cash_d=%d d_eq=%d d_re=%d" % [int(game.core.inventory["finishing"]["qty"]), game.core.company_cash - cash_pre_sell, d_eq, d_re])
+
+	# Re-fill finishing to 2/2, add active structure site needing 2 units, buy 2 via Direct-to-Site (+6%)
+	game.core.buy_material("finishing", 1)
+	var dummy_site: Dictionary = game.core._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	dummy_site["phase"] = "structure"
+	dummy_site["tier"] = "medium"
+	dummy_site["direct_cost_remaining"] = 80000
+	dummy_site["weekly_cost_base"] = 80000
+	game.core.sites.append(dummy_site)
+	game.core.company_cash = 200000
+	game.supply_qty["structure"] = 2
+	game._open_supply_sheet()
+	await process_frame
+	await process_frame
+	var btn_buy_struct2 := _find_button_by_text(game.supply_sheet, "Buy 2")
+	if btn_buy_struct2 == null:
+		errors.append("Buy 2 (Direct-to-Site) button missing when yard is full (2/2) for active structure need")
+	else:
+		btn_buy_struct2.emit_signal("pressed")
+		await process_frame
+		await process_frame
+		if int(game.core.inventory["structure"]["qty"]) != 2:
+			errors.append("Direct-to-Site Buy 2 did not add 2 structure units when yard was full")
+
+	# Helper shortcut: Need Cash? Inject / Bank -> opens treasury_sheet -> Inject All
+	var btn_cash_help := _find_button_by_text(game.supply_sheet, "Need Cash? Inject / Bank")
+	if btn_cash_help == null:
+		errors.append("Need Cash? Inject / Bank button missing in supply_sheet")
+	else:
+		btn_cash_help.emit_signal("pressed")
+		await process_frame
+		await process_frame
+		if not game.treasury_sheet.visible:
+			errors.append("Need Cash? shortcut did not open treasury_sheet")
+	game.core.personal_cash = 17500
+	var corp_pre_all: int = game.core.company_cash
+	game._open_treasury_sheet()
+	await process_frame
+	await process_frame
+	var btn_inj_all := _find_button_by_text(game.treasury_sheet, "Inject All")
+	if btn_inj_all == null or btn_inj_all.disabled:
+		errors.append("Inject All button missing or disabled with 17.5K personal cash")
+	else:
+		btn_inj_all.emit_signal("pressed")
+		await process_frame
+		await process_frame
+		if game.core.personal_cash != 500 or game.core.company_cash != corp_pre_all + 17000:
+			errors.append("Inject All did not transfer 17K leaving 500 (pers=%d corp_d=%d)" % [game.core.personal_cash, game.core.company_cash - corp_pre_all])
 
 	if errors.is_empty():
 		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])

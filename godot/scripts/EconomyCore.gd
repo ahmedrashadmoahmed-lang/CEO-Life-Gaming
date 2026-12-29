@@ -714,6 +714,8 @@ func buy_land(x: int, y: int) -> Dictionary:
 
 func sell_unbuilt_land(x: int, y: int) -> Dictionary:
 	## Strict IAS 16: refunds 75% (asset swap), resets purchase_price = 0, posts ONLY net capital loss to RE.
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
 	var t := get_tile(x, y)
 	if t.is_empty() or str(t["owner"]) != "player" or str(t["building"]) != "":
 		return {"ok": false, "msg_ar": "الأراضي الفارغة فقط", "msg_en": "Empty owned plots only"}
@@ -736,6 +738,8 @@ func sell_unbuilt_land(x: int, y: int) -> Dictionary:
 func sell_property(tx: int, ty: int) -> Dictionary:
 	## Sell any player-owned non-starter tile (empty land -> 75% via sell_unbuilt_land, built property -> 70% of land + build basis).
 	## HQ and starter Apartment are protected. Zero double-count: explicit capital loss posted to retained_earnings.
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
 	var t := get_tile(tx, ty)
 	if t.is_empty() or str(t["owner"]) != "player":
 		return {"ok": false, "msg_ar": "لا تملك هذه القطعة", "msg_en": "Not owned"}
@@ -841,6 +845,8 @@ func take_bank_loan(amount: int, tenor_q: int = 3) -> Dictionary:
 
 
 func repay_bank_loan() -> Dictionary:
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
 	if bank_loans.is_empty():
 		return {"ok": false, "msg_ar": "لا توجد قروض قائمة", "msg_en": "No active loans"}
 	var l: Dictionary = bank_loans[0]
@@ -934,6 +940,10 @@ func rest_action() -> Dictionary:
 
 
 func inject_owner_equity(amount: int = 20000) -> Dictionary:
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
+	if amount < 1000:
+		return {"ok": false, "msg_ar": "الحد الأدنى للضخ 1K", "msg_en": "Minimum injection is 1K"}
 	if personal_cash < amount:
 		return {"ok": false, "msg_ar": "الرصيد الشخصي لا يكفي", "msg_en": "Low personal cash"}
 	personal_cash -= amount
@@ -1108,24 +1118,75 @@ func get_stock_of(res: String) -> int:
 	return int(inventory[res]["qty"])
 
 
-func buy_material(res: String, qty: int = 1) -> Dictionary:
+func get_max_buyable(res: String, allow_direct_site: bool = true) -> int:
+	if res == "equipment":
+		return maxi(0, int(_proc().get("equipment_cap", 6)) - int(equip_booked["qty"]))
+	if PROC_STORED.has(res):
+		var free_cap := maxi(0, get_storage_capacity() - get_stored_units())
+		if not allow_direct_site:
+			return free_cap
+		var active_short := maxi(0, int(get_procurement_needs().get(res, 0)) - int(inventory[res]["qty"]))
+		return maxi(free_cap, active_short)
+	return 0
+
+
+func preview_material_purchase(res: String, qty: int, allow_direct_site: bool = true) -> Dictionary:
+	qty = maxi(1, qty)
+	var free_cap := maxi(0, get_storage_capacity() - get_stored_units())
+	var max_q := get_max_buyable(res, allow_direct_site)
+	var unit_p := get_market_price(res)
+	var direct_p := int(round(float(unit_p) * 1.06 / 100.0)) * 100
+	var yard_u := mini(qty, free_cap)
+	var direct_u := maxi(0, qty - yard_u)
+	var cost := yard_u * unit_p + direct_u * direct_p
+	return {"ok": qty <= max_q, "max_qty": max_q, "yard_units": yard_u, "direct_units": direct_u, "cost": cost, "unit_price": unit_p, "direct_price": direct_p}
+
+
+func buy_material(res: String, qty: int = 1, allow_direct_site: bool = true) -> Dictionary:
 	## IAS 2: asset swap (cash -> inventory). No P&L impact until issued to a site.
+	## When yard storage is full, active site shortages can still be delivered Direct-to-Site (+6% unload fee).
 	if game_over:
 		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
 	if not PROC_STORED.has(res):
 		return {"ok": false, "msg_ar": "بند غير قابل للتخزين", "msg_en": "Not a storable item"}
 	qty = maxi(1, qty)
-	if get_stored_units() + qty > get_storage_capacity():
-		return {"ok": false, "msg_ar": "سعة التخزين ممتلئة — ابنِ أو طوّر مخزن خامات", "msg_en": "Storage full — build or upgrade a Material Yard"}
-	var cost := qty * get_market_price(res)
+	var pv := preview_material_purchase(res, qty, allow_direct_site)
+	if not bool(pv["ok"]):
+		return {"ok": false, "msg_ar": "سعة المخزن ممتلئة للتخزين الإضافي — بع فائضًا أو ابنِ مخزنًا", "msg_en": "Yard full for extra stock — sell excess or build a Material Yard"}
+	var cost := int(pv["cost"])
+	var direct_u := int(pv["direct_units"])
 	if company_cash < cost:
 		return {"ok": false, "msg_ar": "كاش الشركة لا يكفي", "msg_en": "Not enough company cash"}
 	company_cash -= cost
 	inventory[res]["qty"] = int(inventory[res]["qty"]) + qty
 	inventory[res]["cost"] = int(inventory[res]["cost"]) + cost
 	stats["inv_purchases"] = int(stats.get("inv_purchases", 0)) + cost
+	if direct_u > 0:
+		post_ledger_entry("company", "inv_buy", -cost, "شراء %d وحدة %s (%d توصيل مباشر للموقع +6%%)" % [qty, res_name(res, true), direct_u], "Bought %d %s (%d direct-to-site +6%%)" % [qty, res_name(res, false), direct_u], -1, -1, false)
+		return {"ok": true, "msg_ar": "توصيل مباشر: اشتريت %d وحدة %s (%d للموقع +6%%) بـ %s." % [qty, res_name(res, true), direct_u, fmt_money(cost)], "msg_en": "Direct-to-site: bought %d %s (%d @ +6%%) for %s." % [qty, res_name(res, false), direct_u, fmt_money(cost)]}
 	post_ledger_entry("company", "inv_buy", -cost, "شراء %d وحدة %s للمخزن (أصل لا مصروف)" % [qty, res_name(res, true)], "Bought %d unit(s) of %s to stock (asset)" % [qty, res_name(res, false)], -1, -1, false)
 	return {"ok": true, "msg_ar": "اشتريت %d وحدة %s بـ %s." % [qty, res_name(res, true), fmt_money(cost)], "msg_en": "Bought %d %s for %s." % [qty, res_name(res, false), fmt_money(cost)]}
+
+
+func sell_material(res: String, qty: int = 1) -> Dictionary:
+	## IAS 2 liquidation: sells unneeded yard stock at 85% of current market price to free space & cash.
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
+	if not PROC_STORED.has(res):
+		return {"ok": false, "msg_ar": "بند غير قابل للتخزين", "msg_en": "Not a storable item"}
+	var avail := int(inventory[res]["qty"])
+	if avail <= 0:
+		return {"ok": false, "msg_ar": "لا يوجد مخزون لبيعه", "msg_en": "No stock to sell"}
+	qty = clampi(qty, 1, avail)
+	var unit_sale := int(round(float(get_market_price(res)) * 0.85 / 100.0)) * 100
+	var proceeds := qty * unit_sale
+	var consumed := _consume_stock(res, qty)
+	var cogs := int(consumed[1])
+	var pnl := proceeds - cogs
+	company_cash += proceeds
+	retained_earnings += pnl
+	post_ledger_entry("company", "inv_sell", proceeds, "بيع %d وحدة %s من المخزن (أثر ربح %s)" % [qty, res_name(res, true), fmt_money(pnl)], "Sold %d %s from stock (P&L %s)" % [qty, res_name(res, false), fmt_money(pnl)], -1, -1, false)
+	return {"ok": true, "proceeds": proceeds, "cogs": cogs, "pnl": pnl, "msg_ar": "بعت %d وحدة %s مقابل %s." % [qty, res_name(res, true), fmt_money(proceeds)], "msg_en": "Sold %d %s for %s." % [qty, res_name(res, false), fmt_money(proceeds)]}
 
 
 func book_equipment(qty: int = 1) -> Dictionary:
@@ -1167,10 +1228,9 @@ func secure_quarter_needs() -> Dictionary:
 	for res in PROC_STORED:
 		var sh := int(need[res]) - int(inventory[res]["qty"])
 		if sh > 0:
-			var q := mini(sh, maxi(0, get_storage_capacity() - get_stored_units()))
 			var got := 0
-			if q > 0 and bool(buy_material(str(res), q)["ok"]):
-				got = q
+			if bool(buy_material(str(res), sh, true)["ok"]):
+				got = sh
 			missing += sh - got
 	var spent := cash0 - company_cash
 	if missing == 0 and spent == 0:

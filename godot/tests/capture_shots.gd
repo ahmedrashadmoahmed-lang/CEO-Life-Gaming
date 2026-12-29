@@ -85,6 +85,8 @@ func _run_captures() -> void:
 	game.core.market_deal_res = "finishing"
 	game.core.market_prices["finishing"] = 11600
 	game.core.market_prices["structure"] = 22800
+	game.core.company_cash = maxi(game.core.company_cash, 60000)
+	game.core.buy_material("finishing", 1)
 	game.world.setup(game.core)
 	game._refresh_hud()
 	game._open_supply_sheet()
