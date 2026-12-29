@@ -658,5 +658,25 @@
   "btn_backup_bid_off": {
     "ar": "عطاء احتياطي: إيقاف (اضغط للتفعيل)",
     "en": "Backup Bid: OFF (tap for backup)"
+  },
+  "res_elv_systems": {
+    "ar": "كاميرات وكابلات وأنظمة ذكية (ELV)",
+    "en": "CCTV, Cables & ELV Systems"
+  },
+  "phase_elv_systems": {
+    "ar": "كاميرات وكابلات (ELV)",
+    "en": "CCTV & ELV Systems"
+  },
+  "lbl_carryover": {
+    "ar": "فائض مرحّل",
+    "en": "Carry-over"
+  },
+  "lbl_project_mats": {
+    "ar": "خامات المشروع",
+    "en": "Project Inputs"
+  },
+  "lbl_yard_summary": {
+    "ar": "جرد المخزن (شامل المرحّل)",
+    "en": "Yard Stock (incl. carry-over)"
   }
 }

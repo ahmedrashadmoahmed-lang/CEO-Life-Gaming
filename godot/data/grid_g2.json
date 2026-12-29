@@ -267,6 +267,10 @@
       "min_rep": 0,
       "is_private": true,
       "sector": "security",
+      "phases": [
+        "elv_systems",
+        "elv_systems"
+      ],
       "name_ar": "تجهيز كاميرات وأمن مول النيل",
       "name_en": "Nile Mall CCTV & Security",
       "v_ref": 1200000,
@@ -286,6 +290,10 @@
       "min_rep": 0,
       "is_private": true,
       "sector": "fire",
+      "phases": [
+        "elv_systems",
+        "elv_systems"
+      ],
       "name_ar": "شبكة إنذار مبكر — مجمع سكني",
       "name_en": "Residential Fire-Alarm Network",
       "v_ref": 1800000,
@@ -305,6 +313,11 @@
       "min_rep": 0,
       "is_private": false,
       "sector": "elv",
+      "phases": [
+        "equipment",
+        "structure",
+        "elv_systems"
+      ],
       "name_ar": "الخط الأزرق — المرحلة 1",
       "name_en": "Blue Line — Phase 1",
       "v_ref": 3000000,
@@ -324,6 +337,11 @@
       "min_rep": 56,
       "is_private": true,
       "sector": "control",
+      "phases": [
+        "elv_systems",
+        "elv_systems",
+        "finishing"
+      ],
       "name_ar": "محطة تحكم ومراقبة — مدينة الأعمال",
       "name_en": "Business City Control Hub",
       "v_ref": 4500000,
@@ -343,6 +361,11 @@
       "min_rep": 68,
       "is_private": false,
       "sector": "healthcare_smart",
+      "phases": [
+        "equipment",
+        "structure",
+        "finishing"
+      ],
       "name_ar": "مجمع طبي وإداري ذكي — التجمع",
       "name_en": "Smart Medical & Admin Complex",
       "v_ref": 7500000,
@@ -362,6 +385,11 @@
       "min_rep": 70,
       "is_private": false,
       "sector": "datacenter",
+      "phases": [
+        "equipment",
+        "structure",
+        "elv_systems"
+      ],
       "name_ar": "مركز بيانات وبنية تحتية ELV",
       "name_en": "Data Center & Smart ELV Grid",
       "v_ref": 10800000,
@@ -431,16 +459,19 @@
     "resources": [
       "equipment",
       "structure",
-      "finishing"
+      "finishing",
+      "elv_systems"
     ],
     "stored": [
       "structure",
-      "finishing"
+      "finishing",
+      "elv_systems"
     ],
     "base_price": {
       "equipment": 160000,
       "structure": 200000,
-      "finishing": 150000
+      "finishing": 150000,
+      "elv_systems": 160000
     },
     "units_per_tier": {
       "small": 1,
@@ -473,42 +504,50 @@
       "dotcom_enron_2001": {
         "equipment": 0.95,
         "structure": 1,
-        "finishing": 1.05
+        "finishing": 1.05,
+        "elv_systems": 1.02
       },
       "fx_steel_2003": {
         "equipment": 1.1,
         "structure": 1.42,
-        "finishing": 1.18
+        "finishing": 1.18,
+        "elv_systems": 1.15
       },
       "gfc_2008": {
         "equipment": 0.82,
         "structure": 0.85,
-        "finishing": 0.92
+        "finishing": 0.92,
+        "elv_systems": 0.9
       },
       "regional_slowdown_2011": {
         "equipment": 0.95,
         "structure": 1.12,
-        "finishing": 1.08
+        "finishing": 1.08,
+        "elv_systems": 1.06
       },
       "fx_carillion_2016": {
         "equipment": 1.18,
         "structure": 1.35,
-        "finishing": 1.28
+        "finishing": 1.28,
+        "elv_systems": 1.25
       },
       "covid_2020": {
         "equipment": 1.28,
         "structure": 1.18,
-        "finishing": 1.4
+        "finishing": 1.4,
+        "elv_systems": 1.38
       },
       "inflation_rates_2022": {
         "equipment": 1.22,
         "structure": 1.38,
-        "finishing": 1.3
+        "finishing": 1.3,
+        "elv_systems": 1.32
       },
       "ai_infra_2025": {
         "equipment": 1.18,
         "structure": 1.05,
-        "finishing": 1.2
+        "finishing": 1.2,
+        "elv_systems": 1.25
       }
     }
   },

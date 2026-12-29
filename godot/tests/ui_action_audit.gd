@@ -400,6 +400,27 @@ func _run_audit() -> void:
 	if int(game.core.pending_bids[0]["v_bid"]) != 1200000 or int(game.core.vo_pending["value"]) != 400000 or int(game.core.market_prices["structure"]) != 200000 or int(game.core.market_prices["finishing"]) != 150000:
 		errors.append("Legacy money_scale_v migration failed: pb=%s vo=%s mp=%s" % [str(game.core.pending_bids[0]), str(game.core.vo_pending), str(game.core.market_prices)])
 
+	# Test K: Project-matched materials (S1 CCTV -> elv_systems) & Carry-over surplus display + ELV supplier
+	game.core.new_game(424242)
+	game.core.company_cash = 3000000
+	var s1_k: Dictionary = game.core._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 1200000, "v_ref": 1200000, "bid_bond": 0})
+	game.core.sites = [s1_k]
+	game.core.buy_material("elv_systems", 2) # 1 needed + 1 carry-over surplus
+	game.supply_tab = "buy"
+	game._open_supply_sheet()
+	await process_frame
+	await process_frame
+	if game.core.get_site_phase(s1_k) != "elv_systems":
+		errors.append("Test K failed: S1 CCTV must require elv_systems")
+	if int(game.core.inventory["elv_systems"]["qty"]) != 2:
+		errors.append("Test K failed: expected 2 elv_systems units in yard")
+	game.supply_tab = "credit"
+	game._open_supply_sheet()
+	await process_frame
+	if not game.core.suppliers.has("elv_systems"):
+		errors.append("Test K failed: elv_systems supplier missing")
+	game.supply_tab = "buy"
+
 	if errors.is_empty():
 		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])
 		quit(0)

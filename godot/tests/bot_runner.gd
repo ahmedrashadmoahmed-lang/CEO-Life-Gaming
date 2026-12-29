@@ -427,6 +427,31 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	if tc_sup.sites.size() != 1 or str(tc_sup.sites[0]["id"]) != "S1":
 		errors.append("M1_G failed backup bid auto-cancel: sites=" + str(tc_sup.sites.size()))
 
+	# M1_H. Project-matched materials (S1 CCTV uses elv_systems, NOT rebar/paint) & carry-over leftover stock -> S2
+	var pm = EconomyCoreScript.new()
+	pm.new_game(404)
+	pm.era = 2
+	pm.company_cash = 4000000
+	pm.buy_land(8, 6)
+	pm.build_on_tile("warehouse", 8, 6)
+	pm.get_tile(8, 6)["build_turns_left"] = 0
+	var s1_pm: Dictionary = pm._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 1200000, "v_ref": 1200000, "bid_bond": 0})
+	pm.sites = [s1_pm]
+	if pm.get_site_phase(s1_pm) != "elv_systems" or pm.phase_for_site_progress(s1_pm, 60) != "elv_systems":
+		errors.append("M1_H failed: S1 CCTV must require elv_systems in both phases, got " + pm.get_site_phase(s1_pm))
+	pm.buy_material("elv_systems", 3) # buy surplus ahead of project end
+	pm.actions_this_turn = 1
+	pm.end_quarter()
+	if not pm.sites.is_empty():
+		pm.actions_this_turn = 1
+		pm.end_quarter()
+	if int(pm.inventory["elv_systems"]["qty"]) != 1:
+		errors.append("M1_H failed: expected 1 carry-over elv_systems unit left after S1, got " + str(pm.inventory["elv_systems"]["qty"]))
+	var s2_pm: Dictionary = pm._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 1800000, "v_ref": 1800000, "bid_bond": 0})
+	pm.sites = [s2_pm]
+	if pm.get_site_phase(s2_pm) != "elv_systems" or not bool(pm.dispatch_to_site("S2", 1)["ok"]):
+		errors.append("M1_H failed: S2 Fire-Alarm should reuse carry-over elv_systems stock")
+
 	print("PROCUREMENT_CHECKS_DONE p4=" + JSON.stringify(runs) + " m1_s0=" + str(v_g5) + "->" + str(v_g4) + "->" + str(v_g1) + " errors=" + str(errors.size() - n0))
 
 
@@ -479,19 +504,25 @@ func _upgrade_if_ready(c, b_id: String, max_lv: int, min_cash: int) -> void:
 func _procure_smart(c) -> void:
 	# 1) Cover this quarter's phase needs first (avoid spot +18% and the TOC slowdown)
 	c.secure_quarter_needs()
-	# 2) Market signal or deflationary dip => buffer stock of structure (keep 2 slots free for finishing)
-	var struct_dip: bool = c.get_market_price("structure") <= int(round(c.get_base_price("structure") * 0.90))
-	if (not c.upcoming_shock_signal.is_empty() or struct_dip) and c.company_cash >= 3200000:
-		var q: int = mini(4, maxi(0, c.get_storage_capacity() - c.get_stored_units() - 2))
-		if q > 0:
-			c.buy_material("structure", q)
-	# 3) Clearance deal ONLY if an active site will need that item in its coming phases (keep 1 slot free)
+	# 2) Market signal or deflationary dip => buffer ONLY materials actually used by active sites (max 1 batch/Q)
+	for buf_res in ["structure", "elv_systems"]:
+		var used_by_site := false
+		for s in c.sites:
+			if s.get("phases", []).has(buf_res):
+				used_by_site = true
+				break
+		var is_dip: bool = c.get_market_price(buf_res) <= int(round(c.get_base_price(buf_res) * 0.90))
+		if used_by_site and (not c.upcoming_shock_signal.is_empty() or is_dip) and c.company_cash >= 3200000:
+			var q: int = mini(3, maxi(0, c.get_storage_capacity() - c.get_stored_units() - 2))
+			if q > 0 and bool(c.buy_material(buf_res, q)["ok"]):
+				break
+	# 3) Clearance deal ONLY if an active site actually uses that material in its project phases (keep 1 slot free)
 	if c.market_deal_res != "" and c.company_cash >= 2800000:
 		var needed_soon := false
 		for s in c.sites:
-			var ph: String = c.get_site_phase(s)
-			if ph == "equipment" or ph == c.market_deal_res or (ph == "structure" and c.market_deal_res == "finishing"):
+			if s.get("phases", []).has(c.market_deal_res):
 				needed_soon = true
+				break
 		if needed_soon:
 			var q2: int = mini(2, maxi(0, c.get_storage_capacity() - c.get_stored_units() - 1))
 			if q2 > 0:
@@ -515,6 +546,8 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 				c.advance_era()
 			# Disciplined CEO funds active sites' required materials FIRST before committing cash to CapEx or new bids!
 			c.secure_quarter_needs()
+			if c.sites.is_empty() and c.company_cash < 1800000 and c.ap >= 1 and not c.quick_job_done_this_q:
+				c.run_quick_job_action()
 			# Wait out cash crunches safely before spending CapEx during active macro shocks
 			var in_shock: bool = not c.active_shocks.is_empty() and not c.has_active_shock("ai_infra_2025")
 			var wh_lv: int = c.get_building_level("warehouse", false)
@@ -618,7 +651,8 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 					c.rest_action()
 				else:
 					# Deal-chaser: grabs whatever is cheap regardless of the site phase
-					c.buy_material("finishing" if bot_rng.randf() < 0.5 else "structure", 1)
+					var d_pick: String = ["finishing", "structure", "elv_systems"][bot_rng.randi_range(0, 2)]
+					c.buy_material(d_pick, 1)
 
 		elif strategy == "neglectful":
 			# Zero constructive actions ever

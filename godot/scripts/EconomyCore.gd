@@ -76,7 +76,7 @@ var supplier_payables: Array = []
 var quick_job_done_this_q: bool = false
 
 # G2.1 Phased procurement (IAS 2 weighted-average yard stock + IFRS 16.5 prepaid short-term hire)
-var inventory: Dictionary = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}}
+var inventory: Dictionary = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}, "elv_systems": {"qty": 0, "cost": 0}}
 var equip_booked: Dictionary = {"qty": 0, "cost": 0}
 var market_prices: Dictionary = {}
 var market_deal_res: String = ""
@@ -226,7 +226,7 @@ func new_game(explicit_seed: int = 424242) -> void:
 	suppliers = _default_suppliers()
 	supplier_payables.clear()
 	quick_job_done_this_q = false
-	inventory = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}}
+	inventory = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}, "elv_systems": {"qty": 0, "cost": 0}}
 	equip_booked = {"qty": 0, "cost": 0}
 	market_prices = {}
 	market_deal_res = ""
@@ -1007,8 +1007,8 @@ func marry_action(accept: bool) -> Dictionary:
 
 
 # ===================== G2.1 PHASED PROCUREMENT =====================
-const PROC_RES := ["equipment", "structure", "finishing"]
-const PROC_STORED := ["structure", "finishing"]
+const PROC_RES := ["equipment", "structure", "finishing", "elv_systems"]
+const PROC_STORED := ["structure", "finishing", "elv_systems"]
 
 
 func _proc() -> Dictionary:
@@ -1020,6 +1020,8 @@ static func res_name(res: String, lang_ar: bool) -> String:
 		return "معدات الحفر" if lang_ar else "excavation hire"
 	if res == "structure":
 		return "الحديد والأسمنت والرمل" if lang_ar else "rebar/cement/sand"
+	if res == "elv_systems":
+		return "كاميرات وكابلات ELV" if lang_ar else "CCTV/cables/ELV"
 	return "الدهانات والتشطيبات" if lang_ar else "paints/finishes"
 
 
@@ -1028,6 +1030,8 @@ static func phase_name(res: String, lang_ar: bool) -> String:
 		return "الحفر" if lang_ar else "excavation"
 	if res == "structure":
 		return "الأساسات والهيكل" if lang_ar else "foundations"
+	if res == "elv_systems":
+		return "كاميرات وكابلات (ELV)" if lang_ar else "CCTV & ELV"
 	return "التشطيبات" if lang_ar else "finishing"
 
 
@@ -1077,15 +1081,33 @@ func get_storage_capacity() -> int:
 
 
 func get_stored_units() -> int:
-	return int(inventory["structure"]["qty"]) + int(inventory["finishing"]["qty"])
+	var tot := 0
+	for res in PROC_STORED:
+		tot += int(inventory.get(res, {}).get("qty", 0))
+	return tot
 
 
 func get_inventory_value() -> int:
-	var tot := int(inventory["structure"]["cost"]) + int(inventory["finishing"]["cost"]) + int(equip_booked["cost"])
+	var tot := int(equip_booked["cost"])
+	for res in PROC_STORED:
+		tot += int(inventory.get(res, {}).get("cost", 0))
 	for s in sites:
 		var alloc: Dictionary = s.get("allocated", {})
 		tot += int(alloc.get("cost", 0))
 	return tot
+
+
+static func phase_for_site_progress(s: Dictionary, progress: int) -> String:
+	var phs: Array = s.get("phases", [])
+	if phs.size() == 2:
+		return str(phs[0]) if progress < 50 else str(phs[1])
+	if phs.size() >= 3:
+		if progress < 33:
+			return str(phs[0])
+		if progress < 66:
+			return str(phs[1])
+		return str(phs[2])
+	return phase_for_progress(progress, int(s.get("duration_q", 2)))
 
 
 static func phase_for_progress(progress: int, duration_q: int) -> String:
@@ -1104,7 +1126,7 @@ func get_site_phase(s: Dictionary) -> String:
 	## Phase is locked at the START of each quarter, so a mid-quarter inspection (+12%) never burns a booking.
 	if s.has("phase"):
 		return str(s["phase"])
-	return phase_for_progress(int(s.get("progress", 0)), int(s.get("duration_q", 2)))
+	return phase_for_site_progress(s, int(s.get("progress", 0)))
 
 
 func units_required(s: Dictionary) -> int:
@@ -1143,7 +1165,7 @@ func get_site_next_ipc_info(s: Dictionary) -> Dictionary:
 
 
 func get_procurement_needs() -> Dictionary:
-	var need := {"equipment": 0, "structure": 0, "finishing": 0}
+	var need := {"equipment": 0, "structure": 0, "finishing": 0, "elv_systems": 0}
 	for s in sites:
 		var ph := get_site_phase(s)
 		need[ph] = int(need[ph]) + get_site_remaining_need(s)
@@ -1324,6 +1346,12 @@ func _default_suppliers() -> Dictionary:
 		"equipment": {
 			"name_ar": "المصرية للمعدات الثقيلة", "name_en": "Egyptian Heavy Plant",
 			"min_vol": 320000, "cum_volume": 0, "tx_count": 0,
+			"credit_limit": 0, "credit_used": 0, "on_time_payments": 0, "late_defaults": 0,
+			"last_reply_ar": "", "last_reply_en": ""
+		},
+		"elv_systems": {
+			"name_ar": "أكسيوم للأنظمة والكابلات (ELV)", "name_en": "Axiom Cables & ELV",
+			"min_vol": 360000, "cum_volume": 0, "tx_count": 0,
 			"credit_limit": 0, "credit_used": 0, "on_time_payments": 0, "late_defaults": 0,
 			"last_reply_ar": "", "last_reply_en": ""
 		}
@@ -1926,6 +1954,8 @@ func _create_site_from_award(bid: Dictionary) -> Dictionary:
 	var dur_q := int(td.get("duration_q", 2))
 	var rem_cost := maxi(0, direct_cost_total - mob)
 
+	var td_phases: Array = td.get("phases", []).duplicate()
+	var init_phase := phase_for_site_progress({"phases": td_phases, "duration_q": dur_q}, 0)
 	return {
 		"id": site_id,
 		"cycle": cycle,
@@ -1933,6 +1963,7 @@ func _create_site_from_award(bid: Dictionary) -> Dictionary:
 		"name_en": str(td["name_en"]),
 		"tier": str(td["tier"]),
 		"is_private": bool(td.get("is_private", false)),
+		"phases": td_phases,
 		"x": int(td["x"]),
 		"y": int(td["y"]),
 		"bid_tier": str(bid["bid_tier"]),
@@ -1957,7 +1988,7 @@ func _create_site_from_award(bid: Dictionary) -> Dictionary:
 		"progress": 0,
 		"vo_value": 0,
 		"status": "active",
-		"phase": phase_for_progress(0, dur_q),
+		"phase": init_phase,
 		"ld_total": 0
 	}
 
@@ -2337,7 +2368,8 @@ func end_quarter() -> Dictionary:
 	var rem_avail := {
 		"equipment": int(equip_booked["qty"]),
 		"structure": int(inventory["structure"]["qty"]),
-		"finishing": int(inventory["finishing"]["qty"])
+		"finishing": int(inventory["finishing"]["qty"]),
+		"elv_systems": int(inventory["elv_systems"]["qty"])
 	}
 	for s in sites:
 		var q_plan := mini(int(s["direct_cost_remaining"]), int(s["weekly_cost_base"]))
@@ -2467,7 +2499,7 @@ func end_quarter() -> Dictionary:
 			eff_prog_m *= (1.0 - bottleneck * shortage_ratio) # TOC: the missing input throttles the whole site
 		var step := maxi(8, int(round(float(base_step) * eff_prog_m)))
 		s["progress"] = clampi(int(s["progress"]) + step, 0, 100)
-		s["phase"] = phase_for_progress(int(s["progress"]), int(s["duration_q"]))
+		s["phase"] = phase_for_site_progress(s, int(s["progress"]))
 
 		# Overdue LD penalty (compressed 3%/Q capped 10%)
 		if int(s["turns_active"]) >= int(s["duration_q"]) + 2 and int(s["progress"]) < 100:
@@ -2551,7 +2583,9 @@ func end_quarter() -> Dictionary:
 			"theory_id": "jit"
 		})
 		equip_booked = {"qty": 0, "cost": 0}
-	var stock_val := int(inventory["structure"]["cost"]) + int(inventory["finishing"]["cost"])
+	var stock_val := 0
+	for res in PROC_STORED:
+		stock_val += int(inventory.get(res, {}).get("cost", 0))
 	if stock_val > 0:
 		var h_rate := float(pc.get("holding_rate_inflation", 0.05)) if has_active_shock("inflation_rates_2022") else float(pc.get("holding_rate", 0.03))
 		var hcost := int(round(float(stock_val) * h_rate))
@@ -2909,7 +2943,7 @@ func load_from_dict(d: Dictionary) -> bool:
 		if not stats.has(sk):
 			stats[sk] = 0
 	# G2.1 procurement state (safe defaults for older G2 saves)
-	inventory = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}}
+	inventory = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}, "elv_systems": {"qty": 0, "cost": 0}}
 	var inv_d = d.get("inventory", {})
 	if inv_d is Dictionary:
 		for res in PROC_STORED:
@@ -2978,8 +3012,12 @@ func load_from_dict(d: Dictionary) -> bool:
 			inventory[res]["cost"] = int(inventory[res]["cost"]) * smul
 		equip_booked["cost"] = int(equip_booked["cost"]) * smul
 	for s in sites:
+		if not s.has("phases") or not (s["phases"] is Array) or s["phases"].is_empty():
+			var td_f := _get_tender_def(str(s.get("id", "")))
+			if td_f.has("phases"):
+				s["phases"] = td_f["phases"].duplicate()
 		if not s.has("phase") or not PROC_RES.has(str(s["phase"])):
-			s["phase"] = phase_for_progress(int(s.get("progress", 0)), int(s.get("duration_q", 2)))
+			s["phase"] = phase_for_site_progress(s, int(s.get("progress", 0)))
 		var al = s.get("allocated", {})
 		if al is Dictionary and PROC_RES.has(str(al.get("res", ""))):
 			s["allocated"] = {"qty": clampi(int(al.get("qty", 0)), 0, 99), "cost": maxi(0, int(al.get("cost", 0))) * smul, "res": str(al.get("res", ""))}

@@ -85,8 +85,9 @@ func _run_captures() -> void:
 	game.core.market_deal_res = "finishing"
 	game.core.market_prices["finishing"] = 116000
 	game.core.market_prices["structure"] = 228000
-	game.core.company_cash = maxi(game.core.company_cash, 600000)
+	game.core.company_cash = maxi(game.core.company_cash, 800000)
 	game.core.buy_material("finishing", 1)
+	game.core.buy_material("elv_systems", 1) # surplus carry-over from previous CCTV job!
 	game.world.setup(game.core)
 	game._refresh_hud()
 	game._open_supply_sheet()

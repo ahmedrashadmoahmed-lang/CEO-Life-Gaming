@@ -68,7 +68,7 @@ var supply_tab := "buy"
 var backup_bid_mode: bool = false
 var nb_tab := "ledger"
 var bank_tenor_mode := "bridge" # bridge (match project remaining) | growth (6Q)
-var supply_qty: Dictionary = {"equipment": 1, "structure": 1, "finishing": 1}
+var supply_qty: Dictionary = {"equipment": 1, "structure": 1, "finishing": 1, "elv_systems": 1}
 # M1 Live Clock (0=Pause, 1=1x [18s/Q], 2=2x [9s/Q], 4=4x [4.5s/Q])
 var sim_speed: int = 1
 var quarter_elapsed: float = 0.0
@@ -1212,6 +1212,19 @@ func _open_tenders_sheet() -> void:
 			_style_label(fit_lbl, 11, fit_col)
 			cv.add_child(fit_lbl)
 
+			var ph_list: Array = td.get("phases", [])
+			if not ph_list.is_empty():
+				var uniq_ph: Array = []
+				for ph_item in ph_list:
+					var lbl_p := i18n.t("phase_" + str(ph_item))
+					if not uniq_ph.has(lbl_p):
+						uniq_ph.append(lbl_p)
+				var mat_l := Label.new()
+				mat_l.text = "%s: %s" % [i18n.t("lbl_project_mats"), " · ".join(uniq_ph)]
+				mat_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				_style_label(mat_l, 11, TEAL_TEXT)
+				cv.add_child(mat_l)
+
 			if bool(item["busy"]):
 				var bl := Label.new()
 				bl.text = i18n.t("lbl_pending_bid")
@@ -1383,7 +1396,7 @@ func _open_supply_sheet() -> void:
 		cv_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cv_box.add_theme_constant_override("separation", 6)
 		csc.add_child(cv_box)
-		for res in ["structure", "finishing", "equipment"]:
+		for res in ["structure", "finishing", "elv_systems", "equipment"]:
 			var r := str(res)
 			if not core.suppliers.has(r):
 				continue
@@ -1460,10 +1473,11 @@ func _open_supply_sheet() -> void:
 
 	if supply_tab == "dispatch":
 		var pool_lbl := Label.new()
-		pool_lbl.text = "%s: %d · %s: %d · %s: %d" % [
+		pool_lbl.text = "%s: %d · %s: %d · %s: %d · %s: %d" % [
 			i18n.t("phase_equipment"), core.get_stock_of("equipment"),
 			i18n.t("phase_structure"), core.get_stock_of("structure"),
-			i18n.t("phase_finishing"), core.get_stock_of("finishing")
+			i18n.t("phase_finishing"), core.get_stock_of("finishing"),
+			i18n.t("phase_elv_systems"), core.get_stock_of("elv_systems")
 		]
 		pool_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		pool_lbl.add_theme_stylebox_override("normal", _make_style(SURFACE_INSET, BORDER_WARM, 8, 1, 6))
@@ -1564,6 +1578,13 @@ func _open_supply_sheet() -> void:
 	_style_label(cap, 12, INK_MUTED)
 	vb.add_child(cap)
 
+	var ysum := Label.new()
+	ysum.text = "%s — %s: %d · %s: %d · ELV: %d" % [i18n.t("lbl_yard_summary"), ("حديد" if i18n.is_rtl() else "Steel"), core.get_stock_of("structure"), ("دهانات" if i18n.is_rtl() else "Paint"), core.get_stock_of("finishing"), core.get_stock_of("elv_systems")]
+	ysum.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ysum.add_theme_stylebox_override("normal", _make_style(SURFACE_INSET, BORDER_WARM, 8, 1, 4))
+	_style_label(ysum, 11, INK_DARK, HORIZONTAL_ALIGNMENT_CENTER)
+	vb.add_child(ysum)
+
 	if core.sites.is_empty():
 		var ns := Label.new()
 		ns.text = i18n.t("lbl_no_sites_supply")
@@ -1581,7 +1602,7 @@ func _open_supply_sheet() -> void:
 		vb.add_child(pl)
 
 	var cards_sc := ScrollContainer.new()
-	cards_sc.custom_minimum_size = Vector2(0, 326)
+	cards_sc.custom_minimum_size = Vector2(0, 310)
 	cards_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(cards_sc)
 	var cards_v := VBoxContainer.new()
@@ -1632,6 +1653,8 @@ func _open_supply_sheet() -> void:
 
 		var st := Label.new()
 		st.text = "%s %d · %s %d" % [i18n.t("lbl_need_q"), req, i18n.t("lbl_booked" if r == "equipment" else "lbl_stock"), have]
+		if r != "equipment" and have > req:
+			st.text += " · %s: +%d" % [i18n.t("lbl_carryover"), have - req]
 		if short > 0:
 			st.text += " · %s %d" % [i18n.t("lbl_shortage"), short]
 		if is_direct:

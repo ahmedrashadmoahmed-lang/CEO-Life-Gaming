@@ -147,6 +147,7 @@ const gridG2 = {
     {
       id: 'S1', x: 6, y: 2, tier: 'small', min_era: 1, min_rep: 0, is_private: true,
       sector: 'security',
+      phases: ['elv_systems', 'elv_systems'],
       name_ar: 'تجهيز كاميرات وأمن مول النيل',
       name_en: 'Nile Mall CCTV & Security',
       v_ref: 1200000, duration_q: 2, ipc_count: 2, mob_ratio: 0.10,
@@ -155,6 +156,7 @@ const gridG2 = {
     {
       id: 'S2', x: 4, y: 7, tier: 'small', min_era: 1, min_rep: 0, is_private: true,
       sector: 'fire',
+      phases: ['elv_systems', 'elv_systems'],
       name_ar: 'شبكة إنذار مبكر — مجمع سكني',
       name_en: 'Residential Fire-Alarm Network',
       v_ref: 1800000, duration_q: 2, ipc_count: 2, mob_ratio: 0.10,
@@ -163,6 +165,7 @@ const gridG2 = {
     {
       id: 'S0', x: 7, y: 6, tier: 'medium', min_era: 1, min_rep: 0, is_private: false,
       sector: 'elv',
+      phases: ['equipment', 'structure', 'elv_systems'],
       name_ar: 'الخط الأزرق — المرحلة 1',
       name_en: 'Blue Line — Phase 1',
       v_ref: 3000000, duration_q: 3, ipc_count: 3, mob_ratio: 0.1167,
@@ -171,6 +174,7 @@ const gridG2 = {
     {
       id: 'S3', x: 8, y: 4, tier: 'medium', min_era: 2, min_rep: 56, is_private: true,
       sector: 'control',
+      phases: ['elv_systems', 'elv_systems', 'finishing'],
       name_ar: 'محطة تحكم ومراقبة — مدينة الأعمال',
       name_en: 'Business City Control Hub',
       v_ref: 4500000, duration_q: 4, ipc_count: 4, mob_ratio: 0.10,
@@ -179,6 +183,7 @@ const gridG2 = {
     {
       id: 'S4', x: 6, y: 10, tier: 'mega', min_era: 3, min_rep: 68, is_private: false,
       sector: 'healthcare_smart',
+      phases: ['equipment', 'structure', 'finishing'],
       name_ar: 'مجمع طبي وإداري ذكي — التجمع',
       name_en: 'Smart Medical & Admin Complex',
       v_ref: 7500000, duration_q: 5, ipc_count: 4, mob_ratio: 0.10,
@@ -187,6 +192,7 @@ const gridG2 = {
     {
       id: 'S5', x: 10, y: 6, tier: 'mega', min_era: 3, min_rep: 70, is_private: false,
       sector: 'datacenter',
+      phases: ['equipment', 'structure', 'elv_systems'],
       name_ar: 'مركز بيانات وبنية تحتية ELV',
       name_en: 'Data Center & Smart ELV Grid',
       v_ref: 10800000, duration_q: 6, ipc_count: 5, mob_ratio: 0.10,
@@ -212,9 +218,9 @@ const gridG2 = {
   // G2.1 Phased procurement: equipment hire (excavation) -> structure (rebar/cement/sand) -> finishing (paints/fit-out)
   // IAS 2 weighted-average inventory, IFRS 16.5 short-term prepaid hire, TOC spot shortage, holding cost (EOQ/WC).
   procurement: {
-    resources: ['equipment', 'structure', 'finishing'],
-    stored: ['structure', 'finishing'],
-    base_price: { equipment: 160000, structure: 200000, finishing: 150000 },
+    resources: ['equipment', 'structure', 'finishing', 'elv_systems'],
+    stored: ['structure', 'finishing', 'elv_systems'],
+    base_price: { equipment: 160000, structure: 200000, finishing: 150000, elv_systems: 160000 },
     units_per_tier: { small: 1, medium: 2, mega: 3 },
     site_laydown: 2,
     warehouse_capacity: [6, 12, 20],
@@ -229,14 +235,14 @@ const gridG2 = {
     deal_band: [0.75, 0.80],
     deal_others_bump: 0.06,
     shock_price_mul: {
-      dotcom_enron_2001:      { equipment: 0.95, structure: 1.00, finishing: 1.05 },
-      fx_steel_2003:          { equipment: 1.10, structure: 1.42, finishing: 1.18 },
-      gfc_2008:               { equipment: 0.82, structure: 0.85, finishing: 0.92 },
-      regional_slowdown_2011: { equipment: 0.95, structure: 1.12, finishing: 1.08 },
-      fx_carillion_2016:      { equipment: 1.18, structure: 1.35, finishing: 1.28 },
-      covid_2020:             { equipment: 1.28, structure: 1.18, finishing: 1.40 },
-      inflation_rates_2022:   { equipment: 1.22, structure: 1.38, finishing: 1.30 },
-      ai_infra_2025:          { equipment: 1.18, structure: 1.05, finishing: 1.20 }
+      dotcom_enron_2001:      { equipment: 0.95, structure: 1.00, finishing: 1.05, elv_systems: 1.02 },
+      fx_steel_2003:          { equipment: 1.10, structure: 1.42, finishing: 1.18, elv_systems: 1.15 },
+      gfc_2008:               { equipment: 0.82, structure: 0.85, finishing: 0.92, elv_systems: 0.90 },
+      regional_slowdown_2011: { equipment: 0.95, structure: 1.12, finishing: 1.08, elv_systems: 1.06 },
+      fx_carillion_2016:      { equipment: 1.18, structure: 1.35, finishing: 1.28, elv_systems: 1.25 },
+      covid_2020:             { equipment: 1.28, structure: 1.18, finishing: 1.40, elv_systems: 1.38 },
+      inflation_rates_2022:   { equipment: 1.22, structure: 1.38, finishing: 1.30, elv_systems: 1.32 },
+      ai_infra_2025:          { equipment: 1.18, structure: 1.05, finishing: 1.20, elv_systems: 1.25 }
     }
   },
   // All 8 verified real-world global/regional macro shocks (2000-2026, +-1Q deterministic jitter)
@@ -557,7 +563,12 @@ const strings = {
   lbl_sup_avail: { ar: 'متاح', en: 'Avail' },
   btn_quick_job: { ar: 'شغلانة مباشرة (تغطية مصاريف · 1 AP)', en: 'Quick Direct Job (OpEx Cover · 1 AP)' },
   btn_backup_bid_on: { ar: 'عطاء احتياطي: مفعل (يُلغى لو فزت بالأول)', en: 'Backup Bid: ON (auto-cancel if primary wins)' },
-  btn_backup_bid_off: { ar: 'عطاء احتياطي: إيقاف (اضغط للتفعيل)', en: 'Backup Bid: OFF (tap for backup)' }
+  btn_backup_bid_off: { ar: 'عطاء احتياطي: إيقاف (اضغط للتفعيل)', en: 'Backup Bid: OFF (tap for backup)' },
+  res_elv_systems: { ar: 'كاميرات وكابلات وأنظمة ذكية (ELV)', en: 'CCTV, Cables & ELV Systems' },
+  phase_elv_systems: { ar: 'كاميرات وكابلات (ELV)', en: 'CCTV & ELV Systems' },
+  lbl_carryover: { ar: 'فائض مرحّل', en: 'Carry-over' },
+  lbl_project_mats: { ar: 'خامات المشروع', en: 'Project Inputs' },
+  lbl_yard_summary: { ar: 'جرد المخزن (شامل المرحّل)', en: 'Yard Stock (incl. carry-over)' }
 };
 
 fs.writeFileSync(path.join(GODOT_DATA, 'strings_i18n.json'), JSON.stringify(strings, null, 2), 'utf8');
