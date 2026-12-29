@@ -362,5 +362,89 @@
   "lbl_re": {
     "ar": "الأرباح المحتجزة",
     "en": "Retained Earnings"
+  },
+  "dock_supply": {
+    "ar": "المخزن",
+    "en": "Supply"
+  },
+  "supply_title": {
+    "ar": "المشتريات والمخزن حسب مرحلة التنفيذ",
+    "en": "Procurement & Yard by Build Phase"
+  },
+  "res_equipment": {
+    "ar": "إيجار معدات الحفر",
+    "en": "Excavation Equipment Hire"
+  },
+  "res_structure": {
+    "ar": "حديد وأسمنت ورمل",
+    "en": "Rebar, Cement & Sand"
+  },
+  "res_finishing": {
+    "ar": "دهانات وتشطيبات",
+    "en": "Paints & Finishes"
+  },
+  "phase_equipment": {
+    "ar": "الحفر والتمهيد",
+    "en": "Excavation"
+  },
+  "phase_structure": {
+    "ar": "الأساسات والهيكل",
+    "en": "Foundations & Frame"
+  },
+  "phase_finishing": {
+    "ar": "التشطيبات والديكور",
+    "en": "Finishing & Decor"
+  },
+  "lbl_phase_now": {
+    "ar": "المرحلة الآن",
+    "en": "Phase now"
+  },
+  "lbl_need_q": {
+    "ar": "احتياج هذا الربع",
+    "en": "Needed this Q"
+  },
+  "lbl_stock": {
+    "ar": "في المخزن",
+    "en": "In stock"
+  },
+  "lbl_booked": {
+    "ar": "محجوز",
+    "en": "Booked"
+  },
+  "lbl_price_q": {
+    "ar": "سعر الوحدة",
+    "en": "Unit price"
+  },
+  "lbl_capacity": {
+    "ar": "سعة التخزين",
+    "en": "Storage"
+  },
+  "lbl_shortage": {
+    "ar": "عجز",
+    "en": "Short"
+  },
+  "lbl_deal": {
+    "ar": "عرض تصفية",
+    "en": "Clearance deal"
+  },
+  "lbl_no_sites_supply": {
+    "ar": "لا توجد مواقع نشطة — يمكنك التخزين مسبقًا إن كان السعر مناسبًا.",
+    "en": "No active sites — you may stock ahead if the price is right."
+  },
+  "btn_secure_needs": {
+    "ar": "تأمين احتياج الربع بنقرة",
+    "en": "Secure this Q in one tap"
+  },
+  "btn_buy_one": {
+    "ar": "شراء +1",
+    "en": "Buy +1"
+  },
+  "btn_book_one": {
+    "ar": "حجز +1",
+    "en": "Book +1"
+  },
+  "supply_hint": {
+    "ar": "العجز يُشترى طارئًا بـ +18% ويبطئ الموقع. المعدات غير المستغلة تُحسب خسارة، والمخزون يكلّف 3% حيازة ربعيًا.",
+    "en": "Shortfalls are bought at spot +18% and slow the site. Idle hire is a loss; stock costs 3% holding per quarter."
   }
 }

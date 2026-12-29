@@ -209,6 +209,36 @@ const gridG2 = {
       req_hq_lv: 3, req_sites: 4, req_rep: 72, req_equity: 850000, req_max_burnout_turns: 1, req_gov_viol: 0
     }
   },
+  // G2.1 Phased procurement: equipment hire (excavation) -> structure (rebar/cement/sand) -> finishing (paints/fit-out)
+  // IAS 2 weighted-average inventory, IFRS 16.5 short-term prepaid hire, TOC spot shortage, holding cost (EOQ/WC).
+  procurement: {
+    resources: ['equipment', 'structure', 'finishing'],
+    stored: ['structure', 'finishing'],
+    base_price: { equipment: 16000, structure: 20000, finishing: 15000 },
+    units_per_tier: { small: 1, medium: 2, mega: 3 },
+    site_laydown: 2,
+    warehouse_capacity: [6, 12, 20],
+    equipment_cap: 6,
+    spot_premium: 1.18,
+    bottleneck_slowdown: 0.35,
+    labor_shock_share: 0.25,
+    holding_rate: 0.03,
+    holding_rate_inflation: 0.05,
+    normal_band: [0.88, 1.10],
+    deal_chance: 0.25,
+    deal_band: [0.75, 0.80],
+    deal_others_bump: 0.06,
+    shock_price_mul: {
+      dotcom_enron_2001:      { equipment: 0.95, structure: 1.00, finishing: 1.05 },
+      fx_steel_2003:          { equipment: 1.10, structure: 1.42, finishing: 1.18 },
+      gfc_2008:               { equipment: 0.82, structure: 0.85, finishing: 0.92 },
+      regional_slowdown_2011: { equipment: 0.95, structure: 1.12, finishing: 1.08 },
+      fx_carillion_2016:      { equipment: 1.18, structure: 1.35, finishing: 1.28 },
+      covid_2020:             { equipment: 1.28, structure: 1.18, finishing: 1.40 },
+      inflation_rates_2022:   { equipment: 1.22, structure: 1.38, finishing: 1.30 },
+      ai_infra_2025:          { equipment: 1.18, structure: 1.05, finishing: 1.20 }
+    }
+  },
   // All 8 verified real-world global/regional macro shocks (2000-2026, +-1Q deterministic jitter)
   shocks: [
     {
@@ -451,7 +481,29 @@ const strings = {
   lbl_rep: { ar: 'السمعة', en: 'Reputation' },
   lbl_eq: { ar: 'صافي الحقوق', en: 'Net Equity' },
   lbl_lg: { ar: 'الغطاء البنكي LG', en: 'Restricted LG' },
-  lbl_re: { ar: 'الأرباح المحتجزة', en: 'Retained Earnings' }
+  lbl_re: { ar: 'الأرباح المحتجزة', en: 'Retained Earnings' },
+  // G2.1 Phased procurement & specialised yard stock
+  dock_supply: { ar: 'المخزن', en: 'Supply' },
+  supply_title: { ar: 'المشتريات والمخزن حسب مرحلة التنفيذ', en: 'Procurement & Yard by Build Phase' },
+  res_equipment: { ar: 'إيجار معدات الحفر', en: 'Excavation Equipment Hire' },
+  res_structure: { ar: 'حديد وأسمنت ورمل', en: 'Rebar, Cement & Sand' },
+  res_finishing: { ar: 'دهانات وتشطيبات', en: 'Paints & Finishes' },
+  phase_equipment: { ar: 'الحفر والتمهيد', en: 'Excavation' },
+  phase_structure: { ar: 'الأساسات والهيكل', en: 'Foundations & Frame' },
+  phase_finishing: { ar: 'التشطيبات والديكور', en: 'Finishing & Decor' },
+  lbl_phase_now: { ar: 'المرحلة الآن', en: 'Phase now' },
+  lbl_need_q: { ar: 'احتياج هذا الربع', en: 'Needed this Q' },
+  lbl_stock: { ar: 'في المخزن', en: 'In stock' },
+  lbl_booked: { ar: 'محجوز', en: 'Booked' },
+  lbl_price_q: { ar: 'سعر الوحدة', en: 'Unit price' },
+  lbl_capacity: { ar: 'سعة التخزين', en: 'Storage' },
+  lbl_shortage: { ar: 'عجز', en: 'Short' },
+  lbl_deal: { ar: 'عرض تصفية', en: 'Clearance deal' },
+  lbl_no_sites_supply: { ar: 'لا توجد مواقع نشطة — يمكنك التخزين مسبقًا إن كان السعر مناسبًا.', en: 'No active sites — you may stock ahead if the price is right.' },
+  btn_secure_needs: { ar: 'تأمين احتياج الربع بنقرة', en: 'Secure this Q in one tap' },
+  btn_buy_one: { ar: 'شراء +1', en: 'Buy +1' },
+  btn_book_one: { ar: 'حجز +1', en: 'Book +1' },
+  supply_hint: { ar: 'العجز يُشترى طارئًا بـ +18% ويبطئ الموقع. المعدات غير المستغلة تُحسب خسارة، والمخزون يكلّف 3% حيازة ربعيًا.', en: 'Shortfalls are bought at spot +18% and slow the site. Idle hire is a loss; stock costs 3% holding per quarter.' }
 };
 
 fs.writeFileSync(path.join(GODOT_DATA, 'strings_i18n.json'), JSON.stringify(strings, null, 2), 'utf8');

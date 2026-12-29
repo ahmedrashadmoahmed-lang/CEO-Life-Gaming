@@ -427,6 +427,91 @@
       "req_gov_viol": 0
     }
   },
+  "procurement": {
+    "resources": [
+      "equipment",
+      "structure",
+      "finishing"
+    ],
+    "stored": [
+      "structure",
+      "finishing"
+    ],
+    "base_price": {
+      "equipment": 16000,
+      "structure": 20000,
+      "finishing": 15000
+    },
+    "units_per_tier": {
+      "small": 1,
+      "medium": 2,
+      "mega": 3
+    },
+    "site_laydown": 2,
+    "warehouse_capacity": [
+      6,
+      12,
+      20
+    ],
+    "equipment_cap": 6,
+    "spot_premium": 1.18,
+    "bottleneck_slowdown": 0.35,
+    "labor_shock_share": 0.25,
+    "holding_rate": 0.03,
+    "holding_rate_inflation": 0.05,
+    "normal_band": [
+      0.88,
+      1.1
+    ],
+    "deal_chance": 0.25,
+    "deal_band": [
+      0.75,
+      0.8
+    ],
+    "deal_others_bump": 0.06,
+    "shock_price_mul": {
+      "dotcom_enron_2001": {
+        "equipment": 0.95,
+        "structure": 1,
+        "finishing": 1.05
+      },
+      "fx_steel_2003": {
+        "equipment": 1.1,
+        "structure": 1.42,
+        "finishing": 1.18
+      },
+      "gfc_2008": {
+        "equipment": 0.82,
+        "structure": 0.85,
+        "finishing": 0.92
+      },
+      "regional_slowdown_2011": {
+        "equipment": 0.95,
+        "structure": 1.12,
+        "finishing": 1.08
+      },
+      "fx_carillion_2016": {
+        "equipment": 1.18,
+        "structure": 1.35,
+        "finishing": 1.28
+      },
+      "covid_2020": {
+        "equipment": 1.28,
+        "structure": 1.18,
+        "finishing": 1.4
+      },
+      "inflation_rates_2022": {
+        "equipment": 1.22,
+        "structure": 1.38,
+        "finishing": 1.3
+      },
+      "ai_infra_2025": {
+        "equipment": 1.18,
+        "structure": 1.05,
+        "finishing": 1.2
+      }
+    }
+  },
   "shocks": [
     {
       "id": "dotcom_enron_2001",
@@ -544,7 +629,7 @@
       "signal_en": "Market Signal: Global lockdowns & port delays (incl. Ever Given 2021) — buffer yards shine.",
       "impact_ar": "تباطؤ المواقع −25% (يخف بمقر م2+) · +25% تكلفة للتوريد المباشر (المخزن يمتصها!) · طفرة المستشفيات ومراكز البيانات.",
       "impact_en": "Site slowdown -25% (eased by HQ Lv2+) · +25% spot freight spike cushioned by Warehouse Buffer · healthcare/data-center demand jumps.",
-      "case_ar": "شركات \u2066Ford/GM\u2069 (توقفت مصانعها و\u206660-70K\u2069 سيارة بلا رقائق) و\u2066Katerra\u2069 (إفلاس يونيو \u20662021\u2069) مقابل \u2066Toyota\u2069 (مخزون أمان 2-6 أشهر رغم هبوط مؤقت بسبتمبر \u20662021\u2069) وشركتي \u2066Orascom\u2069 و\u2066Schneider Electric\u2069.",
+      "case_ar": "شركات ⁦Ford/GM⁩ (توقفت مصانعها و⁦60-70K⁩ سيارة بلا رقائق) و⁦Katerra⁩ (إفلاس يونيو ⁦2021⁩) مقابل ⁦Toyota⁩ (مخزون أمان 2-6 أشهر رغم هبوط مؤقت بسبتمبر ⁦2021⁩) وشركتي ⁦Orascom⁩ و⁦Schneider Electric⁩.",
       "case_en": "Ford/GM (60–70K unfinished vehicles) & Katerra (Ch. 11 Jun 6, 2021) vs Toyota (2–6mo buffer stock) & Orascom/Schneider regional buffers.",
       "theory_id": "jit",
       "cost_mul": 1.25,
