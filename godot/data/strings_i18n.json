@@ -554,5 +554,9 @@
   "lbl_credit_avail": {
     "ar": "ائتمان متاح",
     "en": "Credit Avail"
+  },
+  "btn_open_deal": {
+    "ar": "شراء عرض التصفية (اختر الكمية)",
+    "en": "Buy Clearance Deal (Pick Qty)"
   }
 }

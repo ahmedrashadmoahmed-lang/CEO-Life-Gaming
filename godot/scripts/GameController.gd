@@ -66,6 +66,7 @@ var inspected_tile := Vector2i(-1, -1)
 var tenders_tab := "available"
 var nb_tab := "ledger"
 var bank_tenor_mode := "bridge" # bridge (match project remaining) | growth (6Q)
+var supply_qty: Dictionary = {"equipment": 1, "structure": 1, "finishing": 1}
 # M1 Live Clock (0=Pause, 1=1x [18s/Q], 2=2x [9s/Q], 4=4x [4.5s/Q])
 var sim_speed: int = 1
 var quarter_elapsed: float = 0.0
@@ -1381,16 +1382,53 @@ func _open_supply_sheet() -> void:
 		_style_label(st, 12, BAD_RED if short > 0 else (GOOD_GREEN if req > 0 else INK_MUTED))
 		info.add_child(st)
 
-		var bbuy := _make_button(i18n.t("btn_book_one" if r == "equipment" else "btn_buy_one"), PRIMARY_TEAL if (short > 0 or is_deal) else SURFACE_INSET, Color.WHITE if (short > 0 or is_deal) else INK_DARK, 44, 12)
-		bbuy.custom_minimum_size = Vector2(84, 44)
+		var max_q := maxi(1, int(core.config.get("procurement", {}).get("equipment_cap", 6)) - have) if r == "equipment" else maxi(1, core.get_storage_capacity() - core.get_stored_units())
+		var sel_q := clampi(int(supply_qty.get(r, 1)), 1, max_q)
+		supply_qty[r] = sel_q
+
+		var ctrl_v := VBoxContainer.new()
+		ctrl_v.add_theme_constant_override("separation", 4)
+		row.add_child(ctrl_v)
+
+		var step_r := HBoxContainer.new()
+		step_r.add_theme_constant_override("separation", 2)
+		ctrl_v.add_child(step_r)
+		var b_minus := _make_button("−", SURFACE_INSET, INK_DARK, 30, 12)
+		b_minus.custom_minimum_size = Vector2(30, 30)
+		b_minus.disabled = sel_q <= 1
+		b_minus.pressed.connect(func():
+			supply_qty[r] = maxi(1, int(supply_qty.get(r, 1)) - 1)
+			_open_supply_sheet()
+		)
+		step_r.add_child(b_minus)
+		var ql := Label.new()
+		ql.text = str(sel_q)
+		ql.custom_minimum_size = Vector2(24, 30)
+		ql.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_style_label(ql, 12, INK_DARK, HORIZONTAL_ALIGNMENT_CENTER)
+		step_r.add_child(ql)
+		var b_plus := _make_button("+", SURFACE_INSET, INK_DARK, 30, 12)
+		b_plus.custom_minimum_size = Vector2(30, 30)
+		b_plus.disabled = sel_q >= max_q
+		b_plus.pressed.connect(func():
+			supply_qty[r] = mini(max_q, int(supply_qty.get(r, 1)) + 1)
+			_open_supply_sheet()
+		)
+		step_r.add_child(b_plus)
+
+		var tot_cost := sel_q * price
+		var act_verb := ("حجز %d (%s)" if r == "equipment" else "شراء %d (%s)") if i18n.is_rtl() else ("Book %d (%s)" if r == "equipment" else "Buy %d (%s)")
+		var bbuy := _make_button(act_verb % [sel_q, EconomyCore.fmt_money(tot_cost)], PRIMARY_TEAL if (short > 0 or is_deal) else SURFACE_INSET, Color.WHITE if (short > 0 or is_deal) else INK_DARK, 38, 11)
+		bbuy.custom_minimum_size = Vector2(92, 38)
 		bbuy.pressed.connect(func():
-			var resd: Dictionary = core.book_equipment(1) if r == "equipment" else core.buy_material(r, 1)
+			var resd: Dictionary = core.book_equipment(sel_q) if r == "equipment" else core.buy_material(r, sel_q)
 			_show_toast(i18n.pick(resd, "msg"))
+			supply_qty[r] = 1
 			core.save_game_file()
 			_refresh_hud()
 			_open_supply_sheet()
 		)
-		row.add_child(bbuy)
+		ctrl_v.add_child(bbuy)
 
 	var bsec := _make_button(i18n.t("btn_secure_needs"), INK_DARK if _has_supply_shortage() else SURFACE_INSET, BG_CREAM if _has_supply_shortage() else INK_MUTED, 48, 14)
 	bsec.disabled = not _has_supply_shortage()
@@ -1733,6 +1771,12 @@ func _open_weekly_report(res: Dictionary) -> void:
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_style_label(lbl, 13, INK_DARK)
 		card.add_child(lbl)
+
+	# Direct Clearance Deal button when supplier offers a discount!
+	if core.market_deal_res != "":
+		var bdeal := _make_button(i18n.t("btn_open_deal"), GOOD_GREEN, Color.WHITE, 46, 13)
+		bdeal.pressed.connect(_open_supply_sheet)
+		vb.add_child(bdeal)
 
 	# Direct cash-rescue button when company cash is negative!
 	if core.company_cash < 0:

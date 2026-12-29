@@ -531,7 +531,8 @@ const strings = {
   btn_loan_200k: { ar: 'قرض 200K', en: 'Loan 200K' },
   btn_repay_loan: { ar: 'سداد مبكر للقرض', en: 'Repay Loan Early' },
   lbl_debt: { ar: 'ديون البنك', en: 'Bank Debt' },
-  lbl_credit_avail: { ar: 'ائتمان متاح', en: 'Credit Avail' }
+  lbl_credit_avail: { ar: 'ائتمان متاح', en: 'Credit Avail' },
+  btn_open_deal: { ar: 'شراء عرض التصفية (اختر الكمية)', en: 'Buy Clearance Deal (Pick Qty)' }
 };
 
 fs.writeFileSync(path.join(GODOT_DATA, 'strings_i18n.json'), JSON.stringify(strings, null, 2), 'utf8');

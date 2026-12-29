@@ -90,12 +90,12 @@ func _run_audit() -> void:
 		if game.core.company_cash != corp_before + 10000 or game.core.personal_cash != pers_before - 10000:
 			errors.append("Inject 10K click did not move 10K personal -> company")
 
-	# Test B: Supply sheet Book +1 -> Cancel Hire refunds booking cleanly
+	# Test B: Supply sheet Book 1 -> Cancel Hire refunds booking cleanly
 	game._open_supply_sheet()
 	await process_frame
-	var btn_book := _find_button_by_text(game.supply_sheet, "Book +1")
+	var btn_book := _find_button_by_text(game.supply_sheet, "Book 1")
 	if btn_book == null:
-		errors.append("Book +1 button missing in supply_sheet")
+		errors.append("Book 1 button missing in supply_sheet")
 	else:
 		var c0: int = game.core.company_cash
 		btn_book.emit_signal("pressed")
@@ -162,6 +162,35 @@ func _run_audit() -> void:
 			await process_frame
 			if game.core.get_total_bank_debt() != 0:
 				errors.append("Repay Loan Early did not clear bank debt")
+
+	# Test F: Clearance Deal CTA in Quarter Report -> Supply Sheet -> '+' stepper -> Buy 2 units
+	game.core.market_deal_res = "finishing"
+	game.core.company_cash = 200000
+	game._open_weekly_report({"ended_year": 2000, "ended_q": 3, "delta_cash": 0, "report": []})
+	await process_frame
+	await process_frame
+	var btn_deal := _find_button_by_text(game.weekly_report, "Buy Clearance Deal")
+	if btn_deal == null:
+		errors.append("Buy Clearance Deal button missing in weekly_report during active deal")
+	else:
+		btn_deal.emit_signal("pressed")
+		await process_frame
+		await process_frame
+		if not game.supply_sheet.visible:
+			errors.append("Buy Clearance Deal button did not open supply_sheet")
+		game.supply_qty["finishing"] = 2
+		game._open_supply_sheet()
+		await process_frame
+		await process_frame
+		var btn_buy2 := _find_button_by_text(game.supply_sheet, "Buy 2")
+		if btn_buy2 == null:
+			errors.append("Buy 2 button missing in supply_sheet when qty=2")
+		else:
+			btn_buy2.emit_signal("pressed")
+			await process_frame
+			await process_frame
+			if int(game.core.inventory["finishing"]["qty"]) != 2:
+				errors.append("Buy 2 did not add 2 finishing units to inventory")
 
 	if errors.is_empty():
 		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])
