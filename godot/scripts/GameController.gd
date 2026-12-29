@@ -36,6 +36,7 @@ var build_dock: PanelContainer
 var btn_dock_land: Button
 var btn_dock_build: Button
 var btn_dock_tenders: Button
+var btn_dock_supply: Button
 var btn_dock_era: Button
 var btn_dock_next: Button
 
@@ -44,6 +45,7 @@ var sheet_scrim: ColorRect
 var tile_inspector: PanelContainer
 var build_palette: PanelContainer
 var tenders_sheet: PanelContainer
+var supply_sheet: PanelContainer
 var era_sheet: PanelContainer
 var weekly_report: PanelContainer
 var notebook_drawer: PanelContainer
@@ -117,7 +119,7 @@ func _notification(what: int) -> void:
 
 
 func _any_sheet_open() -> bool:
-	for s in [tile_inspector, build_palette, tenders_sheet, era_sheet, weekly_report, notebook_drawer]:
+	for s in [tile_inspector, build_palette, tenders_sheet, supply_sheet, era_sheet, weekly_report, notebook_drawer]:
 		if s and s.visible:
 			return true
 	return false
@@ -329,6 +331,11 @@ func _build_scene_tree() -> void:
 	btn_dock_tenders.pressed.connect(_open_tenders_sheet)
 	dock_h.add_child(btn_dock_tenders)
 
+	btn_dock_supply = _make_button("المخزن", SURFACE_INSET, INK_DARK, 48, 12)
+	btn_dock_supply.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_dock_supply.pressed.connect(_open_supply_sheet)
+	dock_h.add_child(btn_dock_supply)
+
 	btn_dock_era = _make_button("العصر", SURFACE_INSET, INK_DARK, 48, 12)
 	btn_dock_era.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_dock_era.pressed.connect(_open_era_sheet)
@@ -369,6 +376,7 @@ func _build_scene_tree() -> void:
 	tile_inspector = _create_sheet_panel(sheet_anchor)
 	build_palette = _create_sheet_panel(sheet_anchor)
 	tenders_sheet = _create_sheet_panel(sheet_anchor)
+	supply_sheet = _create_sheet_panel(sheet_anchor)
 	era_sheet = _create_sheet_panel(sheet_anchor)
 	weekly_report = _create_sheet_panel(sheet_anchor)
 	notebook_drawer = _create_sheet_panel(sheet_anchor)
@@ -601,6 +609,7 @@ func _refresh_hud() -> void:
 	btn_dock_land.text = i18n.t("dock_land")
 	btn_dock_build.text = i18n.t("dock_build")
 	btn_dock_tenders.text = i18n.t("dock_tenders") + (" !" if not core.vo_pending.is_empty() else "")
+	btn_dock_supply.text = i18n.t("dock_supply") + (" !" if _has_supply_shortage() else (" •" if core.market_deal_res != "" else ""))
 	btn_dock_era.text = i18n.t("dock_era") + (" •" if core.can_advance_era() else "")
 	btn_dock_next.text = i18n.t("dock_next_q") + " " + i18n.arrow_next()
 
@@ -610,7 +619,7 @@ func _refresh_hud() -> void:
 
 
 func _hide_sheets() -> void:
-	for s in [tile_inspector, build_palette, tenders_sheet, era_sheet, weekly_report, notebook_drawer]:
+	for s in [tile_inspector, build_palette, tenders_sheet, supply_sheet, era_sheet, weekly_report, notebook_drawer]:
 		if s:
 			s.visible = false
 	sheet_scrim.visible = false
@@ -761,6 +770,10 @@ func _open_tile_inspector(tx: int, ty: int) -> void:
 				_hide_sheets()
 			)
 			vb.add_child(btn_r)
+		elif b_id == "warehouse" and int(t.get("build_turns_left", 0)) == 0:
+			var btn_sup := _make_button(i18n.t("supply_title") if i18n.is_rtl() else "Open Yard & Supply", TEAL_BG, TEAL_TEXT, 44, 12)
+			btn_sup.pressed.connect(func(): _open_supply_sheet())
+			vb.add_child(btn_sup)
 
 
 func _open_build_palette() -> void:
@@ -836,7 +849,7 @@ func _open_tenders_sheet() -> void:
 	vb.add_theme_constant_override("separation", 8)
 	tenders_sheet.add_child(vb)
 
-	_make_sheet_header(vb, "%s (%s %d/%d)" % [i18n.t("tenders_title"), i18n.t("lbl_slots"), core.sites.size() + core.pending_bids.size(), core.get_max_parallel_sites()])
+	_make_sheet_header(vb, "%s (%s %d/%d)" % [i18n.t("tenders_title"), i18n.t("lbl_slots"), core.get_effective_occupied_slots(), core.get_max_parallel_sites()])
 
 	if core.overtrading_active:
 		var ow := Label.new()
@@ -992,6 +1005,12 @@ func _open_tenders_sheet() -> void:
 			sm.text = "%s: %s · IPC %d/%d" % [i18n.t("lbl_lg_locked"), EconomyCore.fmt_money(int(s["lg_locked"])), int(s["ipcs_issued"]), int(s["ipc_count"])]
 			_style_label(sm, 12, INK_MUTED)
 			sv.add_child(sm)
+			var ph_now := core.get_site_phase(s)
+			var phl := Label.new()
+			phl.text = "%s: %s · %s %d" % [i18n.t("lbl_phase_now"), i18n.t("phase_" + ph_now), i18n.t("lbl_need_q"), core.units_required(s)]
+			phl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_style_label(phl, 12, TEAL_TEXT)
+			sv.add_child(phl)
 			var bi := _make_button(i18n.t("btn_inspect"), PRIMARY_TEAL, Color.WHITE, 44, 12)
 			bi.pressed.connect(func():
 				var r := core.inspect_site_action(str(s["id"]))
@@ -1002,6 +1021,116 @@ func _open_tenders_sheet() -> void:
 				world.queue_redraw()
 			)
 			sv.add_child(bi)
+
+
+func _has_supply_shortage() -> bool:
+	var need := core.get_procurement_needs()
+	for res in EconomyCore.PROC_RES:
+		if int(need[res]) > core.get_stock_of(str(res)):
+			return true
+	return false
+
+
+func _open_supply_sheet() -> void:
+	## G2.1: phase-aware procurement — excavation hire, then rebar/cement/sand, then paints/finishes.
+	_hide_sheets()
+	land_legend.visible = false
+	sheet_scrim.visible = true
+	supply_sheet.visible = true
+	_clear_children(supply_sheet)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	supply_sheet.add_child(vb)
+	_make_sheet_header(vb, i18n.t("supply_title"))
+
+	var cap := Label.new()
+	cap.text = "%s: %d/%d · %s: %d/%d" % [i18n.t("lbl_capacity"), core.get_stored_units(), core.get_storage_capacity(), i18n.t("res_equipment"), core.get_stock_of("equipment"), int(core.config.get("procurement", {}).get("equipment_cap", 6))]
+	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_style_label(cap, 12, INK_MUTED)
+	vb.add_child(cap)
+
+	if core.sites.is_empty():
+		var ns := Label.new()
+		ns.text = i18n.t("lbl_no_sites_supply")
+		ns.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_style_label(ns, 12, INK_MUTED)
+		vb.add_child(ns)
+	else:
+		var phases: Array = []
+		for s in core.sites:
+			phases.append("%s · %s" % [str(s["id"]), i18n.t("phase_" + core.get_site_phase(s))])
+		var pl := Label.new()
+		pl.text = i18n.t("lbl_phase_now") + ": " + " | ".join(phases)
+		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_style_label(pl, 13, TEAL_TEXT)
+		vb.add_child(pl)
+
+	var need := core.get_procurement_needs()
+	for res in EconomyCore.PROC_RES:
+		var r := str(res)
+		var have := core.get_stock_of(r)
+		var req := int(need[r])
+		var short := maxi(0, req - have)
+		var price := core.get_market_price(r)
+		var base := core.get_base_price(r)
+		var is_deal := (core.market_deal_res == r)
+
+		var card := PanelContainer.new()
+		var border := BAD_RED if short > 0 else (GOOD_GREEN if is_deal else BORDER_WARM)
+		card.add_theme_stylebox_override("panel", _make_style(CARD_WHITE, border, 12, 2 if (short > 0 or is_deal) else 1, 8))
+		vb.add_child(card)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		card.add_child(row)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 2)
+		row.add_child(info)
+
+		var nm := Label.new()
+		var pct := int(round(100.0 * float(price) / maxf(1.0, float(base))))
+		nm.text = "%s · %s (%d%%)" % [i18n.t("res_" + r), EconomyCore.fmt_money(price), pct]
+		if is_deal:
+			nm.text += " · " + i18n.t("lbl_deal")
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_style_label(nm, 13, INK_DARK)
+		info.add_child(nm)
+
+		var st := Label.new()
+		st.text = "%s %d · %s %d" % [i18n.t("lbl_need_q"), req, i18n.t("lbl_booked" if r == "equipment" else "lbl_stock"), have]
+		if short > 0:
+			st.text += " · %s %d" % [i18n.t("lbl_shortage"), short]
+		_style_label(st, 12, BAD_RED if short > 0 else (GOOD_GREEN if req > 0 else INK_MUTED))
+		info.add_child(st)
+
+		var bbuy := _make_button(i18n.t("btn_book_one" if r == "equipment" else "btn_buy_one"), PRIMARY_TEAL if (short > 0 or is_deal) else SURFACE_INSET, Color.WHITE if (short > 0 or is_deal) else INK_DARK, 44, 12)
+		bbuy.custom_minimum_size = Vector2(84, 44)
+		bbuy.pressed.connect(func():
+			var resd: Dictionary = core.book_equipment(1) if r == "equipment" else core.buy_material(r, 1)
+			_show_toast(i18n.pick(resd, "msg"))
+			core.save_game_file()
+			_refresh_hud()
+			_open_supply_sheet()
+		)
+		row.add_child(bbuy)
+
+	var bsec := _make_button(i18n.t("btn_secure_needs"), INK_DARK if _has_supply_shortage() else SURFACE_INSET, BG_CREAM if _has_supply_shortage() else INK_MUTED, 48, 14)
+	bsec.disabled = not _has_supply_shortage()
+	bsec.pressed.connect(func():
+		var rs := core.secure_quarter_needs()
+		_show_toast(i18n.pick(rs, "msg"))
+		core.save_game_file()
+		_refresh_hud()
+		_open_supply_sheet()
+	)
+	vb.add_child(bsec)
+
+	var hint := Label.new()
+	hint.text = i18n.t("supply_hint")
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_style_label(hint, 12, INK_MUTED)
+	vb.add_child(hint)
 
 
 func _open_era_sheet() -> void:
