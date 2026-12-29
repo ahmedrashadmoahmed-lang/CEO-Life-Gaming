@@ -83,28 +83,36 @@ func _run_captures() -> void:
 	game.core.actions_this_turn = 1
 	game.core.end_quarter()
 	game.core.market_deal_res = "finishing"
-	game.core.market_prices["finishing"] = 11600
-	game.core.market_prices["structure"] = 22800
-	game.core.company_cash = maxi(game.core.company_cash, 60000)
+	game.core.market_prices["finishing"] = 116000
+	game.core.market_prices["structure"] = 228000
+	game.core.company_cash = maxi(game.core.company_cash, 600000)
 	game.core.buy_material("finishing", 1)
 	game.world.setup(game.core)
 	game._refresh_hud()
 	game._open_supply_sheet()
 	await _save_shot("g2-supply-dilemma-ar-390x844.png")
 	# Dispatch tab shot: 2 sites (one close to IPC!), stock dispatched to prioritized site
-	var d_s2: Dictionary = game.core._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	var d_s2: Dictionary = game.core._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 1800000, "v_ref": 1800000, "bid_bond": 0})
 	d_s2["phase"] = "structure"
 	d_s2["tier"] = "medium"
 	d_s2["progress"] = 58
-	d_s2["direct_cost_remaining"] = 80000
-	d_s2["weekly_cost_base"] = 80000
+	d_s2["direct_cost_remaining"] = 800000
+	d_s2["weekly_cost_base"] = 800000
 	game.core.sites.append(d_s2)
-	game.core.company_cash = maxi(game.core.company_cash, 80000)
+	game.core.company_cash = maxi(game.core.company_cash, 800000)
 	game.core.buy_material("structure", 2)
 	game.core.dispatch_to_site("S2", 1)
 	game.supply_tab = "dispatch"
 	game._open_supply_sheet()
 	await _save_shot("g2-supply-dispatch-ar-390x844.png")
+	# Trade Credit tab shot: steel supplier approved (1.0M limit after 2.0M volume), paint supplier rejected (<2 orders)
+	game.core.suppliers["structure"]["cum_volume"] = 2000000
+	game.core.suppliers["structure"]["tx_count"] = 4
+	game.core.negotiate_supplier_credit("structure")
+	game.core.negotiate_supplier_credit("finishing")
+	game.supply_tab = "credit"
+	game._open_supply_sheet()
+	await _save_shot("g2-supply-credit-ar-390x844.png")
 	game.supply_tab = "buy"
 	game._hide_sheets()
 

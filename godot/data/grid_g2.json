@@ -8,18 +8,18 @@
   "ap_per_turn": 6,
   "start_age": 25,
   "start_reputation": 52,
-  "start_company_cash": 240000,
-  "start_personal_cash": 25000,
+  "start_company_cash": 2400000,
+  "start_personal_cash": 250000,
   "ceo_salary_by_era": [
-    4500,
-    6000,
-    8500
+    45000,
+    60000,
+    85000
   ],
-  "personal_living_base": 3000,
+  "personal_living_base": 30000,
   "marriage_age_threshold": 30,
-  "marriage_cash_threshold": 150000,
-  "marriage_cost": 60000,
-  "marriage_living_add": 600,
+  "marriage_cash_threshold": 1500000,
+  "marriage_cost": 600000,
+  "marriage_living_add": 6000,
   "holding_fee_rate_quarter": 0.02,
   "tier4_coords": [
     [
@@ -55,37 +55,37 @@
     "1": {
       "name_ar": "تأسيسية (صناعي)",
       "name_en": "Starter (Logistics)",
-      "base": 28000,
-      "min": 25000,
-      "max": 45000,
+      "base": 280000,
+      "min": 250000,
+      "max": 450000,
       "min_era": 1,
       "min_rep": 0
     },
     "2": {
       "name_ar": "متوسطة (تجاري فرعي)",
       "name_en": "Mid (Mixed)",
-      "base": 88000,
-      "min": 75000,
-      "max": 135000,
+      "base": 880000,
+      "min": 750000,
+      "max": 1350000,
       "min_era": 1,
       "min_rep": 0
     },
     "3": {
       "name_ar": "رئيسية (مناطق أعمال)",
       "name_en": "Prime (Business)",
-      "base": 245000,
-      "min": 220000,
-      "max": 320000,
+      "base": 2450000,
+      "min": 2200000,
+      "max": 3200000,
       "min_era": 1,
       "min_rep": 0
     },
     "4": {
       "name_ar": "واجهة فاخرة A+",
       "name_en": "Flagship A+ Waterfront",
-      "base": 510000,
-      "park_base": 420000,
-      "min": 450000,
-      "max": 650000,
+      "base": 5100000,
+      "park_base": 4200000,
+      "min": 4500000,
+      "max": 6500000,
       "min_era": 3,
       "min_rep": 72
     }
@@ -97,8 +97,8 @@
       "wallet": "company",
       "costs": [
         0,
-        55000,
-        140000
+        550000,
+        1400000
       ],
       "ap": [
         0,
@@ -111,9 +111,9 @@
         2
       ],
       "opex": [
-        4500,
-        7500,
-        12000
+        45000,
+        75000,
+        120000
       ],
       "max_sites": [
         1,
@@ -127,9 +127,9 @@
       "name_en": "Material Yard",
       "wallet": "company",
       "costs": [
-        32000,
-        55000,
-        95000
+        320000,
+        550000,
+        950000
       ],
       "ap": [
         1,
@@ -142,9 +142,9 @@
         1
       ],
       "opex": [
-        2000,
-        3200,
-        4800
+        20000,
+        32000,
+        48000
       ],
       "logistics_discount": [
         0.03,
@@ -163,9 +163,9 @@
       "name_en": "O&M Showroom Hub",
       "wallet": "company",
       "costs": [
-        48000,
-        75000,
-        130000
+        480000,
+        750000,
+        1300000
       ],
       "ap": [
         2,
@@ -183,9 +183,9 @@
         0
       ],
       "sla_quarterly_net": [
-        7500,
-        10500,
-        13500
+        75000,
+        105000,
+        135000
       ],
       "theory_id": "npv"
     },
@@ -194,9 +194,9 @@
       "name_en": "Sales Office",
       "wallet": "company",
       "costs": [
-        35000,
-        60000,
-        105000
+        350000,
+        600000,
+        1050000
       ],
       "ap": [
         1,
@@ -209,14 +209,14 @@
         1
       ],
       "opex": [
-        4500,
-        7000,
-        10500
+        45000,
+        70000,
+        105000
       ],
       "quick_orders_q": [
-        9000,
-        13500,
-        18000
+        90000,
+        135000,
+        180000
       ],
       "bid_bonus": [
         0.06,
@@ -231,8 +231,8 @@
       "wallet": "personal",
       "costs": [
         0,
-        50000,
-        120000
+        500000,
+        1200000
       ],
       "ap": [
         0,
@@ -245,9 +245,9 @@
         1
       ],
       "opex": [
-        3000,
-        4500,
-        6500
+        30000,
+        45000,
+        65000
       ],
       "burnout_recovery": [
         5,
@@ -269,7 +269,7 @@
       "sector": "security",
       "name_ar": "تجهيز كاميرات وأمن مول النيل",
       "name_en": "Nile Mall CCTV & Security",
-      "v_ref": 120000,
+      "v_ref": 1200000,
       "duration_q": 2,
       "ipc_count": 2,
       "mob_ratio": 0.1,
@@ -288,7 +288,7 @@
       "sector": "fire",
       "name_ar": "شبكة إنذار مبكر — مجمع سكني",
       "name_en": "Residential Fire-Alarm Network",
-      "v_ref": 180000,
+      "v_ref": 1800000,
       "duration_q": 2,
       "ipc_count": 2,
       "mob_ratio": 0.1,
@@ -307,13 +307,13 @@
       "sector": "elv",
       "name_ar": "الخط الأزرق — المرحلة 1",
       "name_en": "Blue Line — Phase 1",
-      "v_ref": 300000,
+      "v_ref": 3000000,
       "duration_q": 3,
       "ipc_count": 3,
       "mob_ratio": 0.1167,
       "bid_bond_rate": 0.015,
       "lg_rate": 0.08,
-      "bid_prep_cost": 1000
+      "bid_prep_cost": 10000
     },
     {
       "id": "S3",
@@ -326,13 +326,13 @@
       "sector": "control",
       "name_ar": "محطة تحكم ومراقبة — مدينة الأعمال",
       "name_en": "Business City Control Hub",
-      "v_ref": 450000,
+      "v_ref": 4500000,
       "duration_q": 4,
       "ipc_count": 4,
       "mob_ratio": 0.1,
       "bid_bond_rate": 0.015,
       "lg_rate": 0.08,
-      "bid_prep_cost": 1000
+      "bid_prep_cost": 10000
     },
     {
       "id": "S4",
@@ -345,13 +345,13 @@
       "sector": "healthcare_smart",
       "name_ar": "مجمع طبي وإداري ذكي — التجمع",
       "name_en": "Smart Medical & Admin Complex",
-      "v_ref": 750000,
+      "v_ref": 7500000,
       "duration_q": 5,
       "ipc_count": 4,
       "mob_ratio": 0.1,
       "bid_bond_rate": 0.02,
       "lg_rate": 0.08,
-      "bid_prep_cost": 2500
+      "bid_prep_cost": 25000
     },
     {
       "id": "S5",
@@ -364,13 +364,13 @@
       "sector": "datacenter",
       "name_ar": "مركز بيانات وبنية تحتية ELV",
       "name_en": "Data Center & Smart ELV Grid",
-      "v_ref": 1080000,
+      "v_ref": 10800000,
       "duration_q": 6,
       "ipc_count": 5,
       "mob_ratio": 0.1,
       "bid_bond_rate": 0.02,
       "lg_rate": 0.08,
-      "bid_prep_cost": 2500
+      "bid_prep_cost": 25000
     }
   ],
   "bid_strategies": {
@@ -412,8 +412,8 @@
       "req_hq_lv": 2,
       "req_sites": 1,
       "req_rep": 60,
-      "req_equity": 300000,
-      "req_cash": 80000
+      "req_equity": 3000000,
+      "req_cash": 800000
     },
     "3": {
       "name_ar": "المجموعة",
@@ -422,7 +422,7 @@
       "req_hq_lv": 3,
       "req_sites": 4,
       "req_rep": 72,
-      "req_equity": 850000,
+      "req_equity": 8500000,
       "req_max_burnout_turns": 1,
       "req_gov_viol": 0
     }
@@ -438,9 +438,9 @@
       "finishing"
     ],
     "base_price": {
-      "equipment": 16000,
-      "structure": 20000,
-      "finishing": 15000
+      "equipment": 160000,
+      "structure": 200000,
+      "finishing": 150000
     },
     "units_per_tier": {
       "small": 1,

@@ -67,31 +67,31 @@ const gridG2 = {
   ap_per_turn: 6,
   start_age: 25,
   start_reputation: 52,
-  start_company_cash: 240000,
-  start_personal_cash: 25000,
-  ceo_salary_by_era: [4500, 6000, 8500],
-  personal_living_base: 3000,
+  start_company_cash: 2400000,
+  start_personal_cash: 250000,
+  ceo_salary_by_era: [45000, 60000, 85000],
+  personal_living_base: 30000,
   marriage_age_threshold: 30,
-  marriage_cash_threshold: 150000,
-  marriage_cost: 60000,
-  marriage_living_add: 600,
+  marriage_cash_threshold: 1500000,
+  marriage_cost: 600000,
+  marriage_living_add: 6000,
   holding_fee_rate_quarter: 0.02,
   tier4_coords: tier4Coords,
   land_tiers: {
-    '1': { name_ar: 'تأسيسية (صناعي)', name_en: 'Starter (Logistics)', base: 28000, min: 25000, max: 45000, min_era: 1, min_rep: 0 },
-    '2': { name_ar: 'متوسطة (تجاري فرعي)', name_en: 'Mid (Mixed)', base: 88000, min: 75000, max: 135000, min_era: 1, min_rep: 0 },
-    '3': { name_ar: 'رئيسية (مناطق أعمال)', name_en: 'Prime (Business)', base: 245000, min: 220000, max: 320000, min_era: 1, min_rep: 0 },
-    '4': { name_ar: 'واجهة فاخرة A+', name_en: 'Flagship A+ Waterfront', base: 510000, park_base: 420000, min: 450000, max: 650000, min_era: 3, min_rep: 72 }
+    '1': { name_ar: 'تأسيسية (صناعي)', name_en: 'Starter (Logistics)', base: 280000, min: 250000, max: 450000, min_era: 1, min_rep: 0 },
+    '2': { name_ar: 'متوسطة (تجاري فرعي)', name_en: 'Mid (Mixed)', base: 880000, min: 750000, max: 1350000, min_era: 1, min_rep: 0 },
+    '3': { name_ar: 'رئيسية (مناطق أعمال)', name_en: 'Prime (Business)', base: 2450000, min: 2200000, max: 3200000, min_era: 1, min_rep: 0 },
+    '4': { name_ar: 'واجهة فاخرة A+', name_en: 'Flagship A+ Waterfront', base: 5100000, park_base: 4200000, min: 4500000, max: 6500000, min_era: 3, min_rep: 72 }
   },
   buildings: {
     hq: {
       name_ar: 'المقر الرئيسي',
       name_en: 'Headquarters',
       wallet: 'company',
-      costs: [0, 55000, 140000],
+      costs: [0, 550000, 1400000],
       ap: [0, 2, 3],
       build_turns: [0, 1, 2],
-      opex: [4500, 7500, 12000],
+      opex: [45000, 75000, 120000],
       max_sites: [1, 2, 3],
       theory_id: 'delegation'
     },
@@ -99,10 +99,10 @@ const gridG2 = {
       name_ar: 'مخزن خامات',
       name_en: 'Material Yard',
       wallet: 'company',
-      costs: [32000, 55000, 95000],
+      costs: [320000, 550000, 950000],
       ap: [1, 1, 2],
       build_turns: [1, 1, 1],
-      opex: [2000, 3200, 4800],
+      opex: [20000, 32000, 48000],
       logistics_discount: [0.03, 0.05, 0.07],
       range: [3, 3, 4],
       theory_id: 'jit'
@@ -111,22 +111,22 @@ const gridG2 = {
       name_ar: 'معرض أنظمة وصيانة',
       name_en: 'O&M Showroom Hub',
       wallet: 'company',
-      costs: [48000, 75000, 130000],
+      costs: [480000, 750000, 1300000],
       ap: [2, 2, 2],
       build_turns: [1, 1, 2],
       opex: [0, 0, 0], // sla_quarterly_net is already net after OpEx
-      sla_quarterly_net: [7500, 10500, 13500],
+      sla_quarterly_net: [75000, 105000, 135000],
       theory_id: 'npv'
     },
     sales_office: {
       name_ar: 'مكتب مبيعات',
       name_en: 'Sales Office',
       wallet: 'company',
-      costs: [35000, 60000, 105000],
+      costs: [350000, 600000, 1050000],
       ap: [1, 1, 2],
       build_turns: [1, 1, 1],
-      opex: [4500, 7000, 10500],
-      quick_orders_q: [9000, 13500, 18000],
+      opex: [45000, 70000, 105000],
+      quick_orders_q: [90000, 135000, 180000],
       bid_bonus: [0.06, 0.10, 0.14],
       theory_id: '4ps'
     },
@@ -134,22 +134,22 @@ const gridG2 = {
       name_ar: 'شقة المؤسس',
       name_en: 'Founder Residence',
       wallet: 'personal',
-      costs: [0, 50000, 120000],
+      costs: [0, 500000, 1200000],
       ap: [0, 1, 2],
       build_turns: [0, 1, 1],
-      opex: [3000, 4500, 6500],
+      opex: [30000, 45000, 65000],
       burnout_recovery: [5, 9, 13],
       theory_id: 'burnout'
     }
   },
-  // 6 multi-project contracts (strictly monotonic profit/quarter: 11.4K -> 17.1K -> 19.0K -> 21.4K -> 28.5K -> 34.2K)
+  // 6 multi-project contracts (realistic 10x scale: 1.2M -> 10.8M)
   tenders: [
     {
       id: 'S1', x: 6, y: 2, tier: 'small', min_era: 1, min_rep: 0, is_private: true,
       sector: 'security',
       name_ar: 'تجهيز كاميرات وأمن مول النيل',
       name_en: 'Nile Mall CCTV & Security',
-      v_ref: 120000, duration_q: 2, ipc_count: 2, mob_ratio: 0.10,
+      v_ref: 1200000, duration_q: 2, ipc_count: 2, mob_ratio: 0.10,
       bid_bond_rate: 0.015, lg_rate: 0.08, bid_prep_cost: 0
     },
     {
@@ -157,7 +157,7 @@ const gridG2 = {
       sector: 'fire',
       name_ar: 'شبكة إنذار مبكر — مجمع سكني',
       name_en: 'Residential Fire-Alarm Network',
-      v_ref: 180000, duration_q: 2, ipc_count: 2, mob_ratio: 0.10,
+      v_ref: 1800000, duration_q: 2, ipc_count: 2, mob_ratio: 0.10,
       bid_bond_rate: 0.015, lg_rate: 0.08, bid_prep_cost: 0
     },
     {
@@ -165,32 +165,32 @@ const gridG2 = {
       sector: 'elv',
       name_ar: 'الخط الأزرق — المرحلة 1',
       name_en: 'Blue Line — Phase 1',
-      v_ref: 300000, duration_q: 3, ipc_count: 3, mob_ratio: 0.1167,
-      bid_bond_rate: 0.015, lg_rate: 0.08, bid_prep_cost: 1000
+      v_ref: 3000000, duration_q: 3, ipc_count: 3, mob_ratio: 0.1167,
+      bid_bond_rate: 0.015, lg_rate: 0.08, bid_prep_cost: 10000
     },
     {
       id: 'S3', x: 8, y: 4, tier: 'medium', min_era: 2, min_rep: 56, is_private: true,
       sector: 'control',
       name_ar: 'محطة تحكم ومراقبة — مدينة الأعمال',
       name_en: 'Business City Control Hub',
-      v_ref: 450000, duration_q: 4, ipc_count: 4, mob_ratio: 0.10,
-      bid_bond_rate: 0.015, lg_rate: 0.08, bid_prep_cost: 1000
+      v_ref: 4500000, duration_q: 4, ipc_count: 4, mob_ratio: 0.10,
+      bid_bond_rate: 0.015, lg_rate: 0.08, bid_prep_cost: 10000
     },
     {
       id: 'S4', x: 6, y: 10, tier: 'mega', min_era: 3, min_rep: 68, is_private: false,
       sector: 'healthcare_smart',
       name_ar: 'مجمع طبي وإداري ذكي — التجمع',
       name_en: 'Smart Medical & Admin Complex',
-      v_ref: 750000, duration_q: 5, ipc_count: 4, mob_ratio: 0.10,
-      bid_bond_rate: 0.02, lg_rate: 0.08, bid_prep_cost: 2500
+      v_ref: 7500000, duration_q: 5, ipc_count: 4, mob_ratio: 0.10,
+      bid_bond_rate: 0.02, lg_rate: 0.08, bid_prep_cost: 25000
     },
     {
       id: 'S5', x: 10, y: 6, tier: 'mega', min_era: 3, min_rep: 70, is_private: false,
       sector: 'datacenter',
       name_ar: 'مركز بيانات وبنية تحتية ELV',
       name_en: 'Data Center & Smart ELV Grid',
-      v_ref: 1080000, duration_q: 6, ipc_count: 5, mob_ratio: 0.10,
-      bid_bond_rate: 0.02, lg_rate: 0.08, bid_prep_cost: 2500
+      v_ref: 10800000, duration_q: 6, ipc_count: 5, mob_ratio: 0.10,
+      bid_bond_rate: 0.02, lg_rate: 0.08, bid_prep_cost: 25000
     }
   ],
   bid_strategies: {
@@ -202,11 +202,11 @@ const gridG2 = {
     '1': { name_ar: 'التأسيس', name_en: 'Startup', max_sites: 1 },
     '2': {
       name_ar: 'التوسع', name_en: 'Growth', max_sites: 2,
-      req_hq_lv: 2, req_sites: 1, req_rep: 60, req_equity: 300000, req_cash: 80000
+      req_hq_lv: 2, req_sites: 1, req_rep: 60, req_equity: 3000000, req_cash: 800000
     },
     '3': {
       name_ar: 'المجموعة', name_en: 'Empire', max_sites: 3,
-      req_hq_lv: 3, req_sites: 4, req_rep: 72, req_equity: 850000, req_max_burnout_turns: 1, req_gov_viol: 0
+      req_hq_lv: 3, req_sites: 4, req_rep: 72, req_equity: 8500000, req_max_burnout_turns: 1, req_gov_viol: 0
     }
   },
   // G2.1 Phased procurement: equipment hire (excavation) -> structure (rebar/cement/sand) -> finishing (paints/fit-out)
@@ -214,7 +214,7 @@ const gridG2 = {
   procurement: {
     resources: ['equipment', 'structure', 'finishing'],
     stored: ['structure', 'finishing'],
-    base_price: { equipment: 16000, structure: 20000, finishing: 15000 },
+    base_price: { equipment: 160000, structure: 200000, finishing: 150000 },
     units_per_tier: { small: 1, medium: 2, mega: 3 },
     site_laydown: 2,
     warehouse_capacity: [6, 12, 20],
@@ -382,8 +382,8 @@ const strings = {
   app_title: { ar: 'إمبراطورية CEO', en: 'CEO Empire' },
   start_badge: { ar: '2000–2026+ · شبكة SimCity + عصور Age of Empires', en: '2000–2026+ · SimCity Grid + Eras' },
   start_sub: {
-    ar: 'ابدأ في يناير 2000 وعمرك 25 سنة برأس مال حر. اشترِ أراضٍ من 25K إلى 650K، قدّم على عدة مناقصات، عبر أزمة 2008 وكورونا 2020، وابنِ إمبراطوريتك حتى 2026+!',
-    en: 'Start in Jan 2000 at age 25 with free capital. Buy plots from 25K to 650K, bid on multiple tenders, survive 2008 & COVID-19 (2020), and build your empire to 2026+!'
+    ar: 'ابدأ في يناير 2000 وعمرك 25 سنة برأس مال حر. اشترِ أراضٍ من 250K إلى 6.5M، قدّم على عدة مناقصات، عبر أزمة 2008 وكورونا 2020، وابنِ إمبراطوريتك حتى 2026+!',
+    en: 'Start in Jan 2000 at age 25 with free capital. Buy plots from 250K to 6.5M, bid on multiple tenders, survive 2008 & COVID-19 (2020), and build your empire to 2026+!'
   },
   btn_start: { ar: 'ابدأ الإمبراطورية', en: 'Start Empire' },
   btn_resume: { ar: 'استكمال الجولة المحفوظة', en: 'Resume Saved Game' },
@@ -452,10 +452,10 @@ const strings = {
   legend_high: { ar: 'فوق 100%', en: '>100% Later' },
   marriage_title: { ar: 'قرار حياة شخصية: الزواج وتكوين أسرة', en: 'Personal Milestone: Marriage' },
   marriage_desc: {
-    ar: 'وصلت لمرحلة استقرار. يمكنك الزواج الآن (60K من رصيدك الشخصي، −15 احتراق، +3 تعافٍ ربعي، +600 معيشة) أو التأجيل بلا عقوبة.',
-    en: 'You reached personal stability. Marry now (60K personal, -15 burnout, +3 recovery/Q, +600 living) or defer with no penalty.'
+    ar: 'وصلت لمرحلة استقرار. يمكنك الزواج الآن (600K من رصيدك الشخصي، −15 احتراق، +3 تعافٍ ربعي، +6K معيشة) أو التأجيل بلا عقوبة.',
+    en: 'You reached personal stability. Marry now (600K personal, -15 burnout, +3 recovery/Q, +6K living) or defer with no penalty.'
   },
-  btn_marry: { ar: 'تزوّج الآن (60K شخصي)', en: 'Marry Now (60K Personal)' },
+  btn_marry: { ar: 'تزوّج الآن (600K شخصي)', en: 'Marry Now (600K Personal)' },
   btn_defer: { ar: 'تأجيل الآن', en: 'Defer' },
   end_title_completed: { ar: 'ملحمة 2000–2026 مكتملة!', en: '2000–2026 Saga Complete!' },
   end_title_bankruptcy: { ar: 'إفلاس مالي — نهاية الجولة', en: 'Bankruptcy — Run Over' },
@@ -474,8 +474,8 @@ const strings = {
   sec_local: { ar: 'في سوق المقاولات', en: 'In Contracting' },
   wallet_corp: { ar: 'تمويل الشركة', en: 'Company Wallet' },
   wallet_pers: { ar: 'تمويل شخصي', en: 'Personal Wallet' },
-  lbl_inject: { ar: 'ضخ من جيبك للشركة (20K)', en: 'Owner Equity Inject (20K)' },
-  lbl_dividend: { ar: 'توزيع أرباح قانوني (15K)', en: 'Legal Dividend (15K)' },
+  lbl_inject: { ar: 'ضخ من جيبك للشركة (200K)', en: 'Owner Equity Inject (200K)' },
+  lbl_dividend: { ar: 'توزيع أرباح قانوني (150K)', en: 'Legal Dividend (150K)' },
   lbl_energy: { ar: 'الطاقة', en: 'Energy' },
   lbl_burnout: { ar: 'الاحتراق', en: 'Burnout' },
   lbl_rep: { ar: 'السمعة', en: 'Reputation' },
@@ -516,8 +516,8 @@ const strings = {
   lbl_news: { ar: 'أخبار السوق', en: 'Market News' },
   lbl_auto_paused: { ar: 'إيقاف تلقائي لقرار مهم', en: 'Auto-paused for decision' },
   treasury_title: { ar: 'الخزينة والأصول والسيولة', en: 'Treasury, Assets & Cash' },
-  btn_inject_10k: { ar: 'ضخ 10K من جيبك للشركة', en: 'Inject 10K Personal -> Corp' },
-  btn_inject_20k: { ar: 'ضخ 20K من جيبك للشركة', en: 'Inject 20K Personal -> Corp' },
+  btn_inject_10k: { ar: 'ضخ 100K من جيبك للشركة', en: 'Inject 100K Personal -> Corp' },
+  btn_inject_20k: { ar: 'ضخ 200K من جيبك للشركة', en: 'Inject 200K Personal -> Corp' },
   btn_sell_prop: { ar: 'بيع العقار والأرض (70%)', en: 'Sell Property & Plot (70%)' },
   lbl_sellable_assets: { ar: 'أراضٍ وعقارات قابلة للبيع', en: 'Sellable Plots & Properties' },
   lbl_no_sellable: { ar: 'لا تملك أراضي أو عقارات إضافية للبيع (المقر والشقة غير قابلين للبيع).', en: 'No extra plots or properties to sell (HQ & Home are protected).' },
@@ -526,9 +526,9 @@ const strings = {
   bank_title: { ar: 'تمويل البنك (سعر فائدة متغير)', en: 'Bank Financing (Variable Rate)' },
   btn_tenor_bridge: { ar: 'جسر مشروع', en: 'Project Bridge' },
   btn_tenor_growth: { ar: 'تمويل توسّع 6Q', en: 'Growth 6Q' },
-  btn_loan_50k: { ar: 'قرض 50K', en: 'Loan 50K' },
-  btn_loan_100k: { ar: 'قرض 100K', en: 'Loan 100K' },
-  btn_loan_200k: { ar: 'قرض 200K', en: 'Loan 200K' },
+  btn_loan_50k: { ar: 'قرض 500K', en: 'Loan 500K' },
+  btn_loan_100k: { ar: 'قرض 1M', en: 'Loan 1M' },
+  btn_loan_200k: { ar: 'قرض 2M', en: 'Loan 2M' },
   btn_repay_loan: { ar: 'سداد مبكر للقرض', en: 'Repay Loan Early' },
   lbl_debt: { ar: 'ديون البنك', en: 'Bank Debt' },
   lbl_credit_avail: { ar: 'ائتمان متاح', en: 'Credit Avail' },
@@ -536,7 +536,7 @@ const strings = {
   lbl_direct_site: { ar: 'توصيل مباشر للموقع (+6%)', en: 'Direct-to-Site (+6%)' },
   btn_need_cash_help: { ar: 'نقص كاش؟ اضخ أو اقترض', en: 'Need Cash? Inject / Bank' },
   btn_expand_yard: { ar: 'توسيع المخزن', en: 'Build/Upgrade Yard' },
-  btn_inject_5k: { ar: 'ضخ 5K', en: 'Inject 5K' },
+  btn_inject_5k: { ar: 'ضخ 50K', en: 'Inject 50K' },
   btn_inject_all: { ar: 'ضخ الكل', en: 'Inject All' },
   tab_supply_buy: { ar: 'شراء وبيع المخزن', en: 'Buy & Sell Yard' },
   tab_supply_dispatch: { ar: 'توزيع على المشاريع', en: 'Dispatch to Sites' },
@@ -546,7 +546,18 @@ const strings = {
   lbl_next_ipc: { ar: 'مستخلص قادم', en: 'Next IPC' },
   lbl_ready_site: { ar: 'جاهز للتنفيذ', en: 'Ready' },
   btn_open_dispatch: { ar: 'توزيع خامات للموقع', en: 'Dispatch Stock' },
-  lbl_no_sites_dispatch: { ar: 'لا توجد مشاريع نشطة لتوزيع المخزون عليها — قدّم على مناقصة أولًا.', en: 'No active sites to dispatch stock to — bid on a tender first.' }
+  lbl_no_sites_dispatch: { ar: 'لا توجد مشاريع نشطة لتوزيع المخزون عليها — قدّم على مناقصة أولًا.', en: 'No active sites to dispatch stock to — bid on a tender first.' },
+  tab_supply_credit: { ar: 'تفاوض الآجل', en: 'Trade Credit' },
+  btn_negotiate_credit: { ar: 'تفاوض على الآجل', en: 'Negotiate Credit' },
+  btn_buy_credit: { ar: 'شراء بالآجل (+1)', en: 'Buy on Credit (+1)' },
+  btn_pay_supplier: { ar: 'سداد آجل المورد', en: 'Pay Supplier' },
+  lbl_sup_volume: { ar: 'حجم التعامل', en: 'Volume' },
+  lbl_sup_limit: { ar: 'حد الآجل', en: 'Credit Limit' },
+  lbl_sup_used: { ar: 'مستخدم', en: 'Used' },
+  lbl_sup_avail: { ar: 'متاح', en: 'Avail' },
+  btn_quick_job: { ar: 'شغلانة مباشرة (تغطية مصاريف · 1 AP)', en: 'Quick Direct Job (OpEx Cover · 1 AP)' },
+  btn_backup_bid_on: { ar: 'عطاء احتياطي: مفعل (يُلغى لو فزت بالأول)', en: 'Backup Bid: ON (auto-cancel if primary wins)' },
+  btn_backup_bid_off: { ar: 'عطاء احتياطي: إيقاف (اضغط للتفعيل)', en: 'Backup Bid: OFF (tap for backup)' }
 };
 
 fs.writeFileSync(path.join(GODOT_DATA, 'strings_i18n.json'), JSON.stringify(strings, null, 2), 'utf8');

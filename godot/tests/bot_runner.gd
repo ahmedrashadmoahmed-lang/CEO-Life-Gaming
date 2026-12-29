@@ -57,19 +57,19 @@ func _run_unit_checks(errors: Array[String]) -> void:
 			tier4_cnt += 1
 	if tier4_cnt != 7:
 		errors.append("Expected 7 Tier-4 coords, got " + str(tier4_cnt))
-	if c.company_cash != 240000 or c.personal_cash != 25000 or c.get_year() != 2000 or c.get_quarter() != 1:
+	if c.company_cash != 2400000 or c.personal_cash != 250000 or c.get_year() != 2000 or c.get_quarter() != 1:
 		errors.append("Opening state mismatch: cash=" + str(c.company_cash) + " y=" + str(c.get_year()))
 
 	# 2. Exact accrual & cashflow identities across ALL 6 contracts x 3 bid strategies
 	for td in c.config.get("tenders", []):
 		for bt in ["competitive", "balanced", "premium"]:
 			var strat: Dictionary = c.config["bid_strategies"][bt]
-			var v_bid := int(round(float(td["v_ref"]) * float(strat["mult"]) / 100.0)) * 100
+			var v_bid := int(round(float(td["v_ref"]) * float(strat["mult"]) / 1000.0)) * 1000
 			var tc = EconomyCoreScript.new()
 			tc.new_game(123)
 			tc.era = 3
 			tc.reputation = 80
-			tc.company_cash = 500000
+			tc.company_cash = 5000000
 			var bid := {"id": str(td["id"]), "bid_tier": bt, "v_bid": v_bid, "v_ref": int(td["v_ref"]), "bid_bond": 0}
 			var s: Dictionary = tc._create_site_from_award(bid)
 			var c_tot := int(s["direct_cost_total"])
@@ -89,10 +89,10 @@ func _run_unit_checks(errors: Array[String]) -> void:
 			if re_gain != expected_profit:
 				errors.append("Accrual RE identity FAILED for " + str(td["id"]) + "/" + bt + ": got " + str(re_gain) + " expected " + str(expected_profit))
 
-	# 3. Age I break-even positive on S1 (120K, 2Q, balanced)
-	var s1_gp := 120000 - int(round(120000 * 0.81))
-	if s1_gp / 2 <= 9000:
-		errors.append("Age I S1 not profitable above 9K/Q fixed overhead: " + str(s1_gp / 2))
+	# 3. Age I break-even positive on S1 (1.2M, 2Q, balanced)
+	var s1_gp := 1200000 - int(round(1200000 * 0.81))
+	if s1_gp / 2 <= 90000:
+		errors.append("Age I S1 not profitable above 90K/Q fixed overhead: " + str(s1_gp / 2))
 
 	# 4. sell_unbuilt_land() resets purchase_price & posts net capital loss to retained_earnings
 	var cl = EconomyCoreScript.new()
@@ -113,8 +113,8 @@ func _run_unit_checks(errors: Array[String]) -> void:
 	# 5. pay_dividend() records governance_violation BEFORE cash check even with low cash
 	var cd = EconomyCoreScript.new()
 	cd.new_game(666)
-	cd.company_cash = 100000 # below 150K
-	var d_res: Dictionary = cd.pay_dividend(10000)
+	cd.company_cash = 1000000 # below 1.5M
+	var d_res: Dictionary = cd.pay_dividend(100000)
 	if bool(d_res["ok"]) or cd.governance_violations != 1:
 		errors.append("Dividend guard failed to log governance_violation before cash mask!")
 
@@ -144,10 +144,10 @@ func _run_unit_checks(errors: Array[String]) -> void:
 	if c.shocks_schedule.size() != 8:
 		errors.append("Expected 8 shocks scheduled, got " + str(c.shocks_schedule.size()))
 
-	# 9. G1 -> G2 migration + XSS sanitization
+	# 9. G1 -> G2 (10x scale) migration + XSS sanitization
 	var g1_mock := {"save_format": "godot4_g1_simcity", "seed": 99, "company_cash": 190000, "personal_cash": 30000, "reputation": 60, "tiles": []}
 	var cm = EconomyCoreScript.new()
-	if not cm.load_from_dict(g1_mock) or cm.company_cash != 190000 or cm.max_turns != 108:
+	if not cm.load_from_dict(g1_mock) or cm.company_cash != 1900000 or cm.max_turns != 108:
 		errors.append("G1->G2 migration failed")
 	cm.post_ledger_entry("company", "xss", 0, "<script>alert(1)</script>ok", "<b>bad</b>ok", 0, 0, false)
 	if str(cm.ledger[0]["note_ar"]).find("<") >= 0 or str(cm.ledger[0]["note_en"]).find("<") >= 0:
@@ -250,9 +250,9 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	var oc = EconomyCoreScript.new()
 	oc.new_game(42)
 	oc.era = 2
-	oc.company_cash = 300000
-	oc.sites.append(oc._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 120000, "v_ref": 120000, "bid_bond": 0}))
-	oc.sites.append(oc._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0}))
+	oc.company_cash = 3000000
+	oc.sites.append(oc._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 1200000, "v_ref": 1200000, "bid_bond": 0}))
+	oc.sites.append(oc._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 1800000, "v_ref": 1800000, "bid_bond": 0}))
 	oc.secure_quarter_needs()
 	var non_mat_sum := 0
 	for st in oc.sites:
@@ -262,7 +262,7 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	for st in oc.sites:
 		full_plan_sum += mini(int(st["direct_cost_remaining"]), int(st["weekly_cost_base"]))
 	# Set cash safely above non_mat + opex + salary, yet BELOW full_plan_sum (which includes already-paid stock!)
-	oc.company_cash = maxi(non_mat_sum + 18000, full_plan_sum - 10000)
+	oc.company_cash = maxi(non_mat_sum + 180000, full_plan_sum - 100000)
 	oc.actions_this_turn = 1
 	oc.end_quarter()
 	if oc.overtrading_active:
@@ -273,15 +273,15 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	gc.new_game(42)
 	var s0_def: Dictionary = gc._get_tender_def("S0")
 	var v_g5: int = gc.get_effective_tender_value(s0_def)
-	if int(gc.get_contractor_grade()["grade"]) != 5 or v_g5 != 300000:
+	if int(gc.get_contractor_grade()["grade"]) != 5 or v_g5 != 3000000:
 		errors.append("M1_A failed at Grade 5: " + str(gc.get_contractor_grade()) + " v=" + str(v_g5))
 	gc.stats["sites_completed"] = 2
-	gc.company_cash = 350000
+	gc.company_cash = 3500000
 	var v_g4: int = gc.get_effective_tender_value(s0_def)
 	if int(gc.get_contractor_grade()["grade"]) != 4 or v_g4 <= v_g5:
 		errors.append("M1_A failed at Grade 4: v_g4=" + str(v_g4))
 	gc.stats["sites_completed"] = 16
-	gc.company_cash = 3200000
+	gc.company_cash = 32000000
 	gc.reputation = 75
 	var v_g1: int = gc.get_effective_tender_value(s0_def)
 	if int(gc.get_contractor_grade()["grade"]) != 1 or v_g1 <= v_g4:
@@ -295,11 +295,11 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	fc.stats["lands_bought"] = 1
 	if str(fc.get_current_objective()["action"]) != "build":
 		errors.append("M1_B failed: step 2 objective should be build")
-	fc.company_cash = 1000
+	fc.company_cash = 10000
 	var av_low: Array = fc.get_available_tenders()
 	if str(av_low[0]["fit"]) != "high":
 		errors.append("M1_B failed: low cash should yield fit=high, got " + str(av_low[0]["fit"]))
-	fc.company_cash = 240000
+	fc.company_cash = 2400000
 	var av_hi: Array = fc.get_available_tenders()
 	if str(av_hi[0]["fit"]) != "good":
 		errors.append("M1_B failed: high cash should yield fit=good, got " + str(av_hi[0]["fit"]))
@@ -323,8 +323,8 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	var bk = EconomyCoreScript.new()
 	bk.new_game(77)
 	var eq_b0: int = bk.compute_net_equity()
-	var lr: Dictionary = bk.take_bank_loan(50000, 3)
-	if not bool(lr["ok"]) or bk.get_total_bank_debt() != 50000 or bk.compute_net_equity() != eq_b0:
+	var lr: Dictionary = bk.take_bank_loan(500000, 3)
+	if not bool(lr["ok"]) or bk.get_total_bank_debt() != 500000 or bk.compute_net_equity() != eq_b0:
 		errors.append("M1_D failed on draw: " + str(lr))
 	var rr: Dictionary = bk.repay_bank_loan()
 	if not bool(rr["ok"]) or bk.get_total_bank_debt() != 0 or bk.compute_net_equity() != eq_b0:
@@ -341,11 +341,11 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	if not bool(sr["ok"]) or int(sm.inventory["finishing"]["qty"]) != 1 or sm.company_cash <= cash_s0 or (sm.compute_net_equity() - eq_s0) != (sm.retained_earnings - re_s0):
 		errors.append("M1_E failed sell_material IAS 2 identity: " + str(sr))
 	sm.buy_material("finishing", 1) # back to full 2/2
-	var ds := sm._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	var ds := sm._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 1800000, "v_ref": 1800000, "bid_bond": 0})
 	ds["phase"] = "structure"
 	ds["tier"] = "medium"
-	ds["direct_cost_remaining"] = 80000
-	ds["weekly_cost_base"] = 80000
+	ds["direct_cost_remaining"] = 800000
+	ds["weekly_cost_base"] = 800000
 	sm.sites.append(ds)
 	# Speculative finishing buy should still be blocked (no active finishing need)
 	if bool(sm.buy_material("finishing", 1, true)["ok"]):
@@ -361,19 +361,19 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	var dp = EconomyCoreScript.new()
 	dp.new_game(202)
 	dp.era = 2
-	dp.company_cash = 350000
-	var a1: Dictionary = dp._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	dp.company_cash = 3500000
+	var a1: Dictionary = dp._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 1800000, "v_ref": 1800000, "bid_bond": 0})
 	a1["phase"] = "structure"
 	a1["tier"] = "medium"
 	a1["progress"] = 10
-	a1["direct_cost_remaining"] = 80000
-	a1["weekly_cost_base"] = 80000
-	var a2: Dictionary = dp._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	a1["direct_cost_remaining"] = 800000
+	a1["weekly_cost_base"] = 800000
+	var a2: Dictionary = dp._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 1800000, "v_ref": 1800000, "bid_bond": 0})
 	a2["phase"] = "structure"
 	a2["tier"] = "medium"
 	a2["progress"] = 55
-	a2["direct_cost_remaining"] = 80000
-	a2["weekly_cost_base"] = 80000
+	a2["direct_cost_remaining"] = 800000
+	a2["weekly_cost_base"] = 800000
 	dp.sites = [a1, a2]
 	dp.buy_material("structure", 2)
 	var eq_f0: int = dp.compute_net_equity()
@@ -384,12 +384,48 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	var spot_f0: int = int(dp.stats["spot_units"])
 	dp.end_quarter()
 	# S1 (index 0, unallocated) must have suffered spot buy & slowdown; S2 (index 1, dispatched) progressed cleanly!
-	var s1_after: Dictionary = dp.sites[0] if not dp.sites.is_empty() else {}
-	var s2_after: Dictionary = dp.sites[1] if dp.sites.size() > 1 else {}
+	var s1_after: Dictionary = {}
+	var s2_after: Dictionary = {}
+	for sx in dp.sites:
+		if str(sx["id"]) == "S1": s1_after = sx
+		elif str(sx["id"]) == "S2": s2_after = sx
 	var p1_gain := int(s1_after.get("progress", 0)) - 10
 	var p2_gain := (100 if s2_after.is_empty() else int(s2_after.get("progress", 0))) - 55
 	if int(dp.stats["spot_units"]) - spot_f0 <= 0 or p2_gain <= p1_gain:
 		errors.append("M1_F failed priority execution: spot_d=%d p1_gain=%d p2_gain=%d" % [int(dp.stats["spot_units"]) - spot_f0, p1_gain, p2_gain])
+
+	# M1_G. Supplier Trade Credit (reject -> 2M vol = 1M credit!), buy/pay equity neutrality, Backup Bid & Quick Job
+	var tc_sup = EconomyCoreScript.new()
+	tc_sup.new_game(303)
+	var r_rej: Dictionary = tc_sup.negotiate_supplier_credit("structure")
+	if bool(r_rej["ok"]) or str(r_rej.get("reason", "")) != "low_tx":
+		errors.append("M1_G failed: expected low_tx rejection first")
+	tc_sup.suppliers["structure"]["tx_count"] = 4
+	tc_sup.suppliers["structure"]["cum_volume"] = 2000000
+	var r_ok: Dictionary = tc_sup.negotiate_supplier_credit("structure")
+	if not bool(r_ok["ok"]) or int(tc_sup.suppliers["structure"]["credit_limit"]) != 1000000:
+		errors.append("M1_G failed: 2M volume should unlock 1M credit limit, got " + str(r_ok))
+	var eq_g0: int = tc_sup.compute_net_equity()
+	var rb_c: Dictionary = tc_sup.buy_on_credit("structure", 1)
+	if not bool(rb_c["ok"]) or tc_sup.compute_net_equity() != eq_g0:
+		errors.append("M1_G failed: buy_on_credit should be equity-neutral: " + str(rb_c))
+	var rp_c: Dictionary = tc_sup.pay_supplier_balance("structure")
+	if not bool(rp_c["ok"]) or int(tc_sup.suppliers["structure"]["credit_used"]) != 0 or tc_sup.compute_net_equity() != eq_g0:
+		errors.append("M1_G failed: pay_supplier_balance should clear debt equity-neutrally: " + str(rp_c))
+	# Quick Direct Job
+	var c_qj0: int = tc_sup.company_cash
+	var r_qj: Dictionary = tc_sup.run_quick_job_action()
+	if not bool(r_qj["ok"]) or tc_sup.company_cash != c_qj0 + 135000:
+		errors.append("M1_G failed quick_job: " + str(r_qj))
+	# Backup Bid auto-cancels & refunds bond when primary wins
+	tc_sup.era = 2
+	tc_sup.submit_bid("S1", "balanced", false)
+	tc_sup.submit_bid("S2", "balanced", true)
+	tc_sup.pending_bids[0]["win_prob"] = 1.0
+	tc_sup.pending_bids[1]["win_prob"] = 1.0
+	tc_sup.end_quarter()
+	if tc_sup.sites.size() != 1 or str(tc_sup.sites[0]["id"]) != "S1":
+		errors.append("M1_G failed backup bid auto-cancel: sites=" + str(tc_sup.sites.size()))
 
 	print("PROCUREMENT_CHECKS_DONE p4=" + JSON.stringify(runs) + " m1_s0=" + str(v_g5) + "->" + str(v_g4) + "->" + str(v_g1) + " errors=" + str(errors.size() - n0))
 
@@ -445,12 +481,12 @@ func _procure_smart(c) -> void:
 	c.secure_quarter_needs()
 	# 2) Market signal or deflationary dip => buffer stock of structure (keep 2 slots free for finishing)
 	var struct_dip: bool = c.get_market_price("structure") <= int(round(c.get_base_price("structure") * 0.90))
-	if (not c.upcoming_shock_signal.is_empty() or struct_dip) and c.company_cash >= 320000:
+	if (not c.upcoming_shock_signal.is_empty() or struct_dip) and c.company_cash >= 3200000:
 		var q: int = mini(4, maxi(0, c.get_storage_capacity() - c.get_stored_units() - 2))
 		if q > 0:
 			c.buy_material("structure", q)
 	# 3) Clearance deal ONLY if an active site will need that item in its coming phases (keep 1 slot free)
-	if c.market_deal_res != "" and c.company_cash >= 280000:
+	if c.market_deal_res != "" and c.company_cash >= 2800000:
 		var needed_soon := false
 		for s in c.sites:
 			var ph: String = c.get_site_phase(s)
@@ -470,7 +506,7 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 
 	while not c.game_over and c.turn_index < c.max_turns:
 		if c.marriage_pending:
-			c.marry_action(strategy == "empire_builder" and c.personal_cash >= 65000)
+			c.marry_action(strategy == "empire_builder" and c.personal_cash >= 650000)
 		if not c.vo_pending.is_empty():
 			c.resolve_vo_decision(strategy != "neglectful" and strategy != "overtrader")
 
@@ -485,25 +521,25 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 			var so_lv: int = c.get_building_level("sales_office", false)
 			var sh_lv: int = c.get_building_level("showroom", false)
 			if not in_shock:
-				if wh_lv == 0 and c.company_cash >= 210000:
-					_buy_closest(c, 7, 6, 1, 180000)
-					_build_on_owned(c, "warehouse", [1, 2], 150000)
-				if so_lv == 0 and c.era >= 2 and c.company_cash >= 340000:
-					_buy_closest(c, 6, 6, 2, 180000)
-					_build_on_owned(c, "sales_office", [2, 3, 1], 140000)
-				if sh_lv == 0 and c.era >= 2 and c.company_cash >= 360000:
-					_buy_closest(c, 6, 7, 2, 190000)
-					_build_on_owned(c, "showroom", [2, 3, 1], 140000)
+				if wh_lv == 0 and c.company_cash >= 2100000:
+					_buy_closest(c, 7, 6, 1, 1800000)
+					_build_on_owned(c, "warehouse", [1, 2], 1500000)
+				if so_lv == 0 and c.era >= 2 and c.company_cash >= 3400000:
+					_buy_closest(c, 6, 6, 2, 1800000)
+					_build_on_owned(c, "sales_office", [2, 3, 1], 1400000)
+				if sh_lv == 0 and c.era >= 2 and c.company_cash >= 3600000:
+					_buy_closest(c, 6, 7, 2, 1900000)
+					_build_on_owned(c, "showroom", [2, 3, 1], 1400000)
 				if c.era >= 2:
-					_upgrade_if_ready(c, "warehouse", 2, 180000)
-					_upgrade_if_ready(c, "sales_office", 2, 220000)
-					_upgrade_if_ready(c, "showroom", 2, 240000)
-				if c.get_hq_level() < 2 and int(c.stats["sites_completed"]) >= 1 and c.company_cash >= 200000:
-					_upgrade_if_ready(c, "hq", 2, 140000)
-				if c.era >= 2 and c.get_hq_level() < 3 and c.company_cash >= 420000:
-					_upgrade_if_ready(c, "hq", 3, 250000)
-				if c.era >= 3 and not c.owns_tier4() and c.reputation >= 72 and c.company_cash >= 900000:
-					_buy_closest(c, 3, 1, 4, 300000)
+					_upgrade_if_ready(c, "warehouse", 2, 1800000)
+					_upgrade_if_ready(c, "sales_office", 2, 2200000)
+					_upgrade_if_ready(c, "showroom", 2, 2400000)
+				if c.get_hq_level() < 2 and int(c.stats["sites_completed"]) >= 1 and c.company_cash >= 2000000:
+					_upgrade_if_ready(c, "hq", 2, 1400000)
+				if c.era >= 2 and c.get_hq_level() < 3 and c.company_cash >= 4200000:
+					_upgrade_if_ready(c, "hq", 3, 2500000)
+				if c.era >= 3 and not c.owns_tier4() and c.reputation >= 72 and c.company_cash >= 9000000:
+					_buy_closest(c, 3, 1, 4, 3000000)
 			# Bid up to capacity only with strong cash reserve covering mobilization + LG + shock buffer!
 			var slots_open: int = c.get_max_parallel_sites() - c.get_effective_occupied_slots()
 			if slots_open > 0:
@@ -512,7 +548,7 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 				for sid in pref_order:
 					if slots_open <= 0:
 						break
-					var base_buf := 380000 if sid == "S5" else (260000 if sid == "S4" else (160000 if sid == "S3" else (90000 if sid == "S0" else 20000)))
+					var base_buf := 3800000 if sid == "S5" else (2600000 if sid == "S4" else (1600000 if sid == "S3" else (900000 if sid == "S0" else 200000)))
 					var min_buf := int(round(float(base_buf) * (minf(1.35, g_mul) if sid in ["S1", "S2"] else g_mul)))
 					if c.company_cash < min_buf:
 						continue
@@ -524,11 +560,11 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 				c.inspect_site_action(str(c.sites[0]["id"]))
 			_procure_smart(c)
 			if c.company_cash < 0:
-				if c.get_total_bank_debt() == 0 and c.get_bank_credit_limit() >= 50000:
-					c.take_bank_loan(50000, c.get_bridge_tenor_q())
-				elif c.personal_cash >= 20000:
-					c.inject_owner_equity(20000)
-			elif c.get_total_bank_debt() > 0 and c.company_cash >= 250000:
+				if c.get_total_bank_debt() == 0 and c.get_bank_credit_limit() >= 500000:
+					c.take_bank_loan(500000, c.get_bridge_tenor_q())
+				elif c.personal_cash >= 200000:
+					c.inject_owner_equity(200000)
+			elif c.get_total_bank_debt() > 0 and c.company_cash >= 2500000:
 				c.repay_bank_loan()
 			if c.burnout >= 42 or c.energy < 45:
 				if c.ap >= 1:
@@ -568,14 +604,14 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 				tries += 1
 				var pk := bot_rng.randi_range(0, 6)
 				if pk == 0:
-					_buy_closest(c, 6, 6, bot_rng.randi_range(1, 3), 15000)
+					_buy_closest(c, 6, 6, bot_rng.randi_range(1, 3), 150000)
 				elif pk == 1:
-					_build_on_owned(c, "warehouse" if bot_rng.randf() < 0.5 else "sales_office", [1, 2, 3], 10000)
+					_build_on_owned(c, "warehouse" if bot_rng.randf() < 0.5 else "sales_office", [1, 2, 3], 100000)
 				elif pk == 2:
 					var all_ids := ["S1", "S2", "S0", "S3", "S4", "S5"]
 					c.submit_bid(all_ids[bot_rng.randi_range(0, 5)], "competitive" if bot_rng.randf() < 0.5 else "balanced")
 				elif pk == 3:
-					c.pay_dividend(15000)
+					c.pay_dividend(150000)
 				elif pk == 4:
 					c.inspect_site_action()
 				elif pk == 5:

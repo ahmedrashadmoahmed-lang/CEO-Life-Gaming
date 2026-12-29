@@ -21,6 +21,10 @@ const REQUIRED_ACTIONS := [
 	"sell_material",
 	"dispatch_to_site",
 	"recall_from_site",
+	"negotiate_supplier_credit",
+	"buy_on_credit",
+	"pay_supplier_balance",
+	"run_quick_job_action",
 	"book_equipment",
 	"cancel_equipment_booking",
 	"secure_quarter_needs",
@@ -50,7 +54,7 @@ func _find_button_by_text(node: Node, needle: String) -> Button:
 func _run_audit() -> void:
 	var errors: Array[String] = []
 
-	# 1. Static wiring audit across ALL 19 player-facing actions
+	# 1. Static wiring audit across ALL required player-facing actions
 	var f := FileAccess.open("res://scripts/GameController.gd", FileAccess.READ)
 	if not f:
 		print("FAIL: Cannot open GameController.gd")
@@ -77,21 +81,21 @@ func _run_audit() -> void:
 	game._refresh_hud()
 	await process_frame
 
-	# Test A: TopHUD Corp cash button opens Treasury sheet -> Inject 10K updates BOTH wallets
+	# Test A: TopHUD Corp cash button opens Treasury sheet -> Inject 100K updates BOTH wallets
 	var corp_before: int = game.core.company_cash
 	var pers_before: int = game.core.personal_cash
 	game.btn_corp.emit_signal("pressed")
 	await process_frame
 	if not game.treasury_sheet.visible:
 		errors.append("TopHUD Corp button did not open treasury_sheet")
-	var btn_inj := _find_button_by_text(game.treasury_sheet, "Inject 10K")
+	var btn_inj := _find_button_by_text(game.treasury_sheet, "Inject 100K")
 	if btn_inj == null or btn_inj.disabled:
-		errors.append("Inject 10K button missing or disabled with 25K personal cash")
+		errors.append("Inject 100K button missing or disabled with 250K personal cash")
 	else:
 		btn_inj.emit_signal("pressed")
 		await process_frame
-		if game.core.company_cash != corp_before + 10000 or game.core.personal_cash != pers_before - 10000:
-			errors.append("Inject 10K click did not move 10K personal -> company")
+		if game.core.company_cash != corp_before + 100000 or game.core.personal_cash != pers_before - 100000:
+			errors.append("Inject 100K click did not move 100K personal -> company")
 
 	# Test B: Supply sheet Book 1 -> Cancel Hire refunds booking cleanly
 	game._open_supply_sheet()
@@ -130,8 +134,8 @@ func _run_audit() -> void:
 			errors.append("Sell button did not sell built warehouse and credit cash")
 
 	# Test D: Negative cash Quarter Report shows Fix Cash Now button -> opens Treasury sheet
-	game.core.company_cash = -12000
-	game._open_weekly_report({"ended_year": 2000, "ended_q": 2, "delta_cash": -12000, "report": []})
+	game.core.company_cash = -120000
+	game._open_weekly_report({"ended_year": 2000, "ended_q": 2, "delta_cash": -120000, "report": []})
 	await process_frame
 	var btn_fix := _find_button_by_text(game.weekly_report, "Fix Cash Now")
 	if btn_fix == null:
@@ -142,20 +146,20 @@ func _run_audit() -> void:
 		if not game.treasury_sheet.visible:
 			errors.append("Fix Cash Now button did not open treasury_sheet")
 
-	# Test E: Bank Financing inside Treasury sheet -> Loan 50K keeps equity unchanged, Repay clears debt
-	game.core.company_cash = 200000
+	# Test E: Bank Financing inside Treasury sheet -> Loan 500K keeps equity unchanged, Repay clears debt
+	game.core.company_cash = 2000000
 	var eq_pre_loan: int = game.core.compute_net_equity()
 	game._open_treasury_sheet()
 	await process_frame
-	var btn_loan := _find_button_by_text(game.treasury_sheet, "Loan 50K")
+	var btn_loan := _find_button_by_text(game.treasury_sheet, "Loan 500K")
 	if btn_loan == null or btn_loan.disabled:
-		errors.append("Loan 50K button missing or disabled in treasury_sheet")
+		errors.append("Loan 500K button missing or disabled in treasury_sheet")
 	else:
 		btn_loan.emit_signal("pressed")
 		await process_frame
 		await process_frame
-		if game.core.get_total_bank_debt() != 50000 or game.core.compute_net_equity() != eq_pre_loan:
-			errors.append("Loan 50K did not record 50K debt with delta_equity == 0")
+		if game.core.get_total_bank_debt() != 500000 or game.core.compute_net_equity() != eq_pre_loan:
+			errors.append("Loan 500K did not record 500K debt with delta_equity == 0")
 		var btn_repay := _find_button_by_text(game.treasury_sheet, "Repay Loan Early")
 		if btn_repay == null or btn_repay.disabled:
 			errors.append("Repay Loan Early button missing after taking loan")
@@ -168,7 +172,7 @@ func _run_audit() -> void:
 
 	# Test F: Clearance Deal CTA in Quarter Report -> Supply Sheet -> '+' stepper -> Buy 2 units
 	game.core.market_deal_res = "finishing"
-	game.core.company_cash = 200000
+	game.core.company_cash = 2000000
 	game._open_weekly_report({"ended_year": 2000, "ended_q": 3, "delta_cash": 0, "report": []})
 	await process_frame
 	await process_frame
@@ -216,13 +220,13 @@ func _run_audit() -> void:
 
 	# Re-fill finishing to 2/2, add active structure site needing 2 units, buy 2 via Direct-to-Site (+6%)
 	game.core.buy_material("finishing", 1)
-	var dummy_site: Dictionary = game.core._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	var dummy_site: Dictionary = game.core._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 1800000, "v_ref": 1800000, "bid_bond": 0})
 	dummy_site["phase"] = "structure"
 	dummy_site["tier"] = "medium"
-	dummy_site["direct_cost_remaining"] = 80000
-	dummy_site["weekly_cost_base"] = 80000
+	dummy_site["direct_cost_remaining"] = 800000
+	dummy_site["weekly_cost_base"] = 800000
 	game.core.sites.append(dummy_site)
-	game.core.company_cash = 200000
+	game.core.company_cash = 2000000
 	game.supply_qty["structure"] = 2
 	game._open_supply_sheet()
 	await process_frame
@@ -247,36 +251,36 @@ func _run_audit() -> void:
 		await process_frame
 		if not game.treasury_sheet.visible:
 			errors.append("Need Cash? shortcut did not open treasury_sheet")
-	game.core.personal_cash = 17500
+	game.core.personal_cash = 175000
 	var corp_pre_all: int = game.core.company_cash
 	game._open_treasury_sheet()
 	await process_frame
 	await process_frame
 	var btn_inj_all := _find_button_by_text(game.treasury_sheet, "Inject All")
 	if btn_inj_all == null or btn_inj_all.disabled:
-		errors.append("Inject All button missing or disabled with 17.5K personal cash")
+		errors.append("Inject All button missing or disabled with 175K personal cash")
 	else:
 		btn_inj_all.emit_signal("pressed")
 		await process_frame
 		await process_frame
-		if game.core.personal_cash != 500 or game.core.company_cash != corp_pre_all + 17000:
-			errors.append("Inject All did not transfer 17K leaving 500 (pers=%d corp_d=%d)" % [game.core.personal_cash, game.core.company_cash - corp_pre_all])
+		if game.core.personal_cash != 5000 or game.core.company_cash != corp_pre_all + 170000:
+			errors.append("Inject All did not transfer 170K leaving 5K (pers=%d corp_d=%d)" % [game.core.personal_cash, game.core.company_cash - corp_pre_all])
 
 	# Test H: Site-by-site Dispatch +1 / Recall -1 inside Supply Dispatch tab (equity-neutral)
 	game.core.new_game(424242)
-	game.core.company_cash = 300000
-	var s1: Dictionary = game.core._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	game.core.company_cash = 3000000
+	var s1: Dictionary = game.core._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 1800000, "v_ref": 1800000, "bid_bond": 0})
 	s1["phase"] = "structure"
 	s1["tier"] = "medium"
 	s1["progress"] = 30
-	s1["direct_cost_remaining"] = 80000
-	s1["weekly_cost_base"] = 80000
-	var s2: Dictionary = game.core._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 180000, "v_ref": 180000, "bid_bond": 0})
+	s1["direct_cost_remaining"] = 800000
+	s1["weekly_cost_base"] = 800000
+	var s2: Dictionary = game.core._create_site_from_award({"id": "S2", "bid_tier": "balanced", "v_bid": 1800000, "v_ref": 1800000, "bid_bond": 0})
 	s2["phase"] = "structure"
 	s2["tier"] = "medium"
 	s2["progress"] = 62
-	s2["direct_cost_remaining"] = 80000
-	s2["weekly_cost_base"] = 80000
+	s2["direct_cost_remaining"] = 800000
+	s2["weekly_cost_base"] = 800000
 	game.core.sites = [s1, s2]
 	game.core.buy_material("structure", 2)
 	var eq_h0: int = game.core.compute_net_equity()
@@ -303,6 +307,98 @@ func _run_audit() -> void:
 			if game.core.get_site_allocated_qty(game.core.sites[0]) != 0 or int(game.core.inventory["structure"]["qty"]) != 2 or game.core.compute_net_equity() != eq_h0:
 				errors.append("Recall -1 did not return 1 unit to yard equity-neutrally")
 	game.supply_tab = "buy"
+
+	# Test I: Trade Credit Negotiation tab (reject -> approve -> buy on credit -> pay supplier) & Quick Direct Job
+	game.core.new_game(424242)
+	game.core.company_cash = 3000000
+	game.core.buy_land(8, 6)
+	game.core.build_on_tile("warehouse", 8, 6)
+	game.core.get_tile(8, 6)["build_turns_left"] = 0
+	game.supply_tab = "credit"
+	game._open_supply_sheet()
+	await process_frame
+	await process_frame
+	var btn_neg0 := _find_button_by_text(game.supply_sheet, "Negotiate Credit")
+	if btn_neg0 == null:
+		errors.append("Negotiate Credit button missing in Trade Credit tab")
+	else:
+		btn_neg0.emit_signal("pressed")
+		await process_frame
+		if int(game.core.suppliers["structure"]["credit_limit"]) != 0:
+			errors.append("Merchant should reject credit before 2 cash orders")
+	# Build trust with 2 cash orders >= 400K
+	game.core.buy_material("structure", 1)
+	game.core.buy_material("structure", 2)
+	game._open_supply_sheet()
+	await process_frame
+	await process_frame
+	var btn_neg1 := _find_button_by_text(game.supply_sheet, "Negotiate Credit")
+	btn_neg1.emit_signal("pressed")
+	await process_frame
+	await process_frame
+	if int(game.core.suppliers["structure"]["credit_limit"]) <= 0:
+		errors.append("Merchant should approve credit limit after >=2 orders & >=400K volume")
+	var eq_i0: int = game.core.compute_net_equity()
+	var btn_bc := _find_button_by_text(game.supply_sheet, "Buy on Credit")
+	if btn_bc == null or btn_bc.disabled:
+		errors.append("Buy on Credit button missing or disabled after credit approval")
+	else:
+		btn_bc.emit_signal("pressed")
+		await process_frame
+		await process_frame
+		if int(game.core.suppliers["structure"]["credit_used"]) <= 0 or game.core.compute_net_equity() != eq_i0:
+			errors.append("Buy on Credit did not keep delta_equity == 0")
+		var btn_pay := _find_button_by_text(game.supply_sheet, "Pay Supplier")
+		if btn_pay == null:
+			errors.append("Pay Supplier button missing after credit purchase")
+		else:
+			btn_pay.emit_signal("pressed")
+			await process_frame
+			await process_frame
+			if int(game.core.suppliers["structure"]["credit_used"]) != 0 or game.core.compute_net_equity() != eq_i0:
+				errors.append("Pay Supplier did not clear payable equity-neutrally")
+	game.supply_tab = "buy"
+
+	# Quick Direct Job button in Tenders sheet
+	game.tenders_tab = "available"
+	var cash_qj0: int = game.core.company_cash
+	game._open_tenders_sheet()
+	await process_frame
+	await process_frame
+	var btn_qj := _find_button_by_text(game.tenders_sheet, "Quick Direct Job")
+	if btn_qj == null or btn_qj.disabled:
+		errors.append("Quick Direct Job button missing or disabled in Tenders sheet")
+	else:
+		btn_qj.emit_signal("pressed")
+		await process_frame
+		await process_frame
+		if game.core.company_cash != cash_qj0 + 135000:
+			errors.append("Quick Direct Job did not add +135K net profit")
+
+	# Test J: Notebook quick Inject 200K / migration money_scale_v=1 -> 10 checks
+	game.core.new_game(424242)
+	game.core.personal_cash = 250000
+	var nb_c0: int = game.core.company_cash
+	game._open_notebook()
+	await process_frame
+	await process_frame
+	var btn_nb_inj := _find_button_by_text(game.notebook_drawer, "200K")
+	if btn_nb_inj == null:
+		errors.append("Notebook Inject 200K button missing")
+	else:
+		btn_nb_inj.emit_signal("pressed")
+		await process_frame
+		if game.core.company_cash != nb_c0 + 200000:
+			errors.append("Notebook Inject 200K moved %d instead of 200000" % (game.core.company_cash - nb_c0))
+	# Old save migration (money_scale_v omitted -> smul=10)
+	var old_save: Dictionary = game.core.save_to_dict()
+	old_save.erase("money_scale_v")
+	old_save["pending_bids"] = [{"id": "S1", "v_bid": 120000, "v_ref": 120000, "bid_bond": 1800, "prep_cost": 0, "win_prob": 0.5}]
+	old_save["vo_pending"] = {"site_id": "S0", "value": 40000}
+	old_save["market_prices"] = {"structure": 20000} # finishing & equipment omitted intentionally!
+	game.core.load_from_dict(old_save)
+	if int(game.core.pending_bids[0]["v_bid"]) != 1200000 or int(game.core.vo_pending["value"]) != 400000 or int(game.core.market_prices["structure"]) != 200000 or int(game.core.market_prices["finishing"]) != 150000:
+		errors.append("Legacy money_scale_v migration failed: pb=%s vo=%s mp=%s" % [str(game.core.pending_bids[0]), str(game.core.vo_pending), str(game.core.market_prices)])
 
 	if errors.is_empty():
 		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])

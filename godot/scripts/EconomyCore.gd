@@ -47,9 +47,9 @@ var neglected_turns: int = 0
 var overtrading_active: bool = false
 
 # Strictly separated wallets & accrual accounting
-var company_cash: int = 240000
+var company_cash: int = 2400000
 var lg_restricted_cash: int = 0
-var personal_cash: int = 25000
+var personal_cash: int = 250000
 var retained_earnings: int = 0
 var negative_cash_turns: int = 0
 var unbuilt_holding_fee_total: int = 0
@@ -69,6 +69,11 @@ var vo_triggered_sites: Dictionary = {}
 
 # M1 Bank Financing (IFRS 9 / WACC — variable rate tied to macro cycle & reputation)
 var bank_loans: Array = []
+
+# M1.2 Supplier Trade Credit & Quick Direct Jobs
+var suppliers: Dictionary = {}
+var supplier_payables: Array = []
+var quick_job_done_this_q: bool = false
 
 # G2.1 Phased procurement (IAS 2 weighted-average yard stock + IFRS 16.5 prepaid short-term hire)
 var inventory: Dictionary = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}}
@@ -160,12 +165,12 @@ func get_quarter() -> int:
 
 
 func get_ceo_salary() -> int:
-	var arr: Array = config.get("ceo_salary_by_era", [4500, 6000, 8500])
+	var arr: Array = config.get("ceo_salary_by_era", [45000, 60000, 85000])
 	return int(arr[clampi(era - 1, 0, arr.size() - 1)])
 
 
 func get_personal_living() -> int:
-	var apt_opex := int(config.get("personal_living_base", 3000))
+	var apt_opex := int(config.get("personal_living_base", 30000))
 	var bdefs: Dictionary = config.get("buildings", {})
 	if bdefs.has("apartment"):
 		for t in tiles:
@@ -174,7 +179,7 @@ func get_personal_living() -> int:
 				apt_opex = int(bdefs["apartment"]["opex"][lv_idx])
 				break
 	if marital_status == "married":
-		apt_opex += int(config.get("marriage_living_add", 600))
+		apt_opex += int(config.get("marriage_living_add", 6000))
 	return apt_opex
 
 
@@ -200,9 +205,9 @@ func new_game(explicit_seed: int = 424242) -> void:
 	neglected_turns = 0
 	overtrading_active = false
 
-	company_cash = int(config.get("start_company_cash", 240000))
+	company_cash = int(config.get("start_company_cash", 2400000))
 	lg_restricted_cash = 0
-	personal_cash = int(config.get("start_personal_cash", 25000))
+	personal_cash = int(config.get("start_personal_cash", 250000))
 	retained_earnings = 0
 	negative_cash_turns = 0
 	unbuilt_holding_fee_total = 0
@@ -218,6 +223,9 @@ func new_game(explicit_seed: int = 424242) -> void:
 	vo_pending.clear()
 	vo_triggered_sites.clear()
 	bank_loans.clear()
+	suppliers = _default_suppliers()
+	supplier_payables.clear()
+	quick_job_done_this_q = false
 	inventory = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}}
 	equip_booked = {"qty": 0, "cost": 0}
 	market_prices = {}
@@ -489,14 +497,14 @@ func get_land_price(x: int, y: int) -> Dictionary:
 		return {"ok": false, "price": 0, "tier": tier, "locked": true, "reason_ar": "أرض منافس (متاحة بـ G4)", "reason_en": "Rival parcel (G4 M&A)"}
 
 	var tiers_cfg: Dictionary = config.get("land_tiers", {})
-	var tdef: Dictionary = tiers_cfg.get(str(tier), {"base": 88000, "min": 75000, "max": 135000, "min_era": 1, "min_rep": 0})
+	var tdef: Dictionary = tiers_cfg.get(str(tier), {"base": 880000, "min": 750000, "max": 1350000, "min_era": 1, "min_rep": 0})
 	var min_era := int(tdef.get("min_era", 1))
 	var min_rep := int(tdef.get("min_rep", 0))
 	var is_locked := (era < min_era or reputation < min_rep)
 
-	var base := float(tdef.get("base", 88000))
+	var base := float(tdef.get("base", 880000))
 	if tier == 4 and min_dist_to_zone(x, y, "W") > 1:
-		base = float(tdef.get("park_base", 420000))
+		base = float(tdef.get("park_base", 4200000))
 
 	var road_d := min_dist_to_zone(x, y, "R")
 	var same_owned := count_owned_in_tier(tier)
@@ -517,8 +525,8 @@ func get_land_price(x: int, y: int) -> Dictionary:
 	if road_d == 2:
 		mult -= 0.10
 
-	var raw_p := int(round(base * mult / 100.0)) * 100
-	var final_price := clampi(raw_p, int(tdef.get("min", 25000)), int(tdef.get("max", 650000)))
+	var raw_p := int(round(base * mult / 1000.0)) * 1000
+	var final_price := clampi(raw_p, int(tdef.get("min", 250000)), int(tdef.get("max", 6500000)))
 
 	# 2008 GFC distress discount on Prime/Flagship Tier 3/4 parcels!
 	var shock_disc := _current_land_discount()
@@ -721,8 +729,8 @@ func sell_unbuilt_land(x: int, y: int) -> Dictionary:
 		return {"ok": false, "msg_ar": "الأراضي الفارغة فقط", "msg_en": "Empty owned plots only"}
 	var basis := int(t.get("purchase_price", 0))
 	if basis <= 0:
-		var tdef: Dictionary = config.get("land_tiers", {}).get(str(int(t.get("land_tier", 1))), {"base": 28000})
-		basis = int(tdef.get("base", 28000))
+		var tdef: Dictionary = config.get("land_tiers", {}).get(str(int(t.get("land_tier", 1))), {"base": 280000})
+		basis = int(tdef.get("base", 280000))
 	var refund := int(round(float(basis) * 0.75))
 	var capital_loss := refund - basis # negative
 	t["owner"] = "none"
@@ -757,7 +765,7 @@ func sell_property(tx: int, ty: int) -> Dictionary:
 			b_cost += int(costs[i])
 	var basis := int(t.get("purchase_price", 0)) + b_cost
 	if basis <= 0:
-		basis = 50000
+		basis = 500000
 	var refund := int(round(float(basis) * 0.70))
 	var cap_loss := basis - refund
 	company_cash += refund
@@ -796,7 +804,7 @@ func get_bank_rate_q() -> float:
 func get_bank_credit_limit() -> int:
 	if reputation < 40:
 		return 0
-	var lim := maxi(120000, int(round(float(maxi(0, compute_net_equity())) * 0.45)))
+	var lim := maxi(1200000, int(round(float(maxi(0, compute_net_equity())) * 0.45)))
 	if has_active_shock("gfc_2008"):
 		lim = int(round(float(lim) * 0.75))
 	return lim
@@ -927,23 +935,23 @@ func rest_action() -> Dictionary:
 		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
 	if ap < 1:
 		return {"ok": false, "msg_ar": "تحتاج 1 AP", "msg_en": "Need 1 AP"}
-	if personal_cash < 500:
+	if personal_cash < 5000:
 		return {"ok": false, "msg_ar": "الرصيد الشخصي لا يكفي", "msg_en": "Low personal cash"}
 	ap -= 1
-	personal_cash -= 500
+	personal_cash -= 5000
 	energy = clampi(energy + 24, 0, 100)
 	burnout = clampi(burnout - 15, 0, 100)
 	stats["rests_taken"] = int(stats["rests_taken"]) + 1
 	actions_this_turn += 1
-	post_ledger_entry("personal", "wellness", -500, "راحة وتعافٍ شخصي", "Personal rest & recovery", -1, -1, false)
+	post_ledger_entry("personal", "wellness", -5000, "راحة وتعافٍ شخصي", "Personal rest & recovery", -1, -1, false)
 	return {"ok": true, "msg_ar": "استعدت طاقتك (+24) وقلّ الاحتراق (−15).", "msg_en": "Recovered +24 energy, -15 burnout."}
 
 
-func inject_owner_equity(amount: int = 20000) -> Dictionary:
+func inject_owner_equity(amount: int = 200000) -> Dictionary:
 	if game_over:
 		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
-	if amount < 1000:
-		return {"ok": false, "msg_ar": "الحد الأدنى للضخ 1K", "msg_en": "Minimum injection is 1K"}
+	if amount < 10000:
+		return {"ok": false, "msg_ar": "الحد الأدنى للضخ 10K", "msg_en": "Minimum injection is 10K"}
 	if personal_cash < amount:
 		return {"ok": false, "msg_ar": "الرصيد الشخصي لا يكفي", "msg_en": "Low personal cash"}
 	personal_cash -= amount
@@ -954,7 +962,7 @@ func inject_owner_equity(amount: int = 20000) -> Dictionary:
 	return {"ok": true, "msg_ar": "تم ضخ %s من ذمتك للشركة." % fmt_money(amount), "msg_en": "Injected %s from personal wallet." % fmt_money(amount)}
 
 
-func pay_dividend(amount: int = 15000) -> Dictionary:
+func pay_dividend(amount: int = 150000) -> Dictionary:
 	## Check retained_earnings <= 0 FIRST so governance violation is recorded even with high cash!
 	if retained_earnings <= 0:
 		governance_violations += 1
@@ -968,8 +976,8 @@ func pay_dividend(amount: int = 15000) -> Dictionary:
 			"agency"
 		)
 		return {"ok": false, "msg_ar": "مخالفة حوكمة: لا يمكن التوزيع من دفعة مقدمة!", "msg_en": "Governance violation: cannot pay dividends from advances!"}
-	if company_cash < 150000:
-		return {"ok": false, "msg_ar": "يتطلب كاش شركة 150K فأعلى", "msg_en": "Requires company cash >= 150K"}
+	if company_cash < 1500000:
+		return {"ok": false, "msg_ar": "يتطلب كاش شركة 1.50M فأعلى", "msg_en": "Requires company cash >= 1.50M"}
 	var cap := int(round(retained_earnings * 0.30))
 	var amt := mini(amount, cap)
 	if amt <= 0:
@@ -987,9 +995,9 @@ func marry_action(accept: bool) -> Dictionary:
 	marriage_pending = false
 	marriage_offered = true
 	if accept:
-		var m_cost := int(config.get("marriage_cost", 60000))
+		var m_cost := int(config.get("marriage_cost", 600000))
 		if personal_cash < m_cost:
-			return {"ok": false, "msg_ar": "الرصيد الشخصي لا يكفي (60K)", "msg_en": "Need 60K personal cash"}
+			return {"ok": false, "msg_ar": "الرصيد الشخصي لا يكفي (600K)", "msg_en": "Need 600K personal cash"}
 		personal_cash -= m_cost
 		marital_status = "married"
 		burnout = clampi(burnout - 15, 0, 100)
@@ -1024,7 +1032,7 @@ static func phase_name(res: String, lang_ar: bool) -> String:
 
 
 func get_base_price(res: String) -> int:
-	return int(_proc().get("base_price", {}).get(res, 15000))
+	return int(_proc().get("base_price", {}).get(res, 150000))
 
 
 func get_market_price(res: String) -> int:
@@ -1055,7 +1063,7 @@ func _roll_market_prices(shock_ids: Array) -> void:
 				muls[res] = float(muls[res]) + float(pc.get("deal_others_bump", 0.06))
 		market_deal_res = pick
 	for res in PROC_RES:
-		market_prices[res] = int(round(float(get_base_price(res)) * float(muls[res]) / 100.0)) * 100
+		market_prices[res] = int(round(float(get_base_price(res)) * float(muls[res]) / 1000.0)) * 1000
 
 
 func get_storage_capacity() -> int:
@@ -1225,7 +1233,7 @@ func preview_material_purchase(res: String, qty: int, allow_direct_site: bool = 
 	var free_cap := maxi(0, get_storage_capacity() - get_stored_units())
 	var max_q := get_max_buyable(res, allow_direct_site)
 	var unit_p := get_market_price(res)
-	var direct_p := int(round(float(unit_p) * 1.06 / 100.0)) * 100
+	var direct_p := int(round(float(unit_p) * 1.06 / 1000.0)) * 1000
 	var yard_u := mini(qty, free_cap)
 	var direct_u := maxi(0, qty - yard_u)
 	var cost := yard_u * unit_p + direct_u * direct_p
@@ -1251,6 +1259,7 @@ func buy_material(res: String, qty: int = 1, allow_direct_site: bool = true) -> 
 	inventory[res]["qty"] = int(inventory[res]["qty"]) + qty
 	inventory[res]["cost"] = int(inventory[res]["cost"]) + cost
 	stats["inv_purchases"] = int(stats.get("inv_purchases", 0)) + cost
+	_record_supplier_tx(res, cost)
 	if direct_u > 0:
 		post_ledger_entry("company", "inv_buy", -cost, "شراء %d وحدة %s (%d توصيل مباشر للموقع +6%%)" % [qty, res_name(res, true), direct_u], "Bought %d %s (%d direct-to-site +6%%)" % [qty, res_name(res, false), direct_u], -1, -1, false)
 		return {"ok": true, "msg_ar": "توصيل مباشر: اشتريت %d وحدة %s (%d للموقع +6%%) بـ %s." % [qty, res_name(res, true), direct_u, fmt_money(cost)], "msg_en": "Direct-to-site: bought %d %s (%d @ +6%%) for %s." % [qty, res_name(res, false), direct_u, fmt_money(cost)]}
@@ -1268,7 +1277,7 @@ func sell_material(res: String, qty: int = 1) -> Dictionary:
 	if avail <= 0:
 		return {"ok": false, "msg_ar": "لا يوجد مخزون لبيعه", "msg_en": "No stock to sell"}
 	qty = clampi(qty, 1, avail)
-	var unit_sale := int(round(float(get_market_price(res)) * 0.85 / 100.0)) * 100
+	var unit_sale := int(round(float(get_market_price(res)) * 0.85 / 1000.0)) * 1000
 	var proceeds := qty * unit_sale
 	var consumed := _consume_stock(res, qty)
 	var cogs := int(consumed[1])
@@ -1292,8 +1301,186 @@ func book_equipment(qty: int = 1) -> Dictionary:
 	company_cash -= cost
 	equip_booked["qty"] = int(equip_booked["qty"]) + qty
 	equip_booked["cost"] = int(equip_booked["cost"]) + cost
+	_record_supplier_tx("equipment", cost)
 	post_ledger_entry("company", "equip_prepaid", -cost, "حجز %d وحدة إيجار معدات حفر لهذا الربع (مدفوع مقدمًا)" % qty, "Booked %d unit(s) of excavation hire for this quarter (prepaid)" % qty, -1, -1, false)
 	return {"ok": true, "msg_ar": "حجزت %d وحدة معدات حفر بـ %s." % [qty, fmt_money(cost)], "msg_en": "Booked %d excavation unit(s) for %s." % [qty, fmt_money(cost)]}
+
+
+# ===================== M1.2 SUPPLIER TRADE CREDIT NEGOTIATION =====================
+func _default_suppliers() -> Dictionary:
+	return {
+		"structure": {
+			"name_ar": "المتحدة للحديد والأسمنت", "name_en": "United Steel & Cement",
+			"min_vol": 400000, "cum_volume": 0, "tx_count": 0,
+			"credit_limit": 0, "credit_used": 0, "on_time_payments": 0, "late_defaults": 0,
+			"last_reply_ar": "", "last_reply_en": ""
+		},
+		"finishing": {
+			"name_ar": "النيل للدهانات والتشطيبات", "name_en": "Nile Finishes Co.",
+			"min_vol": 300000, "cum_volume": 0, "tx_count": 0,
+			"credit_limit": 0, "credit_used": 0, "on_time_payments": 0, "late_defaults": 0,
+			"last_reply_ar": "", "last_reply_en": ""
+		},
+		"equipment": {
+			"name_ar": "المصرية للمعدات الثقيلة", "name_en": "Egyptian Heavy Plant",
+			"min_vol": 320000, "cum_volume": 0, "tx_count": 0,
+			"credit_limit": 0, "credit_used": 0, "on_time_payments": 0, "late_defaults": 0,
+			"last_reply_ar": "", "last_reply_en": ""
+		}
+	}
+
+
+func _record_supplier_tx(res: String, amount: int) -> void:
+	if not suppliers.has(res):
+		suppliers = _default_suppliers()
+	if not suppliers.has(res):
+		return
+	suppliers[res]["cum_volume"] = int(suppliers[res]["cum_volume"]) + maxi(0, amount)
+	suppliers[res]["tx_count"] = int(suppliers[res]["tx_count"]) + 1
+
+
+func get_total_supplier_payables() -> int:
+	var tot := 0
+	for k in suppliers.keys():
+		tot += int(suppliers[k].get("credit_used", 0))
+	return tot
+
+
+func negotiate_supplier_credit(res: String) -> Dictionary:
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
+	if not suppliers.has(res):
+		return {"ok": false, "msg_ar": "مورد غير معروف", "msg_en": "Unknown supplier"}
+	var sup: Dictionary = suppliers[res]
+	var tx_cnt := int(sup.get("tx_count", 0))
+	var cum_v := int(sup.get("cum_volume", 0))
+	var min_v := int(sup.get("min_vol", 400000))
+	var lim_cur := int(sup.get("credit_limit", 0))
+	var on_t := int(sup.get("on_time_payments", 0))
+	var late_d := int(sup.get("late_defaults", 0))
+	if tx_cnt < 2:
+		var r_ar := "التاجر غير موافق: لسه ما اتعاملناش كتير (%d تعامل فقط). اشترِ كاش مرتين على الأقل عشان نعرف شغلك ونفتح لك آجل." % tx_cnt
+		var r_en := "Merchant declined: too few orders (%d only). Buy cash at least twice to build trust." % tx_cnt
+		sup["last_reply_ar"] = r_ar
+		sup["last_reply_en"] = r_en
+		return {"ok": false, "reason": "low_tx", "msg_ar": r_ar, "msg_en": r_en}
+	if cum_v < min_v:
+		var r_ar2 := "التاجر غير موافق: حجم تعاملاتك لسه صغير (%s فقط). لما يوصل تعاملك لـ %s نفتح لك حد آجل." % [fmt_money(cum_v), fmt_money(min_v)]
+		var r_en2 := "Merchant declined: volume too small (%s). Reach %s cumulative orders to unlock credit." % [fmt_money(cum_v), fmt_money(min_v)]
+		sup["last_reply_ar"] = r_ar2
+		sup["last_reply_en"] = r_en2
+		return {"ok": false, "reason": "low_vol", "msg_ar": r_ar2, "msg_en": r_en2}
+	if reputation < 40 or (late_d > 0 and on_t < late_d * 2):
+		var r_ar3 := "التاجر غير موافق: سجل السداد أو السمعة مقلق — سدد التزاماتك في ميعادها الأول."
+		var r_en3 := "Merchant declined: payment history or reputation risk — pay on time first."
+		sup["last_reply_ar"] = r_ar3
+		sup["last_reply_en"] = r_en3
+		return {"ok": false, "reason": "risk", "msg_ar": r_ar3, "msg_en": r_en3}
+	var ratio := 0.60 if (on_t >= 3 and late_d == 0) else 0.50
+	var target := int(round(float(cum_v) * ratio / 50000.0)) * 50000
+	if target <= lim_cur:
+		var pct := int(round(ratio * 100.0))
+		var r_ar4 := "التاجر: فاتح لك بالفعل حد آجل %s (%d%% من حجم تعاملاتك %s). كبّر مشترياتك معانا نرفع لك الحد." % [fmt_money(lim_cur), pct, fmt_money(cum_v)]
+		var r_en4 := "Merchant: credit limit is already %s (%d%% of your %s volume). Grow volume to raise it." % [fmt_money(lim_cur), pct, fmt_money(cum_v)]
+		sup["last_reply_ar"] = r_ar4
+		sup["last_reply_en"] = r_en4
+		return {"ok": false, "reason": "at_cap", "msg_ar": r_ar4, "msg_en": r_en4}
+	sup["credit_limit"] = target
+	var ok_ar := "التاجر وافق! حد الآجل المفتوح الآن %s مقابل حجم تعاملاتك %s." % [fmt_money(target), fmt_money(cum_v)]
+	var ok_en := "Approved! Your trade credit limit is now %s (based on %s volume)." % [fmt_money(target), fmt_money(cum_v)]
+	sup["last_reply_ar"] = ok_ar
+	sup["last_reply_en"] = ok_en
+	post_ledger_entry("company", "credit_line", 0, ok_ar, ok_en, -1, -1, false)
+	return {"ok": true, "limit": target, "msg_ar": ok_ar, "msg_en": ok_en}
+
+
+func buy_on_credit(res: String, qty: int = 1) -> Dictionary:
+	## IAS 2 / Trade Credit: asset (inventory/prepaid hire) + liability (payable). Zero P&L/equity impact.
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
+	if not suppliers.has(res):
+		return {"ok": false, "msg_ar": "مورد غير معروف", "msg_en": "Unknown supplier"}
+	qty = maxi(1, qty)
+	var cost := 0
+	if res == "equipment":
+		if int(equip_booked["qty"]) + qty > int(_proc().get("equipment_cap", 6)):
+			return {"ok": false, "msg_ar": "وصلت للحد الأقصى لحجز المعدات هذا الربع", "msg_en": "Equipment booking cap reached this quarter"}
+		cost = qty * get_market_price("equipment")
+	else:
+		var pv := preview_material_purchase(res, qty, true)
+		if not bool(pv["ok"]):
+			return {"ok": false, "msg_ar": "سعة المخزن ممتلئة للتخزين الإضافي — بع فائضًا أو ابنِ مخزنًا", "msg_en": "Yard full for extra stock — sell excess or build a Material Yard"}
+		cost = int(pv["cost"])
+	var sup: Dictionary = suppliers[res]
+	var avail_c := int(sup.get("credit_limit", 0)) - int(sup.get("credit_used", 0))
+	if int(sup.get("credit_limit", 0)) <= 0:
+		return {"ok": false, "msg_ar": "لا يوجد حد آجل مفتوح بعد — تفاوض مع التاجر أولًا", "msg_en": "No credit limit yet — negotiate with the merchant first"}
+	if cost > avail_c:
+		return {"ok": false, "msg_ar": "المبلغ يتجاوز الآجل المتاح (%s)" % fmt_money(maxi(0, avail_c)), "msg_en": "Exceeds available credit (%s)" % fmt_money(maxi(0, avail_c))}
+	if res == "equipment":
+		equip_booked["qty"] = int(equip_booked["qty"]) + qty
+		equip_booked["cost"] = int(equip_booked["cost"]) + cost
+	else:
+		inventory[res]["qty"] = int(inventory[res]["qty"]) + qty
+		inventory[res]["cost"] = int(inventory[res]["cost"]) + cost
+		stats["inv_purchases"] = int(stats.get("inv_purchases", 0)) + cost
+	sup["credit_used"] = int(sup.get("credit_used", 0)) + cost
+	_record_supplier_tx(res, cost)
+	supplier_payables.append({"res": res, "amount": cost, "due_turn": turn_index + 1})
+	post_ledger_entry("company", "credit_buy", 0, "شراء بالآجل: %d وحدة %s بقيمة %s (يُستحق الربع القادم)" % [qty, res_name(res, true), fmt_money(cost)], "Credit buy: %d %s worth %s (due next Q)" % [qty, res_name(res, false), fmt_money(cost)], -1, -1, false)
+	return {"ok": true, "cost": cost, "msg_ar": "اشتريت %d %s بالآجل (%s) — يُستحق الربع القادم." % [qty, res_name(res, true), fmt_money(cost)], "msg_en": "Bought %d %s on credit (%s) — due next Q." % [qty, res_name(res, false), fmt_money(cost)]}
+
+
+func pay_supplier_balance(res: String) -> Dictionary:
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
+	if not suppliers.has(res):
+		return {"ok": false, "msg_ar": "مورد غير معروف", "msg_en": "Unknown supplier"}
+	var sup: Dictionary = suppliers[res]
+	var owed := int(sup.get("credit_used", 0))
+	if owed <= 0:
+		return {"ok": false, "msg_ar": "لا يوجد رصيد آجل مستحق لهذا المورد", "msg_en": "No credit balance owed"}
+	if company_cash <= 0:
+		return {"ok": false, "msg_ar": "كاش الشركة لا يكفي للسداد", "msg_en": "Not enough company cash"}
+	var pay := mini(owed, company_cash)
+	company_cash -= pay
+	sup["credit_used"] = owed - pay
+	sup["on_time_payments"] = int(sup.get("on_time_payments", 0)) + 1
+	var left_to_clear := pay
+	var rem_p: Array = []
+	for p in supplier_payables:
+		if str(p.get("res", "")) == res and left_to_clear > 0:
+			var a := int(p.get("amount", 0))
+			if a <= left_to_clear:
+				left_to_clear -= a
+			else:
+				p["amount"] = a - left_to_clear
+				left_to_clear = 0
+				rem_p.append(p)
+		else:
+			rem_p.append(p)
+	supplier_payables = rem_p
+	post_ledger_entry("company", "supplier_pay", -pay, "سداد رصيد مورد %s" % str(sup["name_ar"]), "Paid supplier %s" % str(sup["name_en"]), -1, -1, false)
+	return {"ok": true, "paid": pay, "msg_ar": "سددت %s للمورد — تحسنت ثقته بك!" % fmt_money(pay), "msg_en": "Paid %s to supplier — trust improved!" % fmt_money(pay)}
+
+
+func run_quick_job_action() -> Dictionary:
+	## Short direct subcontract/maintenance job (1 AP, once/Q) covering fixed OpEx when no tender hits.
+	if game_over:
+		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
+	if quick_job_done_this_q:
+		return {"ok": false, "msg_ar": "نفّذت شغلانة مباشرة هذا الربع بالفعل", "msg_en": "Quick job already done this quarter"}
+	if ap < 1:
+		return {"ok": false, "msg_ar": "تحتاج 1 AP", "msg_en": "Need 1 AP"}
+	var prof_arr := [135000, 200000, 300000]
+	var net_p: int = int(prof_arr[clampi(era - 1, 0, 2)])
+	ap -= 1
+	energy = clampi(energy - 8, 0, 100)
+	company_cash += net_p
+	actions_this_turn += 1
+	quick_job_done_this_q = true
+	post_ledger_entry("company", "quick_job", net_p, "صافي شغلانة مباشرة لتغطية المصاريف الثابتة", "Quick direct job net profit (OpEx cover)", -1, -1, true)
+	return {"ok": true, "profit": net_p, "msg_ar": "أنجزت شغلانة مباشرة وربحت +%s لتغطية المصاريف." % fmt_money(net_p), "msg_en": "Completed quick direct job (+%s net OpEx cover)." % fmt_money(net_p)}
 
 
 func cancel_equipment_booking() -> Dictionary:
@@ -1346,11 +1533,34 @@ func _consume_stock(res: String, u: int) -> Array:
 func _resolve_pending_bids(candidates: Array) -> void:
 	var resolved_bids := pending_bids.duplicate(true)
 	pending_bids.clear()
-	for bid in resolved_bids:
+	var primaries: Array = []
+	var backups: Array = []
+	for b in resolved_bids:
+		if bool(b.get("is_backup", false)):
+			backups.append(b)
+		else:
+			primaries.append(b)
+	var any_primary_won := false
+	for bid in primaries + backups:
 		var sid := str(bid["id"])
 		var bb := int(bid["bid_bond"])
+		var is_bk := bool(bid.get("is_backup", false))
+		if is_bk and any_primary_won:
+			lg_restricted_cash = maxi(0, lg_restricted_cash - bb)
+			company_cash += bb
+			post_ledger_entry("company", "bid_bond_back", bb, "إلغاء تلقائي للعطاء الاحتياطي %s ورد الضمان" % sid, "Auto-cancelled backup bid %s; bond refunded" % sid, -1, -1, false)
+			candidates.append({
+				"prio": 75, "sev": "neutral",
+				"tag_ar": "إلغاء احتياطي", "tag_en": "Backup Refunded",
+				"text_ar": "فزت بالعطاء الأساسي، فأُلغي الاحتياطي %s ورُدَّ الضمان (%s)." % [sid, fmt_money(bb)],
+				"text_en": "Primary won; backup %s auto-cancelled & bond refunded (%s)." % [sid, fmt_money(bb)],
+				"theory_id": "gametheory"
+			})
+			continue
 		var won := rng.randf() < float(bid["win_prob"])
 		if won:
+			if not is_bk:
+				any_primary_won = true
 			stats["bids_won"] = int(stats["bids_won"]) + 1
 			var new_site := _create_site_from_award(bid)
 			sites.append(new_site)
@@ -1468,45 +1678,45 @@ func get_contractor_grade() -> Dictionary:
 	## Completing projects and growing net equity/reputation unlocks larger scaled contracts!
 	var sites_done := int(stats.get("sites_completed", 0))
 	var eq := compute_net_equity()
-	if sites_done >= 16 and eq >= 3000000 and reputation >= 72:
+	if sites_done >= 16 and eq >= 30000000 and reputation >= 72:
 		return {
 			"grade": 1, "scale_mul": 2.10,
 			"name_ar": "مجموعة قيادية", "name_en": "Flagship Group",
 			"next_sites": 0, "next_equity": 0, "next_rep": 0
 		}
-	if sites_done >= 10 and eq >= 1500000 and reputation >= 65:
+	if sites_done >= 10 and eq >= 15000000 and reputation >= 65:
 		return {
 			"grade": 2, "scale_mul": 1.65,
 			"name_ar": "شركة كبرى", "name_en": "Major Contractor",
-			"next_sites": 16, "next_equity": 3000000, "next_rep": 72
+			"next_sites": 16, "next_equity": 30000000, "next_rep": 72
 		}
-	if sites_done >= 5 and eq >= 650000 and reputation >= 58:
+	if sites_done >= 5 and eq >= 6500000 and reputation >= 58:
 		return {
 			"grade": 3, "scale_mul": 1.35,
 			"name_ar": "فئة متوسطة", "name_en": "Mid-Tier Firm",
-			"next_sites": 10, "next_equity": 1500000, "next_rep": 65
+			"next_sites": 10, "next_equity": 15000000, "next_rep": 65
 		}
-	if sites_done >= 2 and eq >= 320000:
+	if sites_done >= 2 and eq >= 3200000:
 		return {
 			"grade": 4, "scale_mul": 1.15,
 			"name_ar": "مقاول معتمد", "name_en": "Certified Contractor",
-			"next_sites": 5, "next_equity": 650000, "next_rep": 58
+			"next_sites": 5, "next_equity": 6500000, "next_rep": 58
 		}
 	return {
 		"grade": 5, "scale_mul": 1.00,
 		"name_ar": "تأسيس", "name_en": "Starter",
-		"next_sites": 2, "next_equity": 320000, "next_rep": 0
+		"next_sites": 2, "next_equity": 3200000, "next_rep": 0
 	}
 
 
 func get_effective_tender_value(td: Dictionary) -> int:
 	## Scales contract values smoothly with your Contractor Grade while keeping small cashflow jobs accessible.
-	var base_v := int(td.get("v_ref", 120000))
+	var base_v := int(td.get("v_ref", 1200000))
 	var mul := float(get_contractor_grade()["scale_mul"])
 	if str(td.get("tier", "small")) == "small":
 		var sm_mul := minf(1.35, mul)
-		return int(round(float(base_v) * sm_mul / 5000.0)) * 5000
-	return int(round(float(base_v) * mul / 10000.0)) * 10000
+		return int(round(float(base_v) * sm_mul / 50000.0)) * 50000
+	return int(round(float(base_v) * mul / 100000.0)) * 100000
 
 
 func _tender_unlock_grade(td: Dictionary) -> int:
@@ -1522,7 +1732,7 @@ func _tender_unlock_grade(td: Dictionary) -> int:
 func _estimate_tender_cash_needed(td: Dictionary, v_ref_eff: int, bid_tier: String = "balanced") -> int:
 	var strat: Dictionary = config.get("bid_strategies", {}).get(bid_tier, {})
 	var mult := float(strat.get("mult", 1.0))
-	var v_bid := int(round(float(v_ref_eff) * mult / 100.0)) * 100
+	var v_bid := int(round(float(v_ref_eff) * mult / 1000.0)) * 1000
 	var direct_tot := int(round(float(v_ref_eff) * 0.81))
 	var mob := int(round(float(direct_tot) * float(td.get("mob_ratio", 0.10))))
 	var adv := int(round(float(v_bid) * 0.15))
@@ -1603,7 +1813,7 @@ func get_available_tenders() -> Array:
 	return out
 
 
-func submit_bid(site_id: String, bid_tier: String = "balanced") -> Dictionary:
+func submit_bid(site_id: String, bid_tier: String = "balanced", is_backup: bool = false) -> Dictionary:
 	if game_over:
 		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
 	var td := _get_tender_def(site_id)
@@ -1628,7 +1838,7 @@ func submit_bid(site_id: String, bid_tier: String = "balanced") -> Dictionary:
 		return {"ok": false, "msg_ar": "تحتاج 1 AP لتقديم العطاء", "msg_en": "Need 1 AP to bid"}
 
 	var v_ref := get_effective_tender_value(td)
-	var v_bid := int(round(float(v_ref) * float(strat["mult"]) / 100.0)) * 100
+	var v_bid := int(round(float(v_ref) * float(strat["mult"]) / 1000.0)) * 1000
 	var bid_bond := int(round(float(v_bid) * float(td["bid_bond_rate"])))
 	var prep_cost := int(td.get("bid_prep_cost", 0))
 	if company_cash < bid_bond + prep_cost:
@@ -1650,7 +1860,8 @@ func submit_bid(site_id: String, bid_tier: String = "balanced") -> Dictionary:
 		"v_ref": v_ref,
 		"bid_bond": bid_bond,
 		"prep_cost": prep_cost,
-		"win_prob": wp
+		"win_prob": wp,
+		"is_backup": is_backup
 	})
 	stats["bids_submitted"] = int(stats["bids_submitted"]) + 1
 	actions_this_turn += 1
@@ -1820,7 +2031,7 @@ func resolve_vo_decision(accept: bool) -> Dictionary:
 	if vo_pending.is_empty():
 		return {"ok": false, "msg_ar": "لا يوجد أمر تغيير", "msg_en": "No pending VO"}
 	var target_id := str(vo_pending.get("site_id", ""))
-	var vo_val := int(vo_pending.get("value", 40000))
+	var vo_val := int(vo_pending.get("value", 400000))
 	var found: Dictionary = {}
 	for s in sites:
 		if str(s["id"]) == target_id:
@@ -1859,14 +2070,14 @@ func get_era_requirements(target_era: int) -> Array:
 		reqs.append({"label_ar": "تطوير المقر إلى م2 (مكتمل)", "label_en": "HQ upgraded to Lv2 (ready)", "cur": get_hq_level() if is_hq_ready() else 1, "goal": 2, "ok": get_hq_level() >= 2 and is_hq_ready()})
 		reqs.append({"label_ar": "تسليم مشروع واحد على الأقل", "label_en": "Deliver >= 1 project", "cur": int(stats["sites_completed"]), "goal": int(cfg.get("req_sites", 1)), "ok": int(stats["sites_completed"]) >= int(cfg.get("req_sites", 1))})
 		reqs.append({"label_ar": "السمعة %d فأعلى" % int(cfg.get("req_rep", 60)), "label_en": "Reputation >= %d" % int(cfg.get("req_rep", 60)), "cur": reputation, "goal": int(cfg.get("req_rep", 60)), "ok": reputation >= int(cfg.get("req_rep", 60))})
-		reqs.append({"label_ar": "صافي الحقوق %s فأعلى" % fmt_money(int(cfg.get("req_equity", 300000))), "label_en": "Net Equity >= %s" % fmt_money(int(cfg.get("req_equity", 300000))), "cur": eq, "goal": int(cfg.get("req_equity", 300000)), "ok": eq >= int(cfg.get("req_equity", 300000))})
-		reqs.append({"label_ar": "كاش الشركة %s فأعلى" % fmt_money(int(cfg.get("req_cash", 80000))), "label_en": "Corp Cash >= %s" % fmt_money(int(cfg.get("req_cash", 80000))), "cur": company_cash, "goal": int(cfg.get("req_cash", 80000)), "ok": company_cash >= int(cfg.get("req_cash", 80000))})
+		reqs.append({"label_ar": "صافي الحقوق %s فأعلى" % fmt_money(int(cfg.get("req_equity", 3000000))), "label_en": "Net Equity >= %s" % fmt_money(int(cfg.get("req_equity", 3000000))), "cur": eq, "goal": int(cfg.get("req_equity", 3000000)), "ok": eq >= int(cfg.get("req_equity", 3000000))})
+		reqs.append({"label_ar": "كاش الشركة %s فأعلى" % fmt_money(int(cfg.get("req_cash", 800000))), "label_en": "Corp Cash >= %s" % fmt_money(int(cfg.get("req_cash", 800000))), "cur": company_cash, "goal": int(cfg.get("req_cash", 800000)), "ok": company_cash >= int(cfg.get("req_cash", 800000))})
 	elif target_era == 3:
 		reqs.append({"label_ar": "تطوير المقر إلى م3 (مكتمل)", "label_en": "HQ upgraded to Lv3 (ready)", "cur": get_hq_level() if is_hq_ready() else mini(2, get_hq_level()), "goal": 3, "ok": get_hq_level() >= 3 and is_hq_ready()})
 		reqs.append({"label_ar": "تسليم 4 مشاريع على الأقل", "label_en": "Deliver >= 4 projects", "cur": int(stats["sites_completed"]), "goal": int(cfg.get("req_sites", 4)), "ok": int(stats["sites_completed"]) >= int(cfg.get("req_sites", 4))})
 		reqs.append({"label_ar": "تكامل: مخزن م2 + مبيعات م1 + معرض م1", "label_en": "Synergy: Yard Lv2 + Sales Lv1 + O&M Lv1", "cur": 1 if has_synergy_complete() else 0, "goal": 1, "ok": has_synergy_complete()})
 		reqs.append({"label_ar": "السمعة %d فأعلى" % int(cfg.get("req_rep", 72)), "label_en": "Reputation >= %d" % int(cfg.get("req_rep", 72)), "cur": reputation, "goal": int(cfg.get("req_rep", 72)), "ok": reputation >= int(cfg.get("req_rep", 72))})
-		reqs.append({"label_ar": "صافي الحقوق %s فأعلى" % fmt_money(int(cfg.get("req_equity", 850000))), "label_en": "Net Equity >= %s" % fmt_money(int(cfg.get("req_equity", 850000))), "cur": eq, "goal": int(cfg.get("req_equity", 850000)), "ok": eq >= int(cfg.get("req_equity", 850000))})
+		reqs.append({"label_ar": "صافي الحقوق %s فأعلى" % fmt_money(int(cfg.get("req_equity", 8500000))), "label_en": "Net Equity >= %s" % fmt_money(int(cfg.get("req_equity", 8500000))), "cur": eq, "goal": int(cfg.get("req_equity", 8500000)), "ok": eq >= int(cfg.get("req_equity", 8500000))})
 		reqs.append({"label_ar": "صفر مخالفات حوكمة وربع احتراق واحد كحد أقصى", "label_en": "0 gov violations & <=1 burnout Q", "cur": 1 if (governance_violations == 0 and burnout_turns <= 1) else 0, "goal": 1, "ok": governance_violations == 0 and burnout_turns <= 1})
 	return reqs
 
@@ -1950,7 +2161,7 @@ func end_quarter() -> Dictionary:
 					str(sdef["case_ar"]), str(sdef["case_en"]),
 					str(sdef["theory_id"])
 				)
-		elif turn_index == en + 1 and prev_active_ids.has(sid) and company_cash >= -25000:
+		elif turn_index == en + 1 and prev_active_ids.has(sid) and company_cash >= -250000:
 			shocks_survived[sid] = true
 
 	# 2. Tick construction / upgrades & tender cooldowns
@@ -2059,6 +2270,27 @@ func end_quarter() -> Dictionary:
 			rem_loans.append(l)
 	bank_loans = rem_loans
 
+	# M1.2: Settle due supplier trade credit payables
+	var rem_payables: Array = []
+	for sp_item in supplier_payables:
+		if int(sp_item.get("due_turn", 0)) <= turn_index:
+			var s_res := str(sp_item.get("res", ""))
+			var s_amt := int(sp_item.get("amount", 0))
+			if s_amt > 0 and suppliers.has(s_res):
+				company_cash -= s_amt
+				var sup_d: Dictionary = suppliers[s_res]
+				sup_d["credit_used"] = maxi(0, int(sup_d.get("credit_used", 0)) - s_amt)
+				if company_cash < -350000:
+					sup_d["late_defaults"] = int(sup_d.get("late_defaults", 0)) + 1
+					sup_d["credit_limit"] = int(round(float(sup_d.get("credit_limit", 0)) * 0.75 / 50000.0)) * 50000
+					post_ledger_entry("company", "supplier_late", -s_amt, "تأخر سداد مورد %s (خُفض حد الآجل 25%%)" % str(sup_d["name_ar"]), "Late supplier payment %s (limit cut 25%%)" % str(sup_d["name_en"]), -1, -1, false)
+				else:
+					sup_d["on_time_payments"] = int(sup_d.get("on_time_payments", 0)) + 1
+					post_ledger_entry("company", "supplier_pay", -s_amt, "سداد آجل مورد %s في موعده" % str(sup_d["name_ar"]), "On-time supplier payable %s" % str(sup_d["name_en"]), -1, -1, false)
+		else:
+			rem_payables.append(sp_item)
+	supplier_payables = rem_payables
+
 	company_cash -= total_opex
 	post_ledger_entry("company", "opex", -total_opex, "مصروفات تشغيل ربع سنوية", "Quarterly OpEx", -1, -1, true)
 	if showroom_income > 0:
@@ -2072,9 +2304,9 @@ func end_quarter() -> Dictionary:
 	var hq_retainer := 0
 	if is_hq_ready() and hq_lv >= 2:
 		if hq_lv == 2:
-			hq_retainer = mini(4000, sites.size() * 1500 + delivered_sla_clients * 500)
+			hq_retainer = mini(40000, sites.size() * 15000 + delivered_sla_clients * 5000)
 		else:
-			hq_retainer = mini(7500, sites.size() * 2500 + delivered_sla_clients * 800)
+			hq_retainer = mini(75000, sites.size() * 25000 + delivered_sla_clients * 8000)
 		if hq_retainer > 0:
 			company_cash += hq_retainer
 			post_ledger_entry("company", "hq_consulting", hq_retainer, "عائد إشراف مشاريع نشطة (مقر م%d)" % hq_lv, "Active-project consulting (HQ Lv%d)" % hq_lv, 6, 6, true)
@@ -2209,6 +2441,20 @@ func end_quarter() -> Dictionary:
 					shortage_ids.append(str(s["id"]))
 					shortage_phase = phase_now
 
+		# Defensive cleanup: return any leftover or mismatched allocated stock to central pool even when q_cost_planned==0 or u_req==0
+		var stray_alloc: Dictionary = s.get("allocated", {})
+		if int(stray_alloc.get("qty", 0)) > 0:
+			var sq := int(stray_alloc["qty"])
+			var sc := int(stray_alloc.get("cost", 0))
+			var sr := str(stray_alloc.get("res", ""))
+			if sr == "equipment":
+				equip_booked["qty"] = int(equip_booked["qty"]) + sq
+				equip_booked["cost"] = int(equip_booked["cost"]) + sc
+			elif inventory.has(sr):
+				inventory[sr]["qty"] = int(inventory[sr]["qty"]) + sq
+				inventory[sr]["cost"] = int(inventory[sr]["cost"]) + sc
+		s["allocated"] = {"qty": 0, "cost": 0, "res": ""}
+
 		var base_step := int(ceil(100.0 / float(maxi(1, int(s["duration_q"])))))
 		var eff_prog_m := shock_prog_m
 		if covid_active and hq_lv >= 2:
@@ -2245,7 +2491,7 @@ func end_quarter() -> Dictionary:
 		var sid := str(s["id"])
 		if vo_pending.is_empty() and not vo_triggered_sites.has(sid) and str(s["tier"]) != "small" and int(s["turns_active"]) == 2 and rng.randf() < 0.35:
 			vo_triggered_sites[sid] = true
-			var vo_val := int(round(float(s["contract_value"]) * 0.12 / 1000.0)) * 1000
+			var vo_val := int(round(float(s["contract_value"]) * 0.12 / 10000.0)) * 10000
 			vo_pending = {"site_id": sid, "value": vo_val}
 			candidates.append({
 				"prio": 84, "sev": "warn",
@@ -2374,7 +2620,7 @@ func end_quarter() -> Dictionary:
 			"theory_id": "burnout"
 		})
 
-	var cash_floor := -maxi(35000, int(round(float(maxi(0, compute_net_equity())) * 0.12)))
+	var cash_floor := -maxi(350000, int(round(float(maxi(0, compute_net_equity())) * 0.12)))
 	if company_cash < cash_floor:
 		negative_cash_turns += 1
 		candidates.append({
@@ -2414,6 +2660,7 @@ func end_quarter() -> Dictionary:
 	candidates.sort_custom(func(a, b): return int(a["prio"]) > int(b["prio"]))
 	last_report = candidates.slice(0, 3)
 	actions_this_turn = 0
+	quick_job_done_this_q = false
 
 	# Check insolvency / burnout collapse
 	if burnout >= 100:
@@ -2421,7 +2668,7 @@ func end_quarter() -> Dictionary:
 		outcome = "burnout_collapse"
 		rank = "failed"
 		final_equity = compute_net_equity()
-	elif negative_cash_turns >= 2 or personal_cash < -5000:
+	elif negative_cash_turns >= 2 or personal_cash < -50000:
 		game_over = true
 		outcome = "bankruptcy"
 		rank = "failed"
@@ -2432,7 +2679,7 @@ func end_quarter() -> Dictionary:
 		turn_index += 1
 		age = int(config.get("start_age", 25)) + int(turn_index / 4)
 		ap = ap_max
-		if not marriage_offered and marital_status == "single" and (age >= int(config.get("marriage_age_threshold", 30)) or personal_cash >= int(config.get("marriage_cash_threshold", 150000))):
+		if not marriage_offered and marital_status == "single" and (age >= int(config.get("marriage_age_threshold", 30)) or personal_cash >= int(config.get("marriage_cash_threshold", 1500000))):
 			marriage_pending = true
 			marriage_offered = true
 		if not endless_mode and turn_index >= max_turns:
@@ -2477,14 +2724,14 @@ func compute_net_equity() -> int:
 	var rec_sum := 0
 	for r in receivables:
 		rec_sum += int(r["amount"])
-	return company_cash + lg_restricted_cash + land_val + bld_val + rec_sum + get_inventory_value() - get_total_bank_debt()
+	return company_cash + lg_restricted_cash + land_val + bld_val + rec_sum + get_inventory_value() - get_total_bank_debt() - get_total_supplier_payables()
 
 
 func _evaluate_rank() -> void:
 	var survived_both := shocks_survived.has("gfc_2008") and shocks_survived.has("covid_2020")
 	if (
 		era == 3 and
-		final_equity >= 2400000 and
+		final_equity >= 24000000 and
 		int(stats["sites_completed"]) >= 8 and
 		survived_both and
 		owns_tier4() and
@@ -2492,9 +2739,9 @@ func _evaluate_rank() -> void:
 		governance_violations == 0
 	):
 		rank = "legendary"
-	elif era >= 2 and final_equity >= 800000 and int(stats["sites_completed"]) >= 4 and burnout < 85:
+	elif era >= 2 and final_equity >= 8000000 and int(stats["sites_completed"]) >= 4 and burnout < 85:
 		rank = "thriving"
-	elif final_equity >= 300000 and company_cash >= 0:
+	elif final_equity >= 3000000 and company_cash >= 0:
 		rank = "stable"
 	else:
 		rank = "survived"
@@ -2513,6 +2760,7 @@ static func fmt_money(val: int) -> String:
 func save_to_dict() -> Dictionary:
 	return {
 		"schema_version": 2,
+		"money_scale_v": 10,
 		"save_format": "godot4_g2_simcity",
 		"seed": seed_value,
 		"rng_state": rng.state,
@@ -2548,6 +2796,9 @@ func save_to_dict() -> Dictionary:
 		"vo_pending": vo_pending,
 		"vo_triggered_sites": vo_triggered_sites,
 		"bank_loans": bank_loans,
+		"suppliers": suppliers,
+		"supplier_payables": supplier_payables,
+		"quick_job_done_this_q": quick_job_done_this_q,
 		"inventory": inventory,
 		"equip_booked": equip_booked,
 		"market_prices": market_prices,
@@ -2596,10 +2847,12 @@ func load_from_dict(d: Dictionary) -> bool:
 	neglected_turns = maxi(0, int(d.get("neglected_turns", 0)))
 	actions_this_turn = maxi(0, int(d.get("actions_this_turn", 0)))
 	negative_cash_turns = maxi(0, int(d.get("negative_cash_turns", 0)))
-	company_cash = int(d.get("company_cash", 240000))
-	lg_restricted_cash = maxi(0, int(d.get("lg_restricted_cash", 0)))
-	personal_cash = int(d.get("personal_cash", 25000))
-	retained_earnings = int(d.get("retained_earnings", 0))
+	var scale_v := int(d.get("money_scale_v", 1))
+	var smul := 10 if scale_v < 10 else 1
+	company_cash = int(d.get("company_cash", 2400000)) * smul
+	lg_restricted_cash = maxi(0, int(d.get("lg_restricted_cash", 0))) * smul
+	personal_cash = int(d.get("personal_cash", 250000)) * smul
+	retained_earnings = int(d.get("retained_earnings", 0)) * smul
 	delivered_sla_clients = maxi(0, int(d.get("delivered_sla_clients", 0)))
 	tiles = []
 	for rt in d["tiles"]:
@@ -2613,7 +2866,7 @@ func load_from_dict(d: Dictionary) -> bool:
 			"building": sanitize_text(str(rt.get("building", "")), 20),
 			"level": clampi(int(rt.get("level", 0)), 0, 3),
 			"build_turns_left": clampi(int(rt.get("build_turns_left", 0)), 0, 5),
-			"purchase_price": maxi(0, int(rt.get("purchase_price", 0)))
+			"purchase_price": maxi(0, int(rt.get("purchase_price", 0))) * smul
 		})
 	sites = d.get("sites", []).duplicate(true)
 	delivered_sites = d.get("delivered_sites", []).duplicate(true)
@@ -2670,24 +2923,77 @@ func load_from_dict(d: Dictionary) -> bool:
 	var mp = d.get("market_prices", {})
 	for res in PROC_RES:
 		var dflt := get_base_price(str(res))
-		market_prices[res] = maxi(100, int(mp.get(res, dflt))) if mp is Dictionary else dflt
+		if mp is Dictionary and mp.has(res):
+			market_prices[res] = maxi(1000, int(mp[res]) * smul)
+		else:
+			market_prices[res] = dflt
 	market_deal_res = str(d.get("market_deal_res", ""))
 	if not PROC_STORED.has(market_deal_res):
 		market_deal_res = ""
 	shortage_note_shown = bool(d.get("shortage_note_shown", false))
 	bank_loans = d.get("bank_loans", []).duplicate(true) if d.get("bank_loans") is Array else []
+	suppliers = _default_suppliers()
+	var sup_d = d.get("suppliers", {})
+	if sup_d is Dictionary:
+		for k in suppliers.keys():
+			if sup_d.has(k) and sup_d[k] is Dictionary:
+				var sd: Dictionary = sup_d[k]
+				suppliers[k]["cum_volume"] = maxi(0, int(sd.get("cum_volume", 0))) * smul
+				suppliers[k]["tx_count"] = maxi(0, int(sd.get("tx_count", 0)))
+				suppliers[k]["credit_limit"] = maxi(0, int(sd.get("credit_limit", 0))) * smul
+				suppliers[k]["credit_used"] = maxi(0, int(sd.get("credit_used", 0))) * smul
+				suppliers[k]["on_time_payments"] = maxi(0, int(sd.get("on_time_payments", 0)))
+				suppliers[k]["late_defaults"] = maxi(0, int(sd.get("late_defaults", 0)))
+				suppliers[k]["last_reply_ar"] = sanitize_text(str(sd.get("last_reply_ar", "")), 180)
+				suppliers[k]["last_reply_en"] = sanitize_text(str(sd.get("last_reply_en", "")), 180)
+	supplier_payables = d.get("supplier_payables", []).duplicate(true) if d.get("supplier_payables") is Array else []
+	quick_job_done_this_q = bool(d.get("quick_job_done_this_q", false))
+	if smul > 1:
+		final_equity *= smul
+		for s in sites:
+			for mk in ["contract_value", "direct_cost_total", "direct_cost_remaining", "weekly_cost_base", "advance_received", "advance_deducted", "advance_deduct_per", "ipc_gross_per", "ipc_gross_booked", "total_retention", "retention_booked", "ret_deduct_per", "lg_locked", "vo_value", "ld_total"]:
+				if s.has(mk):
+					s[mk] = int(s[mk]) * smul
+		for ds_item in delivered_sites:
+			if ds_item is Dictionary and ds_item.has("value"):
+				ds_item["value"] = int(ds_item["value"]) * smul
+		for pb in pending_bids:
+			if pb is Dictionary:
+				for pk in ["v_bid", "v_ref", "bid_bond", "prep_cost"]:
+					if pb.has(pk):
+						pb[pk] = int(pb[pk]) * smul
+		if vo_pending.has("value"):
+			vo_pending["value"] = int(vo_pending["value"]) * smul
+		for sp_item in supplier_payables:
+			if sp_item is Dictionary and sp_item.has("amount"):
+				sp_item["amount"] = int(sp_item["amount"]) * smul
+		for r in receivables:
+			if r.has("amount"):
+				r["amount"] = int(r["amount"]) * smul
+		for bl in bank_loans:
+			for bk in ["principal", "remaining"]:
+				if bl.has(bk):
+					bl[bk] = int(bl[bk]) * smul
+		for res in PROC_STORED:
+			inventory[res]["cost"] = int(inventory[res]["cost"]) * smul
+		equip_booked["cost"] = int(equip_booked["cost"]) * smul
 	for s in sites:
 		if not s.has("phase") or not PROC_RES.has(str(s["phase"])):
 			s["phase"] = phase_for_progress(int(s.get("progress", 0)), int(s.get("duration_q", 2)))
+		var al = s.get("allocated", {})
+		if al is Dictionary and PROC_RES.has(str(al.get("res", ""))):
+			s["allocated"] = {"qty": clampi(int(al.get("qty", 0)), 0, 99), "cost": maxi(0, int(al.get("cost", 0))) * smul, "res": str(al.get("res", ""))}
+		else:
+			s["allocated"] = {"qty": 0, "cost": 0, "res": ""}
 	return true
 
 
 func _migrate_from_g1(g1: Dictionary) -> bool:
 	new_game(int(g1.get("seed", 424242)))
-	company_cash = int(g1.get("company_cash", 240000))
-	personal_cash = int(g1.get("personal_cash", 25000))
+	company_cash = int(g1.get("company_cash", 240000)) * 10
+	personal_cash = int(g1.get("personal_cash", 25000)) * 10
 	reputation = clampi(int(g1.get("reputation", 52)), 0, 100)
-	retained_earnings = int(g1.get("retained_earnings", 0))
+	retained_earnings = int(g1.get("retained_earnings", 0)) * 10
 	# Preserve legacy owned tiles with one-time historical fallback price
 	if g1.get("tiles") is Array and g1["tiles"].size() == 144:
 		for i in range(144):
@@ -2696,10 +3002,10 @@ func _migrate_from_g1(g1: Dictionary) -> bool:
 				tiles[i]["owner"] = "player"
 				tiles[i]["building"] = sanitize_text(str(ot.get("building", "")), 20)
 				tiles[i]["level"] = clampi(int(ot.get("level", 1)), 0, 3)
-				var pp := int(ot.get("purchase_price", 0))
+				var pp := int(ot.get("purchase_price", 0)) * 10
 				if pp <= 0 and int(tiles[i]["land_tier"]) >= 1:
-					var tdef: Dictionary = config.get("land_tiers", {}).get(str(int(tiles[i]["land_tier"])), {"base": 28000})
-					pp = int(tdef.get("base", 28000))
+					var tdef: Dictionary = config.get("land_tiers", {}).get(str(int(tiles[i]["land_tier"])), {"base": 280000})
+					pp = int(tdef.get("base", 280000))
 				tiles[i]["purchase_price"] = pp
 	return true
 

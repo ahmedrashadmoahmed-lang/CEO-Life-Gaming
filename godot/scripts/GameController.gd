@@ -65,6 +65,7 @@ var pending_build_tile := Vector2i(-1, -1)
 var inspected_tile := Vector2i(-1, -1)
 var tenders_tab := "available"
 var supply_tab := "buy"
+var backup_bid_mode: bool = false
 var nb_tab := "ledger"
 var bank_tenor_mode := "bridge" # bridge (match project remaining) | growth (6Q)
 var supply_qty: Dictionary = {"equipment": 1, "structure": 1, "finishing": 1}
@@ -995,7 +996,7 @@ func _open_tile_inspector(tx: int, ty: int) -> void:
 		)
 		vb.add_child(btn_u)
 		if b_id == "apartment":
-			var btn_r := _make_button(i18n.t("btn_rest") + " (500)", AMBER_BG, AMBER_INK, 44, 13)
+			var btn_r := _make_button(i18n.t("btn_rest") + " (5K)", AMBER_BG, AMBER_INK, 44, 13)
 			btn_r.pressed.connect(func():
 				var res := core.rest_action()
 				_show_toast(i18n.pick(res, "msg"))
@@ -1004,10 +1005,10 @@ func _open_tile_inspector(tx: int, ty: int) -> void:
 				_hide_sheets()
 			)
 			vb.add_child(btn_r)
-			var btn_inj := _make_button(i18n.t("btn_inject_10k"), PRIMARY_TEAL if core.personal_cash >= 10000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 10000 else INK_MUTED, 44, 12)
-			btn_inj.disabled = core.personal_cash < 10000
+			var btn_inj := _make_button(i18n.t("btn_inject_10k"), PRIMARY_TEAL if core.personal_cash >= 100000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 100000 else INK_MUTED, 44, 12)
+			btn_inj.disabled = core.personal_cash < 100000
 			btn_inj.pressed.connect(func():
-				var ri := core.inject_owner_equity(10000)
+				var ri := core.inject_owner_equity(100000)
 				_show_toast(i18n.pick(ri, "msg"))
 				core.save_game_file()
 				_refresh_hud()
@@ -1150,6 +1151,25 @@ func _open_tenders_sheet() -> void:
 	scroll.add_child(list_v)
 
 	if tenders_tab == "available":
+		var b_qj := _make_button(i18n.t("btn_quick_job"), AMBER_BG if (not core.quick_job_done_this_q and core.ap >= 1) else SURFACE_INSET, AMBER_INK if (not core.quick_job_done_this_q and core.ap >= 1) else INK_MUTED, 40, 11)
+		b_qj.disabled = core.quick_job_done_this_q or core.ap < 1
+		b_qj.pressed.connect(func():
+			var rqj := core.run_quick_job_action()
+			_show_toast(i18n.pick(rqj, "msg"))
+			core.save_game_file()
+			_refresh_hud()
+			_open_tenders_sheet()
+		)
+		list_v.add_child(b_qj)
+		if core.pending_bids.size() >= 1:
+			var b_bk := _make_button(i18n.t("btn_backup_bid_on" if backup_bid_mode else "btn_backup_bid_off"), PRIMARY_TEAL if backup_bid_mode else SURFACE_INSET, Color.WHITE if backup_bid_mode else INK_DARK, 38, 11)
+			b_bk.pressed.connect(func():
+				backup_bid_mode = not backup_bid_mode
+				_open_tenders_sheet()
+			)
+			list_v.add_child(b_bk)
+		else:
+			backup_bid_mode = false
 		for item in core.get_available_tenders():
 			var td: Dictionary = item["def"]
 			var sid := str(item["id"])
@@ -1186,7 +1206,8 @@ func _open_tenders_sheet() -> void:
 
 			var fit_key := str(item.get("fit", "good"))
 			var fit_lbl := Label.new()
-			fit_lbl.text = i18n.t("lbl_fit_" + fit_key) + " · %s: %s" % [i18n.t("lbl_bid_bond"), EconomyCore.fmt_money(bb)]
+			var del_txt := ("دفعة 15%% · تحصيل %dQ" if i18n.is_rtl() else "15%% adv · %dQ pay") % core.get_collect_delay()
+			fit_lbl.text = "%s · %s · %s: %s" % [i18n.t("lbl_fit_" + fit_key), del_txt, i18n.t("lbl_bid_bond"), EconomyCore.fmt_money(bb)]
 			var fit_col := GOOD_GREEN if fit_key == "good" else (AMBER_INK if fit_key == "tight" else BAD_RED)
 			_style_label(fit_lbl, 11, fit_col)
 			cv.add_child(fit_lbl)
@@ -1219,7 +1240,7 @@ func _open_tenders_sheet() -> void:
 					bbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 					bbtn.disabled = locked_bt
 					bbtn.pressed.connect(func():
-						var res := core.submit_bid(sid, bt)
+						var res := core.submit_bid(sid, bt, backup_bid_mode)
 						_show_toast(i18n.pick(res, "msg"))
 						core.save_game_file()
 						_refresh_hud()
@@ -1337,17 +1358,105 @@ func _open_supply_sheet() -> void:
 	_make_sheet_header(vb, i18n.t("supply_title"))
 
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
+	tabs.add_theme_constant_override("separation", 4)
 	vb.add_child(tabs)
-	var b_tab_buy := _make_button(i18n.t("tab_supply_buy"), INK_DARK if supply_tab == "buy" else SURFACE_INSET, BG_CREAM if supply_tab == "buy" else INK_DARK, 38, 12)
+	var b_tab_buy := _make_button(i18n.t("tab_supply_buy"), INK_DARK if supply_tab == "buy" else SURFACE_INSET, BG_CREAM if supply_tab == "buy" else INK_DARK, 38, 11)
 	b_tab_buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_tab_buy.pressed.connect(func(): supply_tab = "buy"; _open_supply_sheet())
 	tabs.add_child(b_tab_buy)
 	var d_cnt := (" (%d)" % core.sites.size()) if not core.sites.is_empty() else ""
-	var b_tab_dsp := _make_button(i18n.t("tab_supply_dispatch") + d_cnt, INK_DARK if supply_tab == "dispatch" else SURFACE_INSET, BG_CREAM if supply_tab == "dispatch" else INK_DARK, 38, 12)
+	var b_tab_dsp := _make_button(i18n.t("tab_supply_dispatch") + d_cnt, INK_DARK if supply_tab == "dispatch" else SURFACE_INSET, BG_CREAM if supply_tab == "dispatch" else INK_DARK, 38, 11)
 	b_tab_dsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_tab_dsp.pressed.connect(func(): supply_tab = "dispatch"; _open_supply_sheet())
 	tabs.add_child(b_tab_dsp)
+	var b_tab_crd := _make_button(i18n.t("tab_supply_credit"), INK_DARK if supply_tab == "credit" else SURFACE_INSET, BG_CREAM if supply_tab == "credit" else INK_DARK, 38, 11)
+	b_tab_crd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_tab_crd.pressed.connect(func(): supply_tab = "credit"; _open_supply_sheet())
+	tabs.add_child(b_tab_crd)
+
+	if supply_tab == "credit":
+		var csc := ScrollContainer.new()
+		csc.custom_minimum_size = Vector2(0, 340)
+		csc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		vb.add_child(csc)
+		var cv_box := VBoxContainer.new()
+		cv_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cv_box.add_theme_constant_override("separation", 6)
+		csc.add_child(cv_box)
+		for res in ["structure", "finishing", "equipment"]:
+			var r := str(res)
+			if not core.suppliers.has(r):
+				continue
+			var sup: Dictionary = core.suppliers[r]
+			var lim := int(sup.get("credit_limit", 0))
+			var used := int(sup.get("credit_used", 0))
+			var avail_c := maxi(0, lim - used)
+			var card := PanelContainer.new()
+			card.add_theme_stylebox_override("panel", _make_style(CARD_WHITE, PRIMARY_TEAL if lim > 0 else BORDER_WARM, 12, 2 if lim > 0 else 1, 8))
+			cv_box.add_child(card)
+			var sv := VBoxContainer.new()
+			sv.add_theme_constant_override("separation", 4)
+			card.add_child(sv)
+			var snm := Label.new()
+			snm.text = "%s (%s)" % [i18n.pick(sup, "name"), i18n.t("phase_" + r)]
+			snm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_style_label(snm, 12, INK_DARK)
+			sv.add_child(snm)
+			var smet := Label.new()
+			smet.text = "%s: %s (%d) · %s: %s · %s: %s · %s: %s" % [
+				i18n.t("lbl_sup_volume"), EconomyCore.fmt_money(int(sup.get("cum_volume", 0))), int(sup.get("tx_count", 0)),
+				i18n.t("lbl_sup_limit"), EconomyCore.fmt_money(lim),
+				i18n.t("lbl_sup_used"), EconomyCore.fmt_money(used),
+				i18n.t("lbl_sup_avail"), EconomyCore.fmt_money(avail_c)
+			]
+			smet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_style_label(smet, 11, INK_MUTED)
+			sv.add_child(smet)
+			var reply_txt := i18n.pick(sup, "last_reply")
+			if reply_txt != "":
+				var rpl := Label.new()
+				rpl.text = reply_txt
+				rpl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				rpl.add_theme_stylebox_override("normal", _make_style(TEAL_BG if lim > 0 else AMBER_BG, BORDER_WARM, 6, 1, 5))
+				_style_label(rpl, 11, TEAL_TEXT if lim > 0 else AMBER_INK)
+				sv.add_child(rpl)
+			var ar := HBoxContainer.new()
+			ar.add_theme_constant_override("separation", 4)
+			sv.add_child(ar)
+			var b_neg := _make_button(i18n.t("btn_negotiate_credit"), INK_DARK, BG_CREAM, 36, 10)
+			b_neg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b_neg.pressed.connect(func():
+				var rn := core.negotiate_supplier_credit(r)
+				_show_toast(i18n.pick(rn, "msg"))
+				core.save_game_file()
+				_refresh_hud()
+				_open_supply_sheet()
+			)
+			ar.add_child(b_neg)
+			var b_bc := _make_button(i18n.t("btn_buy_credit"), PRIMARY_TEAL if avail_c >= core.get_market_price(r) else SURFACE_INSET, Color.WHITE if avail_c >= core.get_market_price(r) else INK_MUTED, 36, 10)
+			b_bc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b_bc.disabled = (lim <= 0 or avail_c < core.get_market_price(r))
+			b_bc.pressed.connect(func():
+				var rbc := core.buy_on_credit(r, 1)
+				_show_toast(i18n.pick(rbc, "msg"))
+				core.save_game_file()
+				_refresh_hud()
+				_open_supply_sheet()
+			)
+			ar.add_child(b_bc)
+			if used > 0:
+				var b_pay := _make_button(i18n.t("btn_pay_supplier"), AMBER_BORDER, Color.WHITE, 36, 10)
+				b_pay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				b_pay.disabled = core.company_cash <= 0
+				b_pay.pressed.connect(func():
+					var rp := core.pay_supplier_balance(r)
+					_show_toast(i18n.pick(rp, "msg"))
+					core.save_game_file()
+					_refresh_hud()
+					_open_supply_sheet()
+				)
+				ar.add_child(b_pay)
+		return
 
 	if supply_tab == "dispatch":
 		var pool_lbl := Label.new()
@@ -1692,7 +1801,7 @@ func _open_treasury_sheet() -> void:
 	var l_row := HBoxContainer.new()
 	l_row.add_theme_constant_override("separation", 4)
 	bv.add_child(l_row)
-	for l_item in [{"amt": 50000, "k": "btn_loan_50k"}, {"amt": 100000, "k": "btn_loan_100k"}, {"amt": 200000, "k": "btn_loan_200k"}]:
+	for l_item in [{"amt": 500000, "k": "btn_loan_50k"}, {"amt": 1000000, "k": "btn_loan_100k"}, {"amt": 2000000, "k": "btn_loan_200k"}]:
 		var l_amt: int = int(l_item["amt"])
 		var lb := _make_button(i18n.t(str(l_item["k"])), PRIMARY_TEAL if avail_cr >= l_amt else SURFACE_INSET, Color.WHITE if avail_cr >= l_amt else INK_MUTED, 38, 11)
 		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1721,43 +1830,43 @@ func _open_treasury_sheet() -> void:
 	var inj_r := HBoxContainer.new()
 	inj_r.add_theme_constant_override("separation", 4)
 	vb.add_child(inj_r)
-	var b5 := _make_button(i18n.t("btn_inject_5k"), PRIMARY_TEAL if core.personal_cash >= 5000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 5000 else INK_MUTED, 42, 11)
+	var b5 := _make_button(i18n.t("btn_inject_5k"), PRIMARY_TEAL if core.personal_cash >= 50000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 50000 else INK_MUTED, 42, 11)
 	b5.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b5.disabled = core.personal_cash < 5000
+	b5.disabled = core.personal_cash < 50000
 	b5.pressed.connect(func():
-		var r := core.inject_owner_equity(5000)
+		var r := core.inject_owner_equity(50000)
 		_show_toast(i18n.pick(r, "msg"))
 		core.save_game_file()
 		_refresh_hud()
 		_open_treasury_sheet()
 	)
 	inj_r.add_child(b5)
-	var b10 := _make_button("ضخ 10K" if i18n.is_rtl() else "Inject 10K", PRIMARY_TEAL if core.personal_cash >= 10000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 10000 else INK_MUTED, 42, 11)
+	var b10 := _make_button("ضخ 100K" if i18n.is_rtl() else "Inject 100K", PRIMARY_TEAL if core.personal_cash >= 100000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 100000 else INK_MUTED, 42, 11)
 	b10.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b10.disabled = core.personal_cash < 10000
+	b10.disabled = core.personal_cash < 100000
 	b10.pressed.connect(func():
-		var r := core.inject_owner_equity(10000)
+		var r := core.inject_owner_equity(100000)
 		_show_toast(i18n.pick(r, "msg"))
 		core.save_game_file()
 		_refresh_hud()
 		_open_treasury_sheet()
 	)
 	inj_r.add_child(b10)
-	var b20 := _make_button("ضخ 20K" if i18n.is_rtl() else "Inject 20K", PRIMARY_TEAL if core.personal_cash >= 20000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 20000 else INK_MUTED, 42, 11)
+	var b20 := _make_button("ضخ 200K" if i18n.is_rtl() else "Inject 200K", PRIMARY_TEAL if core.personal_cash >= 200000 else SURFACE_INSET, Color.WHITE if core.personal_cash >= 200000 else INK_MUTED, 42, 11)
 	b20.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b20.disabled = core.personal_cash < 20000
+	b20.disabled = core.personal_cash < 200000
 	b20.pressed.connect(func():
-		var r := core.inject_owner_equity(20000)
+		var r := core.inject_owner_equity(200000)
 		_show_toast(i18n.pick(r, "msg"))
 		core.save_game_file()
 		_refresh_hud()
 		_open_treasury_sheet()
 	)
 	inj_r.add_child(b20)
-	var all_amt := int(floor(float(core.personal_cash) / 1000.0)) * 1000
-	var ball := _make_button(i18n.t("btn_inject_all"), INK_DARK if all_amt >= 1000 else SURFACE_INSET, Color.WHITE if all_amt >= 1000 else INK_MUTED, 42, 11)
+	var all_amt := int(floor(float(core.personal_cash) / 10000.0)) * 10000
+	var ball := _make_button(i18n.t("btn_inject_all"), INK_DARK if all_amt >= 10000 else SURFACE_INSET, Color.WHITE if all_amt >= 10000 else INK_MUTED, 42, 11)
 	ball.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ball.disabled = all_amt < 1000
+	ball.disabled = all_amt < 10000
 	ball.pressed.connect(func():
 		var r := core.inject_owner_equity(all_amt)
 		_show_toast(i18n.pick(r, "msg"))
@@ -1769,7 +1878,7 @@ func _open_treasury_sheet() -> void:
 
 	var bdiv := _make_button(i18n.t("lbl_dividend"), AMBER_BG, AMBER_INK, 42, 12)
 	bdiv.pressed.connect(func():
-		var r := core.pay_dividend(15000)
+		var r := core.pay_dividend(150000)
 		_show_toast(i18n.pick(r, "msg"))
 		core.save_game_file()
 		_refresh_hud()
@@ -2144,7 +2253,7 @@ func _open_notebook() -> void:
 	var binj := _make_button(i18n.t("lbl_inject"), TEAL_BG, TEAL_TEXT, 44, 11)
 	binj.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	binj.pressed.connect(func():
-		var r := core.inject_owner_equity(20000)
+		var r := core.inject_owner_equity(200000)
 		_show_toast(i18n.pick(r, "msg"))
 		core.save_game_file()
 		_refresh_hud()
@@ -2154,7 +2263,7 @@ func _open_notebook() -> void:
 	var bdiv := _make_button(i18n.t("lbl_dividend"), AMBER_BG, AMBER_INK, 44, 11)
 	bdiv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bdiv.pressed.connect(func():
-		var r := core.pay_dividend(15000)
+		var r := core.pay_dividend(150000)
 		_show_toast(i18n.pick(r, "msg"))
 		core.save_game_file()
 		_refresh_hud()

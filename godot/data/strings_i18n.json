@@ -8,8 +8,8 @@
     "en": "2000–2026+ · SimCity Grid + Eras"
   },
   "start_sub": {
-    "ar": "ابدأ في يناير 2000 وعمرك 25 سنة برأس مال حر. اشترِ أراضٍ من 25K إلى 650K، قدّم على عدة مناقصات، عبر أزمة 2008 وكورونا 2020، وابنِ إمبراطوريتك حتى 2026+!",
-    "en": "Start in Jan 2000 at age 25 with free capital. Buy plots from 25K to 650K, bid on multiple tenders, survive 2008 & COVID-19 (2020), and build your empire to 2026+!"
+    "ar": "ابدأ في يناير 2000 وعمرك 25 سنة برأس مال حر. اشترِ أراضٍ من 250K إلى 6.5M، قدّم على عدة مناقصات، عبر أزمة 2008 وكورونا 2020، وابنِ إمبراطوريتك حتى 2026+!",
+    "en": "Start in Jan 2000 at age 25 with free capital. Buy plots from 250K to 6.5M, bid on multiple tenders, survive 2008 & COVID-19 (2020), and build your empire to 2026+!"
   },
   "btn_start": {
     "ar": "ابدأ الإمبراطورية",
@@ -252,12 +252,12 @@
     "en": "Personal Milestone: Marriage"
   },
   "marriage_desc": {
-    "ar": "وصلت لمرحلة استقرار. يمكنك الزواج الآن (60K من رصيدك الشخصي، −15 احتراق، +3 تعافٍ ربعي، +600 معيشة) أو التأجيل بلا عقوبة.",
-    "en": "You reached personal stability. Marry now (60K personal, -15 burnout, +3 recovery/Q, +600 living) or defer with no penalty."
+    "ar": "وصلت لمرحلة استقرار. يمكنك الزواج الآن (600K من رصيدك الشخصي، −15 احتراق، +3 تعافٍ ربعي، +6K معيشة) أو التأجيل بلا عقوبة.",
+    "en": "You reached personal stability. Marry now (600K personal, -15 burnout, +3 recovery/Q, +6K living) or defer with no penalty."
   },
   "btn_marry": {
-    "ar": "تزوّج الآن (60K شخصي)",
-    "en": "Marry Now (60K Personal)"
+    "ar": "تزوّج الآن (600K شخصي)",
+    "en": "Marry Now (600K Personal)"
   },
   "btn_defer": {
     "ar": "تأجيل الآن",
@@ -332,12 +332,12 @@
     "en": "Personal Wallet"
   },
   "lbl_inject": {
-    "ar": "ضخ من جيبك للشركة (20K)",
-    "en": "Owner Equity Inject (20K)"
+    "ar": "ضخ من جيبك للشركة (200K)",
+    "en": "Owner Equity Inject (200K)"
   },
   "lbl_dividend": {
-    "ar": "توزيع أرباح قانوني (15K)",
-    "en": "Legal Dividend (15K)"
+    "ar": "توزيع أرباح قانوني (150K)",
+    "en": "Legal Dividend (150K)"
   },
   "lbl_energy": {
     "ar": "الطاقة",
@@ -492,12 +492,12 @@
     "en": "Treasury, Assets & Cash"
   },
   "btn_inject_10k": {
-    "ar": "ضخ 10K من جيبك للشركة",
-    "en": "Inject 10K Personal -> Corp"
+    "ar": "ضخ 100K من جيبك للشركة",
+    "en": "Inject 100K Personal -> Corp"
   },
   "btn_inject_20k": {
-    "ar": "ضخ 20K من جيبك للشركة",
-    "en": "Inject 20K Personal -> Corp"
+    "ar": "ضخ 200K من جيبك للشركة",
+    "en": "Inject 200K Personal -> Corp"
   },
   "btn_sell_prop": {
     "ar": "بيع العقار والأرض (70%)",
@@ -532,16 +532,16 @@
     "en": "Growth 6Q"
   },
   "btn_loan_50k": {
-    "ar": "قرض 50K",
-    "en": "Loan 50K"
+    "ar": "قرض 500K",
+    "en": "Loan 500K"
   },
   "btn_loan_100k": {
-    "ar": "قرض 100K",
-    "en": "Loan 100K"
+    "ar": "قرض 1M",
+    "en": "Loan 1M"
   },
   "btn_loan_200k": {
-    "ar": "قرض 200K",
-    "en": "Loan 200K"
+    "ar": "قرض 2M",
+    "en": "Loan 2M"
   },
   "btn_repay_loan": {
     "ar": "سداد مبكر للقرض",
@@ -572,8 +572,8 @@
     "en": "Build/Upgrade Yard"
   },
   "btn_inject_5k": {
-    "ar": "ضخ 5K",
-    "en": "Inject 5K"
+    "ar": "ضخ 50K",
+    "en": "Inject 50K"
   },
   "btn_inject_all": {
     "ar": "ضخ الكل",
@@ -614,5 +614,49 @@
   "lbl_no_sites_dispatch": {
     "ar": "لا توجد مشاريع نشطة لتوزيع المخزون عليها — قدّم على مناقصة أولًا.",
     "en": "No active sites to dispatch stock to — bid on a tender first."
+  },
+  "tab_supply_credit": {
+    "ar": "تفاوض الآجل",
+    "en": "Trade Credit"
+  },
+  "btn_negotiate_credit": {
+    "ar": "تفاوض على الآجل",
+    "en": "Negotiate Credit"
+  },
+  "btn_buy_credit": {
+    "ar": "شراء بالآجل (+1)",
+    "en": "Buy on Credit (+1)"
+  },
+  "btn_pay_supplier": {
+    "ar": "سداد آجل المورد",
+    "en": "Pay Supplier"
+  },
+  "lbl_sup_volume": {
+    "ar": "حجم التعامل",
+    "en": "Volume"
+  },
+  "lbl_sup_limit": {
+    "ar": "حد الآجل",
+    "en": "Credit Limit"
+  },
+  "lbl_sup_used": {
+    "ar": "مستخدم",
+    "en": "Used"
+  },
+  "lbl_sup_avail": {
+    "ar": "متاح",
+    "en": "Avail"
+  },
+  "btn_quick_job": {
+    "ar": "شغلانة مباشرة (تغطية مصاريف · 1 AP)",
+    "en": "Quick Direct Job (OpEx Cover · 1 AP)"
+  },
+  "btn_backup_bid_on": {
+    "ar": "عطاء احتياطي: مفعل (يُلغى لو فزت بالأول)",
+    "en": "Backup Bid: ON (auto-cancel if primary wins)"
+  },
+  "btn_backup_bid_off": {
+    "ar": "عطاء احتياطي: إيقاف (اضغط للتفعيل)",
+    "en": "Backup Bid: OFF (tap for backup)"
   }
 }
