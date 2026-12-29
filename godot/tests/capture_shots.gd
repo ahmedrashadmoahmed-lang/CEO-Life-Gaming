@@ -60,10 +60,14 @@ func _run_captures() -> void:
 	game._refresh_hud()
 	await _save_shot("g2-city-ar-390x844.png")
 
-	# Tenders Sheet
+	# Tenders Sheet (M1: Contractor Grade 5->1 + scaled contracts + fit badges)
 	game.tenders_tab = "available"
 	game._open_tenders_sheet()
 	await _save_shot("g2-tenders-ar-390x844.png")
+
+	# Treasury & Assets Sheet (Clickable Corp/Pers -> Inject 10K/20K + Sell Property/Land!)
+	game._open_treasury_sheet()
+	await _save_shot("g2-treasury-ar-390x844.png")
 
 	# Era Sheet
 	game._open_era_sheet()

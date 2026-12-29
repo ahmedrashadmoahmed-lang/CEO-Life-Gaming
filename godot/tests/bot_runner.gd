@@ -268,7 +268,69 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	if oc.overtrading_active:
 		errors.append("P8 failed: pre-funded 2-site contractor falsely triggered Overtrading")
 
-	print("PROCUREMENT_CHECKS_DONE p4=" + JSON.stringify(runs) + " errors=" + str(errors.size() - n0))
+	# M1_A. Contractor Grade (5 -> 4 -> 3 -> 2 -> 1) progression & monotonic scaling tender values
+	var gc = EconomyCoreScript.new()
+	gc.new_game(42)
+	var s0_def: Dictionary = gc._get_tender_def("S0")
+	var v_g5: int = gc.get_effective_tender_value(s0_def)
+	if int(gc.get_contractor_grade()["grade"]) != 5 or v_g5 != 300000:
+		errors.append("M1_A failed at Grade 5: " + str(gc.get_contractor_grade()) + " v=" + str(v_g5))
+	gc.stats["sites_completed"] = 2
+	gc.company_cash = 350000
+	var v_g4: int = gc.get_effective_tender_value(s0_def)
+	if int(gc.get_contractor_grade()["grade"]) != 4 or v_g4 <= v_g5:
+		errors.append("M1_A failed at Grade 4: v_g4=" + str(v_g4))
+	gc.stats["sites_completed"] = 16
+	gc.company_cash = 3200000
+	gc.reputation = 75
+	var v_g1: int = gc.get_effective_tender_value(s0_def)
+	if int(gc.get_contractor_grade()["grade"]) != 1 or v_g1 <= v_g4:
+		errors.append("M1_A failed at Grade 1: v_g1=" + str(v_g1))
+
+	# M1_B. Tender fit classification ("good"/"tight"/"high") & AoE Campaign Objective progression
+	var fc = EconomyCoreScript.new()
+	fc.new_game(11)
+	if str(fc.get_current_objective()["action"]) != "buy_land":
+		errors.append("M1_B failed: initial objective should be buy_land")
+	fc.stats["lands_bought"] = 1
+	if str(fc.get_current_objective()["action"]) != "build":
+		errors.append("M1_B failed: step 2 objective should be build")
+	fc.company_cash = 1000
+	var av_low: Array = fc.get_available_tenders()
+	if str(av_low[0]["fit"]) != "high":
+		errors.append("M1_B failed: low cash should yield fit=high, got " + str(av_low[0]["fit"]))
+	fc.company_cash = 240000
+	var av_hi: Array = fc.get_available_tenders()
+	if str(av_hi[0]["fit"]) != "good":
+		errors.append("M1_B failed: high cash should yield fit=good, got " + str(av_hi[0]["fit"]))
+	if fc.get_market_ticker_text(true) == "" or fc.get_market_ticker_text(false) == "":
+		errors.append("M1_B failed: empty ticker text")
+
+	# M1_C. sell_property() refunds 70% of land+building basis, posts loss to RE, and protects HQ/Apartment
+	var sp = EconomyCoreScript.new()
+	sp.new_game(99)
+	if bool(sp.sell_property(6, 6)["ok"]) or bool(sp.sell_property(3, 8)["ok"]):
+		errors.append("M1_C failed: HQ or Apartment should be protected from sale")
+	sp.buy_land(8, 6)
+	sp.build_on_tile("warehouse", 8, 6)
+	var sp_re0: int = sp.retained_earnings
+	var sp_cash0: int = sp.company_cash
+	var sp_res: Dictionary = sp.sell_property(8, 6)
+	if not bool(sp_res["ok"]) or sp.company_cash <= sp_cash0 or sp.retained_earnings >= sp_re0 or str(sp.get_tile(8, 6)["owner"]) != "none":
+		errors.append("M1_C failed: sell_property() accounting mismatch: " + str(sp_res))
+
+	# M1_D. Bank Financing: delta_equity == 0 on draw, interest hits RE, principal does not, repay clears debt
+	var bk = EconomyCoreScript.new()
+	bk.new_game(77)
+	var eq_b0: int = bk.compute_net_equity()
+	var lr: Dictionary = bk.take_bank_loan(50000, 3)
+	if not bool(lr["ok"]) or bk.get_total_bank_debt() != 50000 or bk.compute_net_equity() != eq_b0:
+		errors.append("M1_D failed on draw: " + str(lr))
+	var rr: Dictionary = bk.repay_bank_loan()
+	if not bool(rr["ok"]) or bk.get_total_bank_debt() != 0 or bk.compute_net_equity() != eq_b0:
+		errors.append("M1_D failed on repay: " + str(rr))
+
+	print("PROCUREMENT_CHECKS_DONE p4=" + JSON.stringify(runs) + " m1_s0=" + str(v_g5) + "->" + str(v_g4) + "->" + str(v_g1) + " errors=" + str(errors.size() - n0))
 
 
 func _run_determinism_check(errors: Array[String]) -> void:
@@ -384,11 +446,13 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 			# Bid up to capacity only with strong cash reserve covering mobilization + LG + shock buffer!
 			var slots_open: int = c.get_max_parallel_sites() - c.get_effective_occupied_slots()
 			if slots_open > 0:
+				var g_mul: float = float(c.get_contractor_grade()["scale_mul"])
 				var pref_order := ["S5", "S4", "S3", "S0", "S2", "S1"] if c.era >= 3 else (["S3", "S0", "S2", "S1"] if c.era == 2 else ["S0", "S2", "S1"])
 				for sid in pref_order:
 					if slots_open <= 0:
 						break
-					var min_buf := 380000 if sid == "S5" else (260000 if sid == "S4" else (160000 if sid == "S3" else (90000 if sid == "S0" else 20000)))
+					var base_buf := 380000 if sid == "S5" else (260000 if sid == "S4" else (160000 if sid == "S3" else (90000 if sid == "S0" else 20000)))
+					var min_buf := int(round(float(base_buf) * (minf(1.35, g_mul) if sid in ["S1", "S2"] else g_mul)))
 					if c.company_cash < min_buf:
 						continue
 					var bt := "balanced" if c.turn_index < 8 else ("premium" if c.reputation >= 66 and c.era >= 2 and not c.sites.is_empty() else "balanced")
@@ -398,6 +462,13 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 			if not c.sites.is_empty():
 				c.inspect_site_action(str(c.sites[0]["id"]))
 			_procure_smart(c)
+			if c.company_cash < 0:
+				if c.get_total_bank_debt() == 0 and c.get_bank_credit_limit() >= 50000:
+					c.take_bank_loan(50000, c.get_bridge_tenor_q())
+				elif c.personal_cash >= 20000:
+					c.inject_owner_equity(20000)
+			elif c.get_total_bank_debt() > 0 and c.company_cash >= 250000:
+				c.repay_bank_loan()
 			if c.burnout >= 42 or c.energy < 45:
 				if c.ap >= 1:
 					c.rest_action()

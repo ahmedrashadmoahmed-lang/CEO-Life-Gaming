@@ -1,0 +1,173 @@
+extends SceneTree
+## Automated UI Action Reachability & Live Button Execution Audit (Ahmed's 2026-12-29 permanent rule).
+## Ensures EVERY player-facing action in EconomyCore is explicitly wired to a real button in GameController
+## AND clicks key newly added buttons inside the live instantiated Main.tscn scene.
+
+const REQUIRED_ACTIONS := [
+	"buy_land",
+	"sell_unbuilt_land",
+	"sell_property",
+	"build_on_tile",
+	"upgrade_tile",
+	"rest_action",
+	"inject_owner_equity",
+	"pay_dividend",
+	"marry_action",
+	"submit_bid",
+	"inspect_site_action",
+	"resolve_vo_decision",
+	"advance_era",
+	"buy_material",
+	"book_equipment",
+	"cancel_equipment_booking",
+	"secure_quarter_needs",
+	"end_quarter",
+	"enable_endless_mode",
+	"take_bank_loan",
+	"repay_bank_loan"
+]
+
+
+func _init() -> void:
+	call_deferred("_run_audit")
+
+
+func _find_button_by_text(node: Node, needle: String) -> Button:
+	if node.is_queued_for_deletion():
+		return null
+	if node is Button and node.visible and str((node as Button).text).find(needle) >= 0:
+		return node as Button
+	for ch in node.get_children():
+		var found := _find_button_by_text(ch, needle)
+		if found != null:
+			return found
+	return null
+
+
+func _run_audit() -> void:
+	var errors: Array[String] = []
+
+	# 1. Static wiring audit across ALL 19 player-facing actions
+	var f := FileAccess.open("res://scripts/GameController.gd", FileAccess.READ)
+	if not f:
+		print("FAIL: Cannot open GameController.gd")
+		quit(1)
+		return
+	var src := f.get_as_text()
+	var wired := 0
+	for act in REQUIRED_ACTIONS:
+		if src.find("." + act + "(") >= 0:
+			wired += 1
+		else:
+			errors.append("Unwired action in GameController.gd: " + act)
+
+	# 2. Live scene button execution audit inside Main.tscn
+	var scene := load("res://scenes/Main.tscn") as PackedScene
+	var game := scene.instantiate()
+	root.add_child(game)
+	await process_frame
+	game.start_overlay.visible = false
+	game.i18n.set_lang("en")
+	game._apply_language_direction()
+	game.core.new_game(424242)
+	game.world.setup(game.core)
+	game._refresh_hud()
+	await process_frame
+
+	# Test A: TopHUD Corp cash button opens Treasury sheet -> Inject 10K updates BOTH wallets
+	var corp_before: int = game.core.company_cash
+	var pers_before: int = game.core.personal_cash
+	game.btn_corp.emit_signal("pressed")
+	await process_frame
+	if not game.treasury_sheet.visible:
+		errors.append("TopHUD Corp button did not open treasury_sheet")
+	var btn_inj := _find_button_by_text(game.treasury_sheet, "Inject 10K")
+	if btn_inj == null or btn_inj.disabled:
+		errors.append("Inject 10K button missing or disabled with 25K personal cash")
+	else:
+		btn_inj.emit_signal("pressed")
+		await process_frame
+		if game.core.company_cash != corp_before + 10000 or game.core.personal_cash != pers_before - 10000:
+			errors.append("Inject 10K click did not move 10K personal -> company")
+
+	# Test B: Supply sheet Book +1 -> Cancel Hire refunds booking cleanly
+	game._open_supply_sheet()
+	await process_frame
+	var btn_book := _find_button_by_text(game.supply_sheet, "Book +1")
+	if btn_book == null:
+		errors.append("Book +1 button missing in supply_sheet")
+	else:
+		var c0: int = game.core.company_cash
+		btn_book.emit_signal("pressed")
+		await process_frame
+		if int(game.core.equip_booked["qty"]) != 1:
+			errors.append("Book +1 did not increment equip_booked qty")
+		var btn_cancel := _find_button_by_text(game.supply_sheet, "Cancel Hire")
+		if btn_cancel == null:
+			errors.append("Cancel Hire button missing after booking equipment")
+		else:
+			btn_cancel.emit_signal("pressed")
+			await process_frame
+			if int(game.core.equip_booked["qty"]) != 0 or game.core.company_cash != c0:
+				errors.append("Cancel Hire did not restore cash and clear booking")
+
+	# Test C: Sell Property button inside Treasury sheet sells built warehouse
+	game.core.buy_land(8, 6)
+	game.core.build_on_tile("warehouse", 8, 6)
+	game._open_treasury_sheet()
+	await process_frame
+	var btn_sell := _find_button_by_text(game.treasury_sheet, "Sell")
+	if btn_sell == null:
+		errors.append("Sell button missing in treasury_sheet for built warehouse")
+	else:
+		var c_pre: int = game.core.company_cash
+		btn_sell.emit_signal("pressed")
+		await process_frame
+		if str(game.core.get_tile(8, 6)["owner"]) != "none" or game.core.company_cash <= c_pre:
+			errors.append("Sell button did not sell built warehouse and credit cash")
+
+	# Test D: Negative cash Quarter Report shows Fix Cash Now button -> opens Treasury sheet
+	game.core.company_cash = -12000
+	game._open_weekly_report({"ended_year": 2000, "ended_q": 2, "delta_cash": -12000, "report": []})
+	await process_frame
+	var btn_fix := _find_button_by_text(game.weekly_report, "Fix Cash Now")
+	if btn_fix == null:
+		errors.append("Fix Cash Now button missing in negative-cash quarter report")
+	else:
+		btn_fix.emit_signal("pressed")
+		await process_frame
+		if not game.treasury_sheet.visible:
+			errors.append("Fix Cash Now button did not open treasury_sheet")
+
+	# Test E: Bank Financing inside Treasury sheet -> Loan 50K keeps equity unchanged, Repay clears debt
+	game.core.company_cash = 200000
+	var eq_pre_loan: int = game.core.compute_net_equity()
+	game._open_treasury_sheet()
+	await process_frame
+	var btn_loan := _find_button_by_text(game.treasury_sheet, "Loan 50K")
+	if btn_loan == null or btn_loan.disabled:
+		errors.append("Loan 50K button missing or disabled in treasury_sheet")
+	else:
+		btn_loan.emit_signal("pressed")
+		await process_frame
+		await process_frame
+		if game.core.get_total_bank_debt() != 50000 or game.core.compute_net_equity() != eq_pre_loan:
+			errors.append("Loan 50K did not record 50K debt with delta_equity == 0")
+		var btn_repay := _find_button_by_text(game.treasury_sheet, "Repay Loan Early")
+		if btn_repay == null or btn_repay.disabled:
+			errors.append("Repay Loan Early button missing after taking loan")
+		else:
+			btn_repay.emit_signal("pressed")
+			await process_frame
+			await process_frame
+			if game.core.get_total_bank_debt() != 0:
+				errors.append("Repay Loan Early did not clear bank debt")
+
+	if errors.is_empty():
+		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])
+		quit(0)
+	else:
+		for e in errors:
+			print("FAIL: " + e)
+		print("UI_ACTION_AUDIT_PASS=false (wired=%d/%d, errors=%d)" % [wired, REQUIRED_ACTIONS.size(), errors.size()])
+		quit(1)
