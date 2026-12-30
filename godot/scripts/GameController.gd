@@ -910,7 +910,8 @@ func _open_tile_inspector(tx: int, ty: int) -> void:
 	var t := core.get_tile(tx, ty)
 	var tier := int(t.get("land_tier", 0))
 	var b_id := str(t.get("building", ""))
-	var owned := str(t.get("owner", "")) == "player"
+	var owner_s := str(t.get("owner", ""))
+	var owned := (owner_s == "player")
 	var bdefs: Dictionary = core.config.get("buildings", {})
 
 	var title_txt := "(%d,%d)" % [tx, ty]
@@ -920,6 +921,15 @@ func _open_tile_inspector(tx: int, ty: int) -> void:
 		var tdef: Dictionary = core.config.get("land_tiers", {}).get(str(tier), {})
 		title_txt = "T%d · %s" % [tier, i18n.pick(tdef, "name")]
 	_make_sheet_header(vb, title_txt)
+
+	if owner_s == "sold":
+		var sl := Label.new()
+		sl.text = i18n.t("lbl_sold_landmark")
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sl.add_theme_stylebox_override("normal", _make_style(Color("#DCFCE7"), GOOD_GREEN, 10, 1, 8))
+		_style_label(sl, 13, GOOD_GREEN, HORIZONTAL_ALIGNMENT_CENTER)
+		vb.add_child(sl)
+		return
 
 	if not owned and tier >= 1:
 		var lp := core.get_land_price(tx, ty)
@@ -1004,7 +1014,18 @@ func _open_tile_inspector(tx: int, ty: int) -> void:
 			btn_sup.pressed.connect(func(): _open_supply_sheet())
 			vb.add_child(btn_sup)
 		if b_id != "hq" and b_id != "apartment":
-			var btn_sp := _make_button(i18n.t("btn_sell_prop"), SURFACE_INSET, BAD_RED, 44, 12)
+			var sq := core.get_property_sale_quote(tx, ty)
+			var is_dev := bool(sq.get("is_dev", false))
+			var sp_amt := int(sq.get("sale_price", 0))
+			var sp_prof := int(sq.get("profit", 0))
+			if is_dev:
+				var q_lbl := Label.new()
+				q_lbl.text = "%s: %s · %s: %s%s" % [i18n.t("lbl_dev_quote"), EconomyCore.fmt_money(sp_amt), i18n.t("lbl_dev_profit"), ("+" if sp_prof >= 0 else ""), EconomyCore.fmt_money(sp_prof)]
+				q_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				_style_label(q_lbl, 12, GOOD_GREEN if sp_prof >= 0 else BAD_RED)
+				vb.add_child(q_lbl)
+			var btn_sp_txt := ("%s • %s" % [i18n.t("btn_sell_profit") if (is_dev and sp_prof > 0) else i18n.t("btn_sell_prop"), EconomyCore.fmt_money(sp_amt)])
+			var btn_sp := _make_button(btn_sp_txt, GOOD_GREEN if (is_dev and sp_prof > 0) else SURFACE_INSET, Color.WHITE if (is_dev and sp_prof > 0) else BAD_RED, 46, 12)
 			btn_sp.pressed.connect(func():
 				var rs := core.sell_property(tx, ty)
 				_show_toast(i18n.pick(rs, "msg"))
@@ -1065,13 +1086,13 @@ func _refresh_build_palette_bar() -> void:
 	row.add_theme_constant_override("separation", 6)
 	vb.add_child(row)
 	var bdefs: Dictionary = core.config.get("buildings", {})
-	for b_id in ["warehouse", "sales_office", "showroom"]:
+	for b_id in ["res_building", "comm_tower", "warehouse", "sales_office"]:
 		var bdef: Dictionary = bdefs[b_id]
-		var locked: bool = (b_id == "showroom" and core.era < 2)
+		var locked: bool = (b_id == "comm_tower" and core.era < 2 and int(core.get_contractor_grade()["grade"]) > 4)
 		var sel: bool = (b_id == active_build_id)
 		var cost_lbl := EconomyCore.fmt_money(int(bdef["costs"][0]))
-		var txt := "%s\n%s" % [i18n.pick(bdef, "name"), ("A2+" if locked else cost_lbl)]
-		var b := _make_button(txt, AMBER_BG if sel else SURFACE_INSET, AMBER_INK if sel else (INK_MUTED if locked else INK_DARK), 48, 11)
+		var txt := "%s\n%s" % [i18n.pick(bdef, "name"), ("A2/G4" if locked else cost_lbl)]
+		var b := _make_button(txt, AMBER_BG if sel else SURFACE_INSET, AMBER_INK if sel else (INK_MUTED if locked else INK_DARK), 48, 10)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func():
 			active_build_id = b_id
@@ -1253,7 +1274,8 @@ func _open_tenders_sheet() -> void:
 					var wp := int(round(core.estimate_win_prob(sid, bt) * 100.0))
 					var mg := 12 if bt == "competitive" else (19 if bt == "balanced" else 27)
 					var locked_bt: bool = (core.era < int(st_def["min_era"]) and core.reputation < int(st_def["min_rep"]))
-					var bbtn := _make_button("%s\n%d%% • %d%%" % [i18n.pick(st_def, "name"), mg, wp], PRIMARY_TEAL if bt == "balanced" else SURFACE_INSET, Color.WHITE if bt == "balanced" else INK_DARK, 44, 11)
+					var btn_fmt := ("%s\nربح %d%% · فوز %d%%" if i18n.is_rtl() else "%s\nM %d%% · W %d%%") % [i18n.pick(st_def, "name"), mg, wp]
+					var bbtn := _make_button(btn_fmt, PRIMARY_TEAL if bt == "balanced" else SURFACE_INSET, Color.WHITE if bt == "balanced" else INK_DARK, 44, 11)
 					bbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 					bbtn.disabled = locked_bt
 					bbtn.pressed.connect(func():
@@ -1348,11 +1370,13 @@ func _open_tenders_sheet() -> void:
 			sub_r.add_theme_constant_override("separation", 4)
 			sv.add_child(sub_r)
 			var sid_cap := str(s["id"])
+			var sub_locked := int(s.get("turns_active", 0)) >= 1
 			for st_id in ["budget", "standard", "premium"]:
 				var tier_cap: String = str(st_id)
 				var is_sel := (cur_sub == tier_cap)
-				var sbtn := _make_button(i18n.t("sub_" + tier_cap), INK_DARK if is_sel else SURFACE_INSET, BG_CREAM if is_sel else INK_DARK, 38, 10)
+				var sbtn := _make_button(i18n.t("sub_" + tier_cap), INK_DARK if is_sel else SURFACE_INSET, BG_CREAM if is_sel else INK_DARK, 44, 10)
 				sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				sbtn.disabled = sub_locked
 				sbtn.pressed.connect(func():
 					var sr := core.set_site_subcontractor(sid_cap, tier_cap)
 					_show_toast(i18n.pick(sr, "msg"))
@@ -1816,19 +1840,32 @@ func _open_treasury_sheet() -> void:
 	var summary := Label.new()
 	var debt := core.get_total_bank_debt()
 	var avail_cr := maxi(0, core.get_bank_credit_limit() - debt)
-	summary.text = "%s: %s · %s: %s · %s: %s\n%s: %s · %s: %s · %s: %s\n%s: %s" % [
+	var pers_net := core.get_ceo_salary() - core.get_personal_living()
+	var pers_net_s := ("+" if pers_net >= 0 else "") + EconomyCore.fmt_money(pers_net)
+	var pers_lbl := ("صافي الشخصي/ربع" if i18n.is_rtl() else "Pers Net/Q")
+	summary.text = "%s: %s · %s: %s · %s: %s\n%s: %s · %s: %s · %s: %s\n%s: %s · %s: %s\n%s: %s (%s − %s)" % [
 		i18n.t("hud_corp"), EconomyCore.fmt_money(core.company_cash),
 		i18n.t("hud_pers"), EconomyCore.fmt_money(core.personal_cash),
 		i18n.t("lbl_debt"), EconomyCore.fmt_money(debt),
 		i18n.t("lbl_lg"), EconomyCore.fmt_money(core.lg_restricted_cash),
 		i18n.t("lbl_re"), EconomyCore.fmt_money(core.retained_earnings),
 		i18n.t("lbl_eq"), EconomyCore.fmt_money(core.compute_net_equity()),
-		i18n.t("lbl_in_transit_cash"), EconomyCore.fmt_money(core.get_pending_receivables_total())
+		i18n.t("lbl_in_transit_cash"), EconomyCore.fmt_money(core.get_pending_receivables_total()),
+		i18n.t("lbl_fixed_opex"), EconomyCore.fmt_money(core.get_quarterly_fixed_overhead()),
+		pers_lbl, pers_net_s, EconomyCore.fmt_money(core.get_ceo_salary()), EconomyCore.fmt_money(core.get_personal_living())
 	]
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.add_theme_stylebox_override("normal", _make_style(SURFACE_INSET, BORDER_WARM, 10, 1, 8))
 	_style_label(summary, 11, INK_DARK)
 	vb.add_child(summary)
+
+	if pers_net < 0 and core.personal_cash <= 4 * absi(pers_net):
+		var pw := Label.new()
+		pw.text = ("تحذير: رصيدك الشخصي ينخفض %s كل ربع — وزّع أرباحًا أو طوّر العصر!" % EconomyCore.fmt_money(pers_net)) if i18n.is_rtl() else ("Warning: Personal cash drops %s/Q — pay dividend or advance Era!" % EconomyCore.fmt_money(pers_net))
+		pw.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pw.add_theme_stylebox_override("normal", _make_style(Color("#FEE2E2"), BAD_RED, 8, 1, 6))
+		_style_label(pw, 11, BAD_RED, HORIZONTAL_ALIGNMENT_CENTER)
+		vb.add_child(pw)
 
 	# M1: Bank Financing Card (match remaining project duration OR hold cash longer for new projects)
 	var b_card := PanelContainer.new()
@@ -1969,15 +2006,12 @@ func _open_treasury_sheet() -> void:
 		found_any = true
 		var tx := int(t["x"])
 		var ty := int(t["y"])
-		var basis := int(t.get("purchase_price", 0))
 		var title_s := ("أرض فارغة (%d,%d)" % [tx, ty]) if i18n.is_rtl() else ("Empty Plot (%d,%d)" % [tx, ty])
-		var sale_val := int(round(float(basis) * 0.75))
+		var sq_t := core.get_property_sale_quote(tx, ty)
+		var sale_val := int(sq_t["sale_price"])
+		var prof_t := int(sq_t["profit"])
 		if bid != "" and bdefs.has(bid):
-			var costs: Array = bdefs[bid]["costs"]
-			var blv := clampi(int(t["level"]), 1, costs.size())
-			for i in range(blv):
-				basis += int(costs[i])
-			sale_val = int(round(float(basis) * 0.70))
+			var blv := clampi(int(t["level"]), 1, 3)
 			title_s = "%s (L%d · %d,%d)" % [i18n.pick(bdefs[bid], "name"), blv, tx, ty]
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", _make_style(CARD_WHITE, BORDER_WARM, 10, 1, 8))
@@ -1985,9 +2019,11 @@ func _open_treasury_sheet() -> void:
 		var row := HBoxContainer.new()
 		card.add_child(row)
 		var lbl := Label.new()
-		lbl.text = "%s\n+%s" % [title_s, EconomyCore.fmt_money(sale_val)]
+		var net_sign := "+" if prof_t >= 0 else ""
+		var sub_p := (("بيع %s · صافي %s%s" if i18n.is_rtl() else "Sale %s · Net %s%s") % [EconomyCore.fmt_money(sale_val), net_sign, EconomyCore.fmt_money(prof_t)])
+		lbl.text = "%s\n%s" % [title_s, sub_p]
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_style_label(lbl, 12, INK_DARK)
+		_style_label(lbl, 12, GOOD_GREEN if prof_t >= 0 else BAD_RED)
 		row.add_child(lbl)
 		var bs := _make_button("بيع" if i18n.is_rtl() else "Sell", Color("#FEE2E2"), BAD_RED, 44, 12)
 		bs.custom_minimum_size = Vector2(72, 44)

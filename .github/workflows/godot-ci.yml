@@ -1,0 +1,41 @@
+name: Godot 4.8 Quality & Balance Gates
+
+on:
+  push:
+    branches: [godot4-simcity-v1]
+  pull_request:
+    branches: [godot4-simcity-v1]
+
+jobs:
+  godot-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Godot 4.8 stable Linux headless
+        run: |
+          GODOT_VER="4.8-stable"
+          ZIP="Godot_v${GODOT_VER}_linux.x86_64.zip"
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VER}/${ZIP}" -o "${ZIP}"
+          unzip -q "${ZIP}"
+          chmod +x "Godot_v${GODOT_VER}_linux.x86_64"
+          mv "Godot_v${GODOT_VER}_linux.x86_64" ./godot-bin
+          ./godot-bin --version
+
+      - name: Import Godot project assets & global script classes (clean clone)
+        run: |
+          ./godot-bin --headless --path godot --import
+
+      - name: Run UI Action Reachability, Solvency & Starter Audit (ui_action_audit.gd)
+        run: |
+          set -o pipefail
+          ./godot-bin --headless --path godot -s res://tests/ui_action_audit.gd | tee ui_audit.log
+          grep -q "UI_ACTION_AUDIT_PASS=true" ui_audit.log
+
+      - name: Run 2,400-Run Monte Carlo Balance & Unit Gate (bot_runner.gd)
+        run: |
+          set -o pipefail
+          ./godot-bin --headless --path godot -s res://tests/bot_runner.gd | tee bot_gate.log
+          grep -q "ALL_G2_GATES_PASS=true" bot_gate.log

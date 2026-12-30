@@ -648,7 +648,7 @@
     "en": "Avail"
   },
   "btn_quick_job": {
-    "ar": "شغلانة مباشرة (تغطية مصاريف · 1 AP)",
+    "ar": "عمل مباشر (تغطية مصاريف · 1 AP)",
     "en": "Quick Direct Job (OpEx Cover · 1 AP)"
   },
   "btn_backup_bid_on": {
@@ -714,5 +714,37 @@
   "sub_premium": {
     "ar": "فئة أولى +3%",
     "en": "Premium +3%"
+  },
+  "lbl_sold_badge": {
+    "ar": "مباع",
+    "en": "Sold"
+  },
+  "btn_sell_profit": {
+    "ar": "بيع العقار بمكسب",
+    "en": "Sell for Profit"
+  },
+  "lbl_dev_quote": {
+    "ar": "سعر البيع المتوقع",
+    "en": "Est. Sale Price"
+  },
+  "lbl_dev_profit": {
+    "ar": "ربح التطوير",
+    "en": "Dev Profit"
+  },
+  "lbl_map_expands": {
+    "ar": "الخريطة تتوسّع مع العصور",
+    "en": "City expands each Era"
+  },
+  "lbl_locked_district": {
+    "ar": "منطقة توسّع (تُفتح في العصر القادم)",
+    "en": "Expansion zone (unlocks next Era)"
+  },
+  "lbl_sold_landmark": {
+    "ar": "مشروع مُباع وقائم على الخريطة — من تنفيذ شركتك",
+    "en": "Sold Landmark — Built by Your Company"
+  },
+  "lbl_fixed_opex": {
+    "ar": "مصاريف ثابتة/ربع",
+    "en": "Fixed OpEx/Q"
   }
 }

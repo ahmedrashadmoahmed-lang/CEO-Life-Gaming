@@ -316,8 +316,8 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	var sp_re0: int = sp.retained_earnings
 	var sp_cash0: int = sp.company_cash
 	var sp_res: Dictionary = sp.sell_property(8, 6)
-	if not bool(sp_res["ok"]) or sp.company_cash <= sp_cash0 or sp.retained_earnings >= sp_re0 or str(sp.get_tile(8, 6)["owner"]) != "none":
-		errors.append("M1_C failed: sell_property() accounting mismatch: " + str(sp_res))
+	if not bool(sp_res["ok"]) or sp.company_cash <= sp_cash0 or sp.retained_earnings >= sp_re0 or str(sp.get_tile(8, 6)["owner"]) != "sold" or str(sp.get_tile(8, 6)["building"]) != "warehouse":
+		errors.append("M1_C failed: sell_property() accounting/persistence mismatch: " + str(sp_res))
 
 	# M1_D. Bank Financing: delta_equity == 0 on draw, interest hits RE, principal does not, repay clears debt
 	var bk = EconomyCoreScript.new()
@@ -550,7 +550,7 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 			var in_shock: bool = not c.active_shocks.is_empty() and not c.has_active_shock("ai_infra_2025")
 			var wh_lv: int = c.get_building_level("warehouse", false)
 			var so_lv: int = c.get_building_level("sales_office", false)
-			var sh_lv: int = c.get_building_level("showroom", false)
+			var dev_done: bool = (c.get_building_level("res_building", false) >= 1 or c.get_building_level("comm_tower", false) >= 1 or int(c.stats.get("properties_sold", 0)) >= 1)
 			if not in_shock:
 				if wh_lv == 0 and c.company_cash >= 2100000:
 					_buy_closest(c, 7, 6, 1, 1800000)
@@ -558,13 +558,12 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 				if so_lv == 0 and c.era >= 2 and c.company_cash >= 3400000:
 					_buy_closest(c, 6, 6, 2, 1800000)
 					_build_on_owned(c, "sales_office", [2, 3, 1], 1400000)
-				if sh_lv == 0 and c.era >= 2 and c.company_cash >= 3600000:
+				if not dev_done and c.era >= 2 and c.company_cash >= 3600000:
 					_buy_closest(c, 6, 7, 2, 1900000)
-					_build_on_owned(c, "showroom", [2, 3, 1], 1400000)
+					_build_on_owned(c, "res_building", [2, 3, 1], 1400000)
 				if c.era >= 2:
 					_upgrade_if_ready(c, "warehouse", 2, 1800000)
 					_upgrade_if_ready(c, "sales_office", 2, 2200000)
-					_upgrade_if_ready(c, "showroom", 2, 2400000)
 				if c.get_hq_level() < 2 and int(c.stats["sites_completed"]) >= 1 and c.company_cash >= 2000000:
 					_upgrade_if_ready(c, "hq", 2, 1400000)
 				if c.era >= 2 and c.get_hq_level() < 3 and c.company_cash >= 4200000:
@@ -733,13 +732,16 @@ func _print_and_check_batch(label: String, res: Dictionary, errors: Array[String
 		)
 
 	var emp: Dictionary = res["empire_builder"]
+	var con: Dictionary = res["conservative_small"]
 	var ovt: Dictionary = res["overtrader"]
 	var pas: Dictionary = res["passive_hoarder"]
 	var rnd: Dictionary = res["random_bidder"]
 	var neg: Dictionary = res["neglectful"]
 
-	if float(emp["leg_pct"]) < 50.0 or float(emp["era3_pct"]) < 75.0:
-		errors.append(label + ": empire_builder weak (leg=" + str(emp["leg_pct"]) + "%, E3=" + str(emp["era3_pct"]) + "%)")
+	if float(con["fail_pct"]) > 40.0:
+		errors.append(label + ": conservative_small survival < 60% (fail=" + str(con["fail_pct"]) + "%)")
+	if float(emp["leg_pct"]) < 15.0 or float(emp["leg_pct"]) > 40.0 or float(emp["thriv_plus_pct"]) < 70.0 or float(emp["era3_pct"]) < 75.0:
+		errors.append(label + ": empire_builder out of band (leg=" + str(emp["leg_pct"]) + "%, thriv+=" + str(emp["thriv_plus_pct"]) + "%, E3=" + str(emp["era3_pct"]) + "%)")
 	for other in STRATEGIES:
 		if other != "empire_builder" and float(emp["leg_pct"]) <= float(res[other]["leg_pct"]):
 			errors.append(label + ": empire_builder does NOT lead legendary vs " + other)

@@ -103,13 +103,15 @@ func setup(economy: EconomyCore) -> void:
 
 func reset_default_view() -> void:
 	var vp := get_viewport().get_visible_rect().size if get_viewport() else Vector2(390, 844)
+	var bsize := int(core.get_map_bounds()["size"]) if core else 8
 	if vp.x < 520.0:
-		# Richer mobile framing showing apartment, HQ, sites & landmark details crisply
-		center_on_tile(5.4, 6.6, 0.49)
+		var zm := 0.50 if bsize <= 8 else (0.46 if bsize <= 10 else 0.44)
+		center_on_tile(5.5, 6.1, zm)
 	elif vp.y < 500.0:
-		center_on_tile(5.6, 6.5, 0.56)
+		center_on_tile(5.6, 6.2, 0.62 if bsize <= 8 else 0.56)
 	else:
-		center_on_tile(5.8, 6.2, 0.84)
+		var zd := 0.96 if bsize <= 8 else (0.88 if bsize <= 10 else 0.84)
+		center_on_tile(5.8, 5.8, zd)
 
 
 func tile_to_iso(tx: float, ty: float) -> Vector2:
@@ -215,7 +217,7 @@ func _handle_tap(screen_pos: Vector2) -> void:
 		return
 	var world_pos := get_canvas_transform().affine_inverse() * screen_pos
 	var tc := iso_to_tile(world_pos)
-	if tc.x < 0 or tc.y < 0 or tc.x >= 12 or tc.y >= 12:
+	if not core.is_tile_unlocked(tc.x, tc.y):
 		return
 	var now_ms := Time.get_ticks_msec()
 	if tc == _last_tap_tile and now_ms - _last_tap_ms < 320:
@@ -277,11 +279,14 @@ func _draw() -> void:
 	var sky_cols := PackedColorArray([Color("#9BC5DC"), Color("#9BC5DC"), Color("#EFE2CA"), Color("#EFE2CA")])
 	draw_polygon(sky_pts, sky_cols)
 
-	# Executive 3D beveled architectural plinth + soft ground drop shadow
-	var top := tile_to_iso(0, 0) + Vector2(0, -2)
-	var right := tile_to_iso(12, 0) + Vector2(2, 0)
-	var bot := tile_to_iso(12, 12) + Vector2(0, 2)
-	var left := tile_to_iso(0, 12) + Vector2(-2, 0)
+	# Executive 3D beveled architectural plinth around UNLOCKED Era bounds (grows 8x8 -> 10x10 -> 12x12!)
+	var bounds := core.get_map_bounds()
+	var bmin := int(bounds["min"])
+	var bmax := int(bounds["max"])
+	var top := tile_to_iso(bmin, bmin) + Vector2(0, -2)
+	var right := tile_to_iso(bmax + 1, bmin) + Vector2(2, 0)
+	var bot := tile_to_iso(bmax + 1, bmax + 1) + Vector2(0, 2)
+	var left := tile_to_iso(bmin, bmax + 1) + Vector2(-2, 0)
 	var slab_h := 40.0
 	# Soft multi-layer drop shadow under island
 	draw_colored_polygon(PackedVector2Array([
@@ -303,10 +308,10 @@ func _draw() -> void:
 
 	# Pass 1: Painterly ground terrain + connected roads + Nile corniche + Land Overlay
 	var grid_col := Color(0.16, 0.14, 0.10, 0.28) if mode != "inspect" else COL_GRID_LINE
-	for sum_xy in range(0, 23):
-		for x in range(12):
+	for sum_xy in range(bmin * 2, bmax * 2 + 1):
+		for x in range(bmin, bmax + 1):
 			var y := sum_xy - x
-			if y < 0 or y >= 12:
+			if y < bmin or y > bmax:
 				continue
 			var t: Dictionary = core.get_tile(x, y)
 			var pts := _diamond_points(x, y, 0.0)
@@ -421,15 +426,17 @@ func _draw() -> void:
 					draw_circle(p_to, 7.0, lcol)
 
 	# Pass 3: Y-sorted buildings, active sites, trees, empty plots & tender pins
-	for sum_xy in range(0, 23):
-		for x in range(12):
+	for sum_xy in range(bmin * 2, bmax * 2 + 1):
+		for x in range(bmin, bmax + 1):
 			var y := sum_xy - x
-			if y < 0 or y >= 12:
+			if y < bmin or y > bmax:
 				continue
 			var t: Dictionary = core.get_tile(x, y)
 			var z := str(t["zone"])
 			var b_id := str(t["building"])
-			var owned := str(t["owner"]) == "player"
+			var owner_s := str(t["owner"])
+			var owned := (owner_s == "player")
+			var is_sold := (owner_s == "sold")
 			var center := tile_to_iso(float(x), float(y)) + Vector2(0, HALF_H)
 			var active_s := _get_active_site_at(x, y)
 
@@ -471,16 +478,24 @@ func _draw() -> void:
 						tex_k = "hq_lv3"
 					else:
 						tex_k = "hq"
+				elif b_id == "res_building":
+					tex_k = "landmark_done" if textures.has("landmark_done") else "apartment"
+				elif b_id == "comm_tower":
+					tex_k = "hq_lv3" if textures.has("hq_lv3") else "landmark_done"
 				if textures.has(tex_k):
 					var scale_sz := 114.0 + float(lv - 1) * 14.0
 					if tex_k == "hq_lv3":
-						scale_sz = 152.0
+						scale_sz = 152.0 if b_id == "hq" else 138.0
 					_draw_shadow_ellipse(center + Vector2(0, 4), scale_sz * 0.40, scale_sz * 0.17, 0.24)
 					var rect := Rect2(center.x - scale_sz * 0.5, center.y - scale_sz * 0.78, scale_sz, scale_sz)
-					var under_build := int(t.get("build_turns_left", 0)) > 0
+					var under_build := int(t.get("build_turns_left", 0)) > 0 and not is_sold
 					var tint := Color(1, 1, 1, 0.92) if under_build else Color(1, 1, 1, 1)
 					draw_texture_rect(textures[tex_k], rect, false, tint)
-					if under_build:
+					if is_sold:
+						var s_pos := Vector2(center.x - 28, center.y - scale_sz * 0.78 + 2)
+						draw_rect(Rect2(s_pos, Vector2(56, 18)), Color("#15803D"), true)
+						draw_string(font, s_pos + Vector2(0, 13), "مباع" if is_rtl_ui else "Sold", HORIZONTAL_ALIGNMENT_CENTER, 56.0, 10, Color.WHITE)
+					elif under_build:
 						# Unmistakable golden scaffolding rim + Building badge so new structures NEVER look missing!
 						var sc_r := Rect2(center.x - 36, center.y - 42, 72, 46)
 						draw_rect(sc_r, Color("#F59E0B"), false, 2.2)
@@ -532,11 +547,11 @@ func _draw() -> void:
 				draw_rect(Rect2(center + Vector2(-24, -9), Vector2(48, 18)), badge_bg, true)
 				draw_string(font, center + Vector2(-24, 5), ptxt, HORIZONTAL_ALIGNMENT_CENTER, 48.0, 11, Color.WHITE)
 
-	# Pass 3b: Living city traffic (4 cars + Nile felucca sailboat + logistics truck!)
-	var p_row_l := tile_to_iso(0.4, 5.5)
-	var p_row_r := tile_to_iso(11.6, 5.5)
-	var p_col_t := tile_to_iso(5.5, 0.4)
-	var p_col_b := tile_to_iso(5.5, 11.6)
+	# Pass 3b: Living city traffic clipped to active Era island bounds!
+	var p_row_l := tile_to_iso(float(bmin) + 0.3, 5.5)
+	var p_row_r := tile_to_iso(float(bmax) + 0.7, 5.5)
+	var p_col_t := tile_to_iso(5.5, float(bmin) + 0.3)
+	var p_col_b := tile_to_iso(5.5, float(bmax) + 0.7)
 	var car_specs := [
 		[p_row_l, p_row_r, fmod(_anim_t * 0.08, 1.0), Color("#E11D48")],
 		[p_row_r, p_row_l, fmod(_anim_t * 0.07 + 0.45, 1.0), Color("#0EA5E9")],
@@ -549,15 +564,16 @@ func _draw() -> void:
 		draw_rect(Rect2(cp + Vector2(-5, -3), Vector2(10, 6)), cs[3], true)
 		draw_rect(Rect2(cp + Vector2(-5, -3), Vector2(10, 6)), Color("#0F172A"), false, 1.0)
 
-	# Tiny white-sailed Nile felucca gliding gently across the river (tiles 0..2, 0..1)
-	var f_u := 0.5 + 0.45 * sin(_anim_t * 0.24)
-	var f_pos := tile_to_iso(0.5 + f_u * 1.9, 1.0 + sin(_anim_t * 0.5) * 0.25)
-	draw_colored_polygon(PackedVector2Array([f_pos + Vector2(-10, 0), f_pos + Vector2(10, 0), f_pos + Vector2(6, 5), f_pos + Vector2(-6, 5)]), Color("#6B4423"))
-	draw_colored_polygon(PackedVector2Array([f_pos + Vector2(0, -1), f_pos + Vector2(1, -18), f_pos + Vector2(10, -2)]), Color("#FFFDF7"))
+	# Tiny white-sailed Nile felucca gliding gently across the river when waterfront is unlocked (Era 2+)
+	if bmin <= 1:
+		var f_u := 0.5 + 0.45 * sin(_anim_t * 0.24)
+		var f_pos := tile_to_iso(maxf(float(bmin) + 0.2, 0.5) + f_u * (1.2 if bmin == 1 else 1.9), maxf(float(bmin) + 0.2, 1.0) + sin(_anim_t * 0.5) * 0.15)
+		draw_colored_polygon(PackedVector2Array([f_pos + Vector2(-10, 0), f_pos + Vector2(10, 0), f_pos + Vector2(6, 5), f_pos + Vector2(-6, 5)]), Color("#6B4423"))
+		draw_colored_polygon(PackedVector2Array([f_pos + Vector2(0, -1), f_pos + Vector2(1, -18), f_pos + Vector2(10, -2)]), Color("#FFFDF7"))
 
 	var wh_pos := Vector2(-9999, -9999)
 	for t in core.tiles:
-		if str(t["building"]) == "warehouse" and int(t.get("build_turns_left", 0)) == 0:
+		if str(t["owner"]) == "player" and str(t["building"]) == "warehouse" and int(t.get("build_turns_left", 0)) == 0:
 			wh_pos = tile_to_iso(float(t["x"]), float(t["y"])) + Vector2(0, HALF_H)
 			break
 	if wh_pos.x > -5000.0 and not core.sites.is_empty():
@@ -582,7 +598,7 @@ func _draw() -> void:
 		var ok := bool(chk["ok"])
 		draw_colored_polygon(g_pts, Color(0.08, 0.50, 0.24, 0.42) if ok else Color(0.73, 0.11, 0.11, 0.45))
 		draw_polyline(g_pts + PackedVector2Array([g_pts[0]]), Color("#15803D") if ok else Color("#B91C1C"), 3.2)
-		var tex_k := "hq_lv1" if (ghost_building_id == "hq" and textures.has("hq_lv1")) else ghost_building_id
+		var tex_k := "hq_lv1" if (ghost_building_id == "hq" and textures.has("hq_lv1")) else ("landmark_done" if (ghost_building_id == "res_building" and textures.has("landmark_done")) else ("hq_lv3" if (ghost_building_id == "comm_tower" and textures.has("hq_lv3")) else ghost_building_id))
 		if textures.has(tex_k):
 			var gc := tile_to_iso(float(ghost_tile.x), float(ghost_tile.y)) + Vector2(0, HALF_H)
 			draw_texture_rect(textures[tex_k], Rect2(gc.x - 56, gc.y - 88, 112, 112), false, Color(0.55, 1.0, 0.65, 0.80) if ok else Color(1.0, 0.45, 0.45, 0.72))

@@ -72,6 +72,10 @@ func _run_audit() -> void:
 	# 2. Live scene button execution audit inside Main.tscn
 	var scene := load("res://scenes/Main.tscn") as PackedScene
 	var game := scene.instantiate()
+	if game == null or game.get_script() == null:
+		print("FAIL: Main.tscn / GameController.gd failed to load or parse (run godot --headless --import first)")
+		quit(1)
+		return
 	root.add_child(game)
 	await process_frame
 	game.start_overlay.visible = false
@@ -131,8 +135,8 @@ func _run_audit() -> void:
 		var c_pre: int = game.core.company_cash
 		btn_sell.emit_signal("pressed")
 		await process_frame
-		if str(game.core.get_tile(8, 6)["owner"]) != "none" or game.core.company_cash <= c_pre:
-			errors.append("Sell button did not sell built warehouse and credit cash")
+		if str(game.core.get_tile(8, 6)["owner"]) != "sold" or str(game.core.get_tile(8, 6)["building"]) != "warehouse" or game.core.company_cash <= c_pre:
+			errors.append("Sell button did not mark built warehouse as sold landmark and credit cash")
 
 	# Test D: Negative cash Quarter Report shows Fix Cash Now button -> opens Treasury sheet
 	game.core.company_cash = -120000
@@ -509,6 +513,99 @@ func _run_audit() -> void:
 		if str(game.core.sites[0].get("subcontractor_tier", "")) != "premium":
 			errors.append("Test M failed: clicking Premium +3% did not update subcontractor_tier")
 	game.tenders_tab = "available"
+
+	# Test N: Expanding Era Map (8x8->10x10->12x12) + Build-to-Sell Profit + Permanent "sold" Landmark + Subcontractor Lock after Q1
+	var cn = load("res://scripts/EconomyCore.gd").new()
+	cn.new_game(424242)
+	cn.era = 1
+	if int(cn.get_map_bounds()["size"]) != 8 or cn.is_tile_unlocked(0, 0) or not cn.is_tile_unlocked(6, 6):
+		errors.append("Test N failed: Era 1 must be 8x8 active core")
+	cn.era = 2
+	if int(cn.get_map_bounds()["size"]) != 10 or cn.is_tile_unlocked(0, 0) or not cn.is_tile_unlocked(1, 1):
+		errors.append("Test N failed: Era 2 must expand to 10x10")
+	cn.era = 3
+	if int(cn.get_map_bounds()["size"]) != 12 or not cn.is_tile_unlocked(0, 0):
+		errors.append("Test N failed: Era 3 must expand to 12x12")
+	# Build residential dev property -> finish -> sell for profit -> remains PERMANENTLY standing as owner="sold"
+	cn.era = 1
+	cn.company_cash = 5000000
+	cn.buy_land(8, 6)
+	var bres: Dictionary = cn.build_on_tile("res_building", 8, 6)
+	if not bool(bres["ok"]):
+		errors.append("Test N failed: could not build res_building on (8,6): " + str(bres))
+	cn.get_tile(8, 6)["build_turns_left"] = 0
+	var quote: Dictionary = cn.get_property_sale_quote(8, 6)
+	if not bool(quote["is_dev"]) or int(quote["profit"]) <= 0:
+		errors.append("Test N failed: ready res_building quote must show positive profit: " + str(quote))
+	var pre_c: int = cn.company_cash
+	var pre_eq: int = cn.compute_net_equity()
+	var sres: Dictionary = cn.sell_property(8, 6)
+	if not bool(sres["ok"]):
+		errors.append("Test N failed: sell_property(8,6) failed: " + str(sres))
+	var t_sold: Dictionary = cn.get_tile(8, 6)
+	if str(t_sold["owner"]) != "sold" or str(t_sold["building"]) != "res_building":
+		errors.append("Test N failed: sold building disappeared! owner=%s bld=%s" % [str(t_sold["owner"]), str(t_sold["building"])])
+	if cn.company_cash != pre_c + int(quote["sale_price"]):
+		errors.append("Test N failed: sell_property cash mismatch")
+	if cn.compute_net_equity() != pre_eq + int(quote["profit"]):
+		errors.append("Test N failed: sell_property equity drift (%d vs %d)" % [cn.compute_net_equity() - pre_eq, int(quote["profit"])])
+	# Subcontractor lock after Q1 (closes M1.5 QA switch exploit)
+	var s_lk: Dictionary = cn._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 1200000, "v_ref": 1200000, "bid_bond": 0})
+	s_lk["turns_active"] = 1
+	cn.sites = [s_lk]
+	if bool(cn.set_site_subcontractor("S1", "premium")["ok"]):
+		errors.append("Test N failed: subcontractor must lock once turns_active >= 1")
+	# Regression checks for M1.6 QA Blockers 1 & 2:
+	# (a) sold res_building persists across save/load
+	var sold_save: Dictionary = JSON.parse_string(JSON.stringify(cn.save_to_dict()))
+	cn.new_game(1)
+	cn.load_from_dict(sold_save)
+	if str(cn.get_tile(8, 6)["owner"]) != "sold" or str(cn.get_tile(8, 6)["building"]) != "res_building":
+		errors.append("Test N failed: owner=sold did not persist across save/load")
+	# (b) selling warehouse & sales_office removes ALL active company benefits (no ghost buffs!)
+	var cb = load("res://scripts/EconomyCore.gd").new()
+	cb.new_game(424242)
+	cb.era = 2
+	cb.company_cash = 8000000
+	cb.buy_land(8, 6)
+	cb.buy_land(6, 7)
+	cb.build_on_tile("warehouse", 8, 6)
+	cb.get_tile(8, 6)["level"] = 2
+	cb.get_tile(8, 6)["build_turns_left"] = 0
+	cb.build_on_tile("sales_office", 6, 7)
+	cb.get_tile(6, 7)["build_turns_left"] = 0
+	cb.stats["properties_sold"] = 1
+	if not cb.has_synergy_complete():
+		errors.append("Test N failed: Era 3 synergy must complete using buildable Yard Lv2 + Sales Lv1 + Dev project (no showroom!)")
+	cb.sell_property(8, 6)
+	cb.sell_property(6, 7)
+	if cb.get_building_level("warehouse", true) != 0 or cb.has_any_ready_warehouse() or cb._best_warehouse_discount_for(7, 6) > 0.0 or cb._best_sales_bid_bonus() > 0.0:
+		errors.append("Test N failed: sold warehouse/sales_office still granting active company benefits!")
+
+	# Test O: Human Starter 12-Quarter Solvency (Ahmed's 2026-12-29 permanent regression gate!)
+	# Normal player buys land, builds yard, takes balanced S1/S2 contracts, buys materials from yard, inspects site -> MUST grow equity & stay solvent!
+	var ch = load("res://scripts/EconomyCore.gd").new()
+	ch.new_game(424242)
+	var eq_start_h: int = ch.compute_net_equity()
+	ch.buy_land(8, 6)
+	ch.build_on_tile("warehouse", 8, 6)
+	if ch.get_quarterly_fixed_overhead() > 75000:
+		errors.append("Test O failed: Era 1 fixed overhead too high (%d > 75000)" % ch.get_quarterly_fixed_overhead())
+	if ch.get_ceo_salary() < ch.get_personal_living():
+		errors.append("Test O failed: unmarried Era 1 CEO salary (%d) < base living (%d) causes silent personal bankruptcy!" % [ch.get_ceo_salary(), ch.get_personal_living()])
+	for _q in range(12):
+		if ch.game_over:
+			break
+		ch.secure_quarter_needs()
+		if ch.get_effective_occupied_slots() < ch.get_max_parallel_sites():
+			var rh: Dictionary = ch.submit_bid("S2", "balanced")
+			if not bool(rh["ok"]):
+				ch.submit_bid("S1", "balanced")
+		if not ch.sites.is_empty():
+			ch.inspect_site_action(str(ch.sites[0]["id"]))
+		ch.end_quarter()
+	if ch.game_over or int(ch.stats["sites_completed"]) < 2 or ch.compute_net_equity() <= eq_start_h:
+		errors.append("Test O failed: normal starter player lost money/collapsed! over=%s done=%d eq=%d (start=%d) cash=%d" % [str(ch.game_over), int(ch.stats["sites_completed"]), ch.compute_net_equity(), eq_start_h, ch.company_cash])
 
 	if errors.is_empty():
 		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])

@@ -106,6 +106,7 @@ var final_equity: int = 0
 var stats := {
 	"lands_bought": 0,
 	"lands_sold": 0,
+	"properties_sold": 0,
 	"buildings_built": 0,
 	"upgrades_done": 0,
 	"positive_adjacencies": 0,
@@ -250,6 +251,7 @@ func new_game(explicit_seed: int = 424242) -> void:
 	stats = {
 		"lands_bought": 0,
 		"lands_sold": 0,
+		"properties_sold": 0,
 		"buildings_built": 0,
 		"upgrades_done": 0,
 		"positive_adjacencies": 0,
@@ -413,7 +415,7 @@ func is_hq_ready() -> bool:
 func get_building_level(b_id: String, require_ready: bool = true) -> int:
 	var best := 0
 	for t in tiles:
-		if str(t["building"]) == b_id:
+		if str(t["owner"]) == "player" and str(t["building"]) == b_id:
 			if require_ready and int(t.get("build_turns_left", 0)) > 0:
 				continue
 			if int(t["level"]) > best:
@@ -422,10 +424,15 @@ func get_building_level(b_id: String, require_ready: bool = true) -> int:
 
 
 func has_synergy_complete() -> bool:
+	var has_dev_milestone := (
+		get_building_level("res_building", true) >= 1 or
+		get_building_level("comm_tower", true) >= 1 or
+		int(stats.get("properties_sold", 0)) >= 1
+	)
 	return (
 		get_building_level("warehouse", true) >= 2 and
 		get_building_level("sales_office", true) >= 1 and
-		get_building_level("showroom", true) >= 1
+		has_dev_milestone
 	)
 
 
@@ -485,16 +492,34 @@ func has_active_shock(shock_id: String) -> bool:
 	return false
 
 
+func get_map_bounds() -> Dictionary:
+	## Expanding city map: Era 1 = 8x8 core -> Era 2 = 10x10 -> Era 3 = 12x12 full Greater Cairo.
+	if era >= 3:
+		return {"min": 0, "max": 11, "size": 12}
+	if era == 2:
+		return {"min": 1, "max": 10, "size": 10}
+	return {"min": 2, "max": 9, "size": 8}
+
+
+func is_tile_unlocked(x: int, y: int) -> bool:
+	var b := get_map_bounds()
+	return x >= int(b["min"]) and x <= int(b["max"]) and y >= int(b["min"]) and y <= int(b["max"])
+
+
 func get_land_price(x: int, y: int) -> Dictionary:
 	var t := get_tile(x, y)
 	if t.is_empty():
 		return {"ok": false, "price": 0, "tier": 0, "locked": false, "reason_ar": "مربع خارج الخريطة", "reason_en": "Outside map"}
+	if not is_tile_unlocked(x, y):
+		return {"ok": false, "price": 0, "tier": int(t.get("land_tier", 0)), "locked": true, "reason_ar": "تُفتح في العصر القادم", "reason_en": "Unlocks in next Era"}
 	var z := str(t["zone"])
 	var tier := int(t.get("land_tier", 0))
 	if tier == 0 or z not in ["A", "B", "C"]:
 		return {"ok": false, "price": 0, "tier": 0, "locked": true, "reason_ar": "غير متاحة للشراء", "reason_en": "Not for sale"}
 	if str(t["owner"]) == "player":
 		return {"ok": false, "price": 0, "tier": tier, "locked": false, "reason_ar": "مملوكة لك بالفعل", "reason_en": "Already owned"}
+	if str(t["owner"]) == "sold":
+		return {"ok": false, "price": 0, "tier": tier, "locked": true, "reason_ar": "مشروع مُباع وقائم", "reason_en": "Sold landmark"}
 	if str(t["owner"]) == "rival":
 		return {"ok": false, "price": 0, "tier": tier, "locked": true, "reason_ar": "أرض منافس (متاحة بـ G4)", "reason_en": "Rival parcel (G4 M&A)"}
 
@@ -640,6 +665,8 @@ func can_place_building(b_id: String, x: int, y: int) -> Dictionary:
 		return {"ok": false, "reason_ar": "مبنى غير معروف", "reason_en": "Unknown building"}
 	if b_id == "showroom" and era < 2:
 		return {"ok": false, "reason_ar": "يُفتح في العصر 2 (التوسع)", "reason_en": "Unlocks in Era 2 (Growth)"}
+	if b_id == "comm_tower" and era < 2 and int(get_contractor_grade()["grade"]) > 4:
+		return {"ok": false, "reason_ar": "يُفتح في العصر 2 أو فئة 4", "reason_en": "Unlocks in Era 2 or Grade 4"}
 	var t := get_tile(x, y)
 	if t.is_empty():
 		return {"ok": false, "reason_ar": "خارج الخريطة", "reason_en": "Out of bounds"}
@@ -745,9 +772,47 @@ func sell_unbuilt_land(x: int, y: int) -> Dictionary:
 	return {"ok": true, "msg_ar": "تم البيع واسترداد %s (خسارة %s)" % [fmt_money(refund), fmt_money(capital_loss)], "msg_en": "Sold for %s (loss %s)" % [fmt_money(refund), fmt_money(capital_loss)]}
 
 
+func get_property_sale_quote(tx: int, ty: int) -> Dictionary:
+	## Exact development profit quote (Build & Sell for Profit) vs operational resale (70%).
+	var t := get_tile(tx, ty)
+	if t.is_empty() or str(t["owner"]) != "player":
+		return {"ok": false, "basis": 0, "sale_price": 0, "profit": 0, "margin_pct": 0, "is_dev": false}
+	var b_id := str(t["building"])
+	var bdefs: Dictionary = config.get("buildings", {})
+	var b_cost := 0
+	var is_dev := false
+	var mult := 0.70
+	if b_id != "" and bdefs.has(b_id):
+		var bdef: Dictionary = bdefs[b_id]
+		var costs: Array = bdef["costs"]
+		var lv := clampi(int(t["level"]), 1, costs.size())
+		for i in range(lv):
+			b_cost += int(costs[i])
+		is_dev = bool(bdef.get("is_dev_property", false))
+		if is_dev:
+			if int(t.get("build_turns_left", 0)) == 0:
+				mult = float(bdef.get("dev_sell_mult", 1.32))
+				if min_dist_to_zone(tx, ty, "R") <= 1 or min_dist_to_zone(tx, ty, "G") <= 1 or min_dist_to_zone(tx, ty, "W") <= 1:
+					mult += 0.05
+				var so_lv := get_building_level("sales_office", true)
+				if so_lv >= 1:
+					var bonuses: Array = bdefs.get("sales_office", {}).get("bid_bonus", [0.06, 0.10, 0.14])
+					mult += float(bonuses[clampi(so_lv - 1, 0, bonuses.size() - 1)])
+			else:
+				mult = 0.80
+	elif b_id == "":
+		mult = 0.75
+	var basis := int(t.get("purchase_price", 0)) + b_cost
+	if basis <= 0:
+		basis = 500000
+	var sale_price := int(round(float(basis) * mult / 1000.0)) * 1000
+	var profit := sale_price - basis
+	var margin_pct := int(round(float(profit) / float(maxi(1, basis)) * 100.0))
+	return {"ok": true, "basis": basis, "sale_price": sale_price, "profit": profit, "margin_pct": margin_pct, "is_dev": is_dev}
+
+
 func sell_property(tx: int, ty: int) -> Dictionary:
-	## Sell any player-owned non-starter tile (empty land -> 75% via sell_unbuilt_land, built property -> 70% of land + build basis).
-	## HQ and starter Apartment are protected. Zero double-count: explicit capital loss posted to retained_earnings.
+	## Sell player-owned property. Dev buildings sell at a profit and remain PERMANENTLY standing as "sold" landmarks!
 	if game_over:
 		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
 	var t := get_tile(tx, ty)
@@ -759,29 +824,25 @@ func sell_property(tx: int, ty: int) -> Dictionary:
 	if b_id == "hq" or b_id == "apartment":
 		return {"ok": false, "msg_ar": "المقر والشقة الأساسية محميان من البيع", "msg_en": "HQ and starter home cannot be sold"}
 	var bdefs: Dictionary = config.get("buildings", {})
-	var b_cost := 0
-	if bdefs.has(b_id):
-		var costs: Array = bdefs[b_id]["costs"]
-		var lv := clampi(int(t["level"]), 1, costs.size())
-		for i in range(lv):
-			b_cost += int(costs[i])
-	var basis := int(t.get("purchase_price", 0)) + b_cost
-	if basis <= 0:
-		basis = 500000
-	var refund := int(round(float(basis) * 0.70))
-	var cap_loss := basis - refund
+	var q := get_property_sale_quote(tx, ty)
+	var refund := int(q["sale_price"])
+	var profit := int(q["profit"])
 	company_cash += refund
-	retained_earnings -= cap_loss
+	retained_earnings += profit
 	var b_name_ar := str(bdefs[b_id]["name_ar"]) if bdefs.has(b_id) else b_id
 	var b_name_en := str(bdefs[b_id]["name_en"]) if bdefs.has(b_id) else b_id
-	t["owner"] = "none"
-	t["building"] = ""
-	t["level"] = 0
+	# PERMANENT STANDING BUILDING: keep building & level intact, mark owner = "sold"
+	t["owner"] = "sold"
 	t["build_turns_left"] = 0
 	t["purchase_price"] = 0
 	stats["lands_sold"] = int(stats["lands_sold"]) + 1
-	post_ledger_entry("company", "prop_sale", refund, "بيع %s والأرض (70%% من التكلفة)" % b_name_ar, "Sold %s & plot (70%% basis)" % b_name_en, tx, ty, false)
-	return {"ok": true, "refund": refund, "msg_ar": "بعت %s والأرض بـ %s (خسارة رأسمالية %s)." % [b_name_ar, fmt_money(refund), fmt_money(cap_loss)], "msg_en": "Sold %s & plot for %s (loss %s)." % [b_name_en, fmt_money(refund), fmt_money(cap_loss)]}
+	stats["properties_sold"] = int(stats.get("properties_sold", 0)) + 1
+	if bool(q["is_dev"]) and profit > 0:
+		reputation = clampi(reputation + 2, 0, 100)
+	actions_this_turn += 1
+	var p_txt := ("+" if profit >= 0 else "") + fmt_money(profit)
+	post_ledger_entry("company", "prop_sale", refund, "بيع %s (%s)" % [b_name_ar, p_txt], "Sold %s (%s)" % [b_name_en, p_txt], tx, ty, false)
+	return {"ok": true, "refund": refund, "profit": profit, "msg_ar": "بعت %s بـ %s (%s) — والمبنى قائم على الخريطة" % [b_name_ar, fmt_money(refund), p_txt], "msg_en": "Sold %s for %s (%s) — landmark stands on map" % [b_name_en, fmt_money(refund), p_txt]}
 
 
 # ===================== M1 BANK FINANCING (IFRS 9 / WACC) =====================
@@ -1389,13 +1450,13 @@ func negotiate_supplier_credit(res: String) -> Dictionary:
 	var on_t := int(sup.get("on_time_payments", 0))
 	var late_d := int(sup.get("late_defaults", 0))
 	if tx_cnt < 2:
-		var r_ar := "التاجر غير موافق: لسه ما اتعاملناش كتير (%d تعامل فقط). اشترِ كاش مرتين على الأقل عشان نعرف شغلك ونفتح لك آجل." % tx_cnt
+		var r_ar := "المورد غير موافق: حجم التعامل السابق غير كافٍ (%d تعاملات فقط). اشترِ نقدًا مرتين على الأقل لاعتماد حد آجل." % tx_cnt
 		var r_en := "Merchant declined: too few orders (%d only). Buy cash at least twice to build trust." % tx_cnt
 		sup["last_reply_ar"] = r_ar
 		sup["last_reply_en"] = r_en
 		return {"ok": false, "reason": "low_tx", "msg_ar": r_ar, "msg_en": r_en}
 	if cum_v < min_v:
-		var r_ar2 := "التاجر غير موافق: حجم تعاملاتك لسه صغير (%s فقط). لما يوصل تعاملك لـ %s نفتح لك حد آجل." % [fmt_money(cum_v), fmt_money(min_v)]
+		var r_ar2 := "المورد غير موافق: إجمالي تعاملاتك ما زال محدودًا (%s فقط). يُفتح الحد الآجل عند بلوغ %s." % [fmt_money(cum_v), fmt_money(min_v)]
 		var r_en2 := "Merchant declined: volume too small (%s). Reach %s cumulative orders to unlock credit." % [fmt_money(cum_v), fmt_money(min_v)]
 		sup["last_reply_ar"] = r_ar2
 		sup["last_reply_en"] = r_en2
@@ -1499,7 +1560,7 @@ func run_quick_job_action() -> Dictionary:
 	if game_over:
 		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
 	if quick_job_done_this_q:
-		return {"ok": false, "msg_ar": "نفّذت شغلانة مباشرة هذا الربع بالفعل", "msg_en": "Quick job already done this quarter"}
+		return {"ok": false, "msg_ar": "نفّذت عملًا مباشرًا هذا الربع بالفعل", "msg_en": "Quick job already done this quarter"}
 	if ap < 1:
 		return {"ok": false, "msg_ar": "تحتاج 1 AP", "msg_en": "Need 1 AP"}
 	var prof_arr := [135000, 200000, 300000]
@@ -1509,8 +1570,8 @@ func run_quick_job_action() -> Dictionary:
 	company_cash += net_p
 	actions_this_turn += 1
 	quick_job_done_this_q = true
-	post_ledger_entry("company", "quick_job", net_p, "صافي شغلانة مباشرة لتغطية المصاريف الثابتة", "Quick direct job net profit (OpEx cover)", -1, -1, true)
-	return {"ok": true, "profit": net_p, "msg_ar": "أنجزت شغلانة مباشرة وربحت +%s لتغطية المصاريف." % fmt_money(net_p), "msg_en": "Completed quick direct job (+%s net OpEx cover)." % fmt_money(net_p)}
+	post_ledger_entry("company", "quick_job", net_p, "صافي عمل مباشر لتغطية المصاريف الثابتة", "Quick direct job net profit (OpEx cover)", -1, -1, true)
+	return {"ok": true, "profit": net_p, "msg_ar": "أنجزت عملًا مباشرًا وربحت +%s لتغطية المصاريف." % fmt_money(net_p), "msg_en": "Completed quick direct job (+%s net OpEx cover)." % fmt_money(net_p)}
 
 
 func cancel_equipment_booking() -> Dictionary:
@@ -1636,7 +1697,7 @@ func _is_site_busy(site_id: String) -> bool:
 func _best_sales_bid_bonus() -> float:
 	var best := 0.0
 	for t in tiles:
-		if str(t["building"]) == "sales_office" and int(t.get("build_turns_left", 0)) == 0:
+		if str(t["owner"]) == "player" and str(t["building"]) == "sales_office" and int(t.get("build_turns_left", 0)) == 0:
 			var lv_idx := clampi(int(t["level"]) - 1, 0, 2)
 			var b: float = [0.06, 0.10, 0.14][lv_idx]
 			if str(t["zone"]) == "A":
@@ -1644,7 +1705,7 @@ func _best_sales_bid_bonus() -> float:
 			elif str(t["zone"]) == "C":
 				b = maxf(0.0, b - 0.03)
 			for ot in tiles:
-				if str(ot["building"]) == "showroom" and int(ot.get("build_turns_left", 0)) == 0 and manhattan(int(t["x"]), int(t["y"]), int(ot["x"]), int(ot["y"])) <= 2:
+				if str(ot["owner"]) == "player" and str(ot["building"]) in ["showroom", "res_building", "comm_tower"] and int(ot.get("build_turns_left", 0)) == 0 and manhattan(int(t["x"]), int(t["y"]), int(ot["x"]), int(ot["y"])) <= 2:
 					b += 0.05
 					break
 			if b > best:
@@ -1655,7 +1716,7 @@ func _best_sales_bid_bonus() -> float:
 func _best_warehouse_discount_for(sx: int, sy: int) -> float:
 	var best := 0.0
 	for t in tiles:
-		if str(t["building"]) == "warehouse" and int(t.get("build_turns_left", 0)) == 0:
+		if str(t["owner"]) == "player" and str(t["building"]) == "warehouse" and int(t.get("build_turns_left", 0)) == 0:
 			var lv := int(t["level"])
 			var rng_d := 4 if lv >= 3 else 3
 			if manhattan(int(t["x"]), int(t["y"]), sx, sy) <= rng_d:
@@ -1693,6 +1754,8 @@ func estimate_win_prob(site_id: String, bid_tier: String) -> float:
 		return 0.0
 	var base_prob := float(strat.get("base_prob", 0.52))
 	var tier := str(td["tier"])
+	# Starter fairness: balanced bids on small S1/S2 jobs give fair ~65% odds so beginners don't bleed OpEx waiting
+	var starter_fair := 0.13 if (tier == "small" and bid_tier == "balanced") else 0.0
 	var tier_fit := -0.10 if (tier == "mega" and era < 3) else 0.0
 	var rep_term := clampf((float(reputation) - 55.0) * 0.008, -0.16, 0.20)
 	var hq_term: float = [0.0, 0.06, 0.12][clampi(get_hq_level() - 1, 0, 2)]
@@ -1700,7 +1763,27 @@ func estimate_win_prob(site_id: String, bid_tier: String) -> float:
 	var track_term := minf(0.09, float(stats["sites_completed"]) * 0.03)
 	var overload_pen := -0.15 if get_effective_occupied_slots() >= get_max_parallel_sites() else 0.0
 	var shock_adj := _current_private_prob_adj() if bool(td.get("is_private", false)) else (0.10 if has_active_shock("covid_2020") and str(td.get("sector", "")) in ["healthcare_smart", "datacenter"] else (0.12 if has_active_shock("ai_infra_2025") and tier == "mega" else 0.0))
-	return clampf(base_prob + tier_fit + rep_term + hq_term + sales_term + track_term + overload_pen + shock_adj, 0.08, 0.94)
+	return clampf(base_prob + starter_fair + tier_fit + rep_term + hq_term + sales_term + track_term + overload_pen + shock_adj, 0.08, 0.94)
+
+
+func get_quarterly_fixed_overhead() -> int:
+	## Exact fixed quarterly cash burn: CEO salary + active player-owned operational buildings OpEx.
+	var total := get_ceo_salary()
+	var bdefs: Dictionary = config.get("buildings", {})
+	for t in tiles:
+		if str(t["owner"]) != "player":
+			continue
+		var b_id := str(t["building"])
+		if b_id == "" or b_id == "apartment" or not bdefs.has(b_id):
+			continue
+		var lv_idx := clampi(int(t["level"]) - 1, 0, 2)
+		var op := int(bdefs[b_id]["opex"][lv_idx])
+		if b_id == "warehouse" and str(t["zone"]) == "A":
+			op = int(round(float(op) * 1.25))
+		if min_dist_to_zone(int(t["x"]), int(t["y"]), "R") >= 2:
+			op = int(round(float(op) * 1.15))
+		total += op
+	return total
 
 
 func get_contractor_grade() -> Dictionary:
@@ -1710,25 +1793,25 @@ func get_contractor_grade() -> Dictionary:
 	var eq := compute_net_equity()
 	if sites_done >= 16 and eq >= 30000000 and reputation >= 72:
 		return {
-			"grade": 1, "scale_mul": 2.10,
+			"grade": 1, "scale_mul": 1.55,
 			"name_ar": "مجموعة قيادية", "name_en": "Flagship Group",
 			"next_sites": 0, "next_equity": 0, "next_rep": 0
 		}
 	if sites_done >= 10 and eq >= 15000000 and reputation >= 65:
 		return {
-			"grade": 2, "scale_mul": 1.65,
+			"grade": 2, "scale_mul": 1.38,
 			"name_ar": "شركة كبرى", "name_en": "Major Contractor",
 			"next_sites": 16, "next_equity": 30000000, "next_rep": 72
 		}
 	if sites_done >= 5 and eq >= 6500000 and reputation >= 58:
 		return {
-			"grade": 3, "scale_mul": 1.35,
+			"grade": 3, "scale_mul": 1.22,
 			"name_ar": "فئة متوسطة", "name_en": "Mid-Tier Firm",
 			"next_sites": 10, "next_equity": 15000000, "next_rep": 65
 		}
 	if sites_done >= 2 and eq >= 3200000:
 		return {
-			"grade": 4, "scale_mul": 1.15,
+			"grade": 4, "scale_mul": 1.10,
 			"name_ar": "مقاول معتمد", "name_en": "Certified Contractor",
 			"next_sites": 5, "next_equity": 6500000, "next_rep": 58
 		}
@@ -1784,7 +1867,8 @@ func get_tender_financial_summary(td: Dictionary, v_ref_eff: int, bid_tier: Stri
 	var mult := float(strat.get("mult", 1.0))
 	var v_bid := int(round(float(v_ref_eff) * mult / 1000.0)) * 1000
 	var direct_cost := int(round(float(v_ref_eff) * 0.81))
-	var gross_profit := v_bid - direct_cost
+	var prep := int(td.get("bid_prep_cost", 0))
+	var gross_profit := v_bid - direct_cost - prep
 	var margin_pct := int(round((float(gross_profit) / float(maxi(1, v_bid))) * 100.0))
 	var peak_cash_needed := _estimate_tender_cash_needed(td, v_ref_eff, bid_tier)
 	var bid_bond := int(round(float(v_bid) * float(td.get("bid_bond_rate", 0.015))))
@@ -2046,6 +2130,8 @@ func set_site_subcontractor(site_id: String, tier: String) -> Dictionary:
 		return {"ok": false, "msg_ar": "فئة مقاول باطن غير صالحة", "msg_en": "Invalid subcontractor tier"}
 	for s in sites:
 		if str(s["id"]) == site_id:
+			if int(s.get("turns_active", 0)) >= 1:
+				return {"ok": false, "msg_ar": "لا يمكن تغيير مقاول الباطن بعد بدء التنفيذ", "msg_en": "Subcontractor locked once execution starts"}
 			s["subcontractor_tier"] = tier
 			var lbl_ar := "اقتصادي (−4% تكلفة · مخاطرة تأخير 10%)" if tier == "budget" else ("متوازن (سعر السوق · ضمان 10%)" if tier == "standard" else "فئة أولى (+3% تكلفة · +10% سرعة · +2 سمعة)")
 			var lbl_en := "Budget (-4% cost, 10% delay risk)" if tier == "budget" else ("Standard (Market, 10% retention)" if tier == "standard" else "Premium (+3% cost, +10% speed, +2 rep)")
@@ -2166,7 +2252,7 @@ func get_era_requirements(target_era: int) -> Array:
 	elif target_era == 3:
 		reqs.append({"label_ar": "تطوير المقر إلى م3 (مكتمل)", "label_en": "HQ upgraded to Lv3 (ready)", "cur": get_hq_level() if is_hq_ready() else mini(2, get_hq_level()), "goal": 3, "ok": get_hq_level() >= 3 and is_hq_ready()})
 		reqs.append({"label_ar": "تسليم 4 مشاريع على الأقل", "label_en": "Deliver >= 4 projects", "cur": int(stats["sites_completed"]), "goal": int(cfg.get("req_sites", 4)), "ok": int(stats["sites_completed"]) >= int(cfg.get("req_sites", 4))})
-		reqs.append({"label_ar": "تكامل: مخزن م2 + مبيعات م1 + معرض م1", "label_en": "Synergy: Yard Lv2 + Sales Lv1 + O&M Lv1", "cur": 1 if has_synergy_complete() else 0, "goal": 1, "ok": has_synergy_complete()})
+		reqs.append({"label_ar": "تكامل: مخزن م2 + مبيعات م1 + مشروع تطوير", "label_en": "Synergy: Yard Lv2 + Sales Lv1 + Dev Project", "cur": 1 if has_synergy_complete() else 0, "goal": 1, "ok": has_synergy_complete()})
 		reqs.append({"label_ar": "السمعة %d فأعلى" % int(cfg.get("req_rep", 72)), "label_en": "Reputation >= %d" % int(cfg.get("req_rep", 72)), "cur": reputation, "goal": int(cfg.get("req_rep", 72)), "ok": reputation >= int(cfg.get("req_rep", 72))})
 		reqs.append({"label_ar": "صافي الحقوق %s فأعلى" % fmt_money(int(cfg.get("req_equity", 8500000))), "label_en": "Net Equity >= %s" % fmt_money(int(cfg.get("req_equity", 8500000))), "cur": eq, "goal": int(cfg.get("req_equity", 8500000)), "ok": eq >= int(cfg.get("req_equity", 8500000))})
 		reqs.append({"label_ar": "صفر مخالفات حوكمة وربع احتراق واحد كحد أقصى", "label_en": "0 gov violations & <=1 burnout Q", "cur": 1 if (governance_violations == 0 and burnout_turns <= 1) else 0, "goal": 1, "ok": governance_violations == 0 and burnout_turns <= 1})
@@ -2305,6 +2391,12 @@ func end_quarter() -> Dictionary:
 			op = int(round(op * 1.15))
 		total_opex += op
 
+		if bool(bdefs[b_id].get("is_dev_property", false)) and int(t.get("build_turns_left", 0)) == 0:
+			var r_inc := int(bdefs[b_id].get("rental_income", [0, 0, 0])[lv_idx])
+			if r_inc > 0:
+				company_cash += r_inc
+				post_ledger_entry("company", "rental_income", r_inc, "إيجار %s (%d,%d)" % [str(bdefs[b_id]["name_ar"]), int(t["x"]), int(t["y"])], "Rent %s (%d,%d)" % [str(bdefs[b_id]["name_en"]), int(t["x"]), int(t["y"])], int(t["x"]), int(t["y"]), true)
+
 		if b_id == "showroom" and int(t.get("build_turns_left", 0)) == 0:
 			var net_sla := float(bdefs["showroom"]["sla_quarterly_net"][lv_idx])
 			if min_dist_to_zone(int(t["x"]), int(t["y"]), "R") == 1:
@@ -2320,7 +2412,7 @@ func end_quarter() -> Dictionary:
 			elif str(t["zone"]) == "C":
 				qs *= 0.90
 			for ot in tiles:
-				if str(ot["building"]) == "showroom" and int(ot.get("build_turns_left", 0)) == 0 and manhattan(int(t["x"]), int(t["y"]), int(ot["x"]), int(ot["y"])) <= 2:
+				if str(ot["owner"]) == "player" and str(ot["building"]) in ["showroom", "res_building", "comm_tower"] and int(ot.get("build_turns_left", 0)) == 0 and manhattan(int(t["x"]), int(t["y"]), int(ot["x"]), int(ot["y"])) <= 2:
 					qs *= 1.10
 					break
 			sales_income += int(round(qs))
@@ -2833,7 +2925,7 @@ func _evaluate_rank() -> void:
 	var survived_both := shocks_survived.has("gfc_2008") and shocks_survived.has("covid_2020")
 	if (
 		era == 3 and
-		final_equity >= 24000000 and
+		final_equity >= 130000000 and
 		int(stats["sites_completed"]) >= 8 and
 		survived_both and
 		owns_tier4() and

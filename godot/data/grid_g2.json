@@ -11,8 +11,8 @@
   "start_company_cash": 2400000,
   "start_personal_cash": 250000,
   "ceo_salary_by_era": [
-    45000,
-    60000,
+    35000,
+    55000,
     85000
   ],
   "personal_living_base": 30000,
@@ -111,9 +111,9 @@
         2
       ],
       "opex": [
-        45000,
-        75000,
-        120000
+        25000,
+        60000,
+        110000
       ],
       "max_sites": [
         1,
@@ -142,9 +142,9 @@
         1
       ],
       "opex": [
-        20000,
-        32000,
-        48000
+        10000,
+        24000,
+        42000
       ],
       "logistics_discount": [
         0.03,
@@ -190,8 +190,8 @@
       "theory_id": "npv"
     },
     "sales_office": {
-      "name_ar": "مكتب مبيعات",
-      "name_en": "Sales Office",
+      "name_ar": "مكتب تعاقدات ومبيعات",
+      "name_en": "Contracts & Sales Office",
       "wallet": "company",
       "costs": [
         350000,
@@ -224,6 +224,73 @@
         0.14
       ],
       "theory_id": "4ps"
+    },
+    "res_building": {
+      "name_ar": "عمارة سكنية للبيع",
+      "name_en": "Residential Building (Sell)",
+      "wallet": "company",
+      "is_dev_property": true,
+      "dev_sell_mult": 1.32,
+      "costs": [
+        650000,
+        950000,
+        1450000
+      ],
+      "ap": [
+        1,
+        1,
+        2
+      ],
+      "build_turns": [
+        2,
+        1,
+        1
+      ],
+      "opex": [
+        0,
+        0,
+        0
+      ],
+      "rental_income": [
+        85000,
+        130000,
+        190000
+      ],
+      "theory_id": "npv"
+    },
+    "comm_tower": {
+      "name_ar": "مبنى إداري وتجاري",
+      "name_en": "Commercial Plaza (Sell)",
+      "wallet": "company",
+      "is_dev_property": true,
+      "dev_sell_mult": 1.38,
+      "min_era": 2,
+      "costs": [
+        1200000,
+        1800000,
+        2600000
+      ],
+      "ap": [
+        2,
+        2,
+        2
+      ],
+      "build_turns": [
+        2,
+        2,
+        1
+      ],
+      "opex": [
+        0,
+        0,
+        0
+      ],
+      "rental_income": [
+        160000,
+        240000,
+        350000
+      ],
+      "theory_id": "npv"
     },
     "apartment": {
       "name_ar": "شقة المؤسس",

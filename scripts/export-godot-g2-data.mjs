@@ -69,7 +69,7 @@ const gridG2 = {
   start_reputation: 52,
   start_company_cash: 2400000,
   start_personal_cash: 250000,
-  ceo_salary_by_era: [45000, 60000, 85000],
+  ceo_salary_by_era: [35000, 55000, 85000],
   personal_living_base: 30000,
   marriage_age_threshold: 30,
   marriage_cash_threshold: 1500000,
@@ -91,7 +91,7 @@ const gridG2 = {
       costs: [0, 550000, 1400000],
       ap: [0, 2, 3],
       build_turns: [0, 1, 2],
-      opex: [45000, 75000, 120000],
+      opex: [25000, 60000, 110000],
       max_sites: [1, 2, 3],
       theory_id: 'delegation'
     },
@@ -102,7 +102,7 @@ const gridG2 = {
       costs: [320000, 550000, 950000],
       ap: [1, 1, 2],
       build_turns: [1, 1, 1],
-      opex: [20000, 32000, 48000],
+      opex: [10000, 24000, 42000],
       logistics_discount: [0.03, 0.05, 0.07],
       range: [3, 3, 4],
       theory_id: 'jit'
@@ -119,8 +119,8 @@ const gridG2 = {
       theory_id: 'npv'
     },
     sales_office: {
-      name_ar: 'مكتب مبيعات',
-      name_en: 'Sales Office',
+      name_ar: 'مكتب تعاقدات ومبيعات',
+      name_en: 'Contracts & Sales Office',
       wallet: 'company',
       costs: [350000, 600000, 1050000],
       ap: [1, 1, 2],
@@ -129,6 +129,33 @@ const gridG2 = {
       quick_orders_q: [90000, 135000, 180000],
       bid_bonus: [0.06, 0.10, 0.14],
       theory_id: '4ps'
+    },
+    res_building: {
+      name_ar: 'عمارة سكنية للبيع',
+      name_en: 'Residential Building (Sell)',
+      wallet: 'company',
+      is_dev_property: true,
+      dev_sell_mult: 1.32,
+      costs: [650000, 950000, 1450000],
+      ap: [1, 1, 2],
+      build_turns: [2, 1, 1],
+      opex: [0, 0, 0],
+      rental_income: [85000, 130000, 190000],
+      theory_id: 'npv'
+    },
+    comm_tower: {
+      name_ar: 'مبنى إداري وتجاري',
+      name_en: 'Commercial Plaza (Sell)',
+      wallet: 'company',
+      is_dev_property: true,
+      dev_sell_mult: 1.38,
+      min_era: 2,
+      costs: [1200000, 1800000, 2600000],
+      ap: [2, 2, 2],
+      build_turns: [2, 2, 1],
+      opex: [0, 0, 0],
+      rental_income: [160000, 240000, 350000],
+      theory_id: 'npv'
     },
     apartment: {
       name_ar: 'شقة المؤسس',
@@ -568,7 +595,7 @@ const strings = {
   lbl_sup_limit: { ar: 'حد الآجل', en: 'Credit Limit' },
   lbl_sup_used: { ar: 'مستخدم', en: 'Used' },
   lbl_sup_avail: { ar: 'متاح', en: 'Avail' },
-  btn_quick_job: { ar: 'شغلانة مباشرة (تغطية مصاريف · 1 AP)', en: 'Quick Direct Job (OpEx Cover · 1 AP)' },
+  btn_quick_job: { ar: 'عمل مباشر (تغطية مصاريف · 1 AP)', en: 'Quick Direct Job (OpEx Cover · 1 AP)' },
   btn_backup_bid_on: { ar: 'عطاء احتياطي: مفعل (يُلغى لو فزت بالأول)', en: 'Backup Bid: ON (auto-cancel if primary wins)' },
   btn_backup_bid_off: { ar: 'عطاء احتياطي: إيقاف (اضغط للتفعيل)', en: 'Backup Bid: OFF (tap for backup)' },
   res_elv_systems: { ar: 'كاميرات وكابلات وأنظمة ذكية (ELV)', en: 'CCTV, Cables & ELV Systems' },
@@ -588,7 +615,16 @@ const strings = {
   lbl_sub_title: { ar: 'مقاول الباطن (MEP / ELV)', en: 'MEP/ELV Subcontractor' },
   sub_budget: { ar: 'اقتصادي −4%', en: 'Budget -4%' },
   sub_standard: { ar: 'متوازن', en: 'Standard' },
-  sub_premium: { ar: 'فئة أولى +3%', en: 'Premium +3%' }
+  sub_premium: { ar: 'فئة أولى +3%', en: 'Premium +3%' },
+  // M1.6: Real Estate Development (Build & Sell for Profit), Permanent Sold Buildings & Expanding Map
+  lbl_sold_badge: { ar: 'مباع', en: 'Sold' },
+  btn_sell_profit: { ar: 'بيع العقار بمكسب', en: 'Sell for Profit' },
+  lbl_dev_quote: { ar: 'سعر البيع المتوقع', en: 'Est. Sale Price' },
+  lbl_dev_profit: { ar: 'ربح التطوير', en: 'Dev Profit' },
+  lbl_map_expands: { ar: 'الخريطة تتوسّع مع العصور', en: 'City expands each Era' },
+  lbl_locked_district: { ar: 'منطقة توسّع (تُفتح في العصر القادم)', en: 'Expansion zone (unlocks next Era)' },
+  lbl_sold_landmark: { ar: 'مشروع مُباع وقائم على الخريطة — من تنفيذ شركتك', en: 'Sold Landmark — Built by Your Company' },
+  lbl_fixed_opex: { ar: 'مصاريف ثابتة/ربع', en: 'Fixed OpEx/Q' }
 };
 
 fs.writeFileSync(path.join(GODOT_DATA, 'strings_i18n.json'), JSON.stringify(strings, null, 2), 'utf8');
