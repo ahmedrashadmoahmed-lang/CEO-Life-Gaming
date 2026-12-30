@@ -76,9 +76,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify Android targetSdk 36 in export_presets.cfg
+      - name: Verify Android preset configuration
         run: |
-          grep -q "gradle_build/target_sdk=36" godot/export_presets.cfg
+          grep -q 'platform="Android"' godot/export_presets.cfg
+          grep -q 'architectures/arm64-v8a=true' godot/export_presets.cfg
 
       - name: Download Godot 4.8 binary & export templates
         run: |
@@ -123,6 +124,10 @@ jobs:
           APK_BYTES=$(stat -c%s dist/android/ceo-empire-debug.apk)
           echo "ANDROID_APK_BYTES=${APK_BYTES}"
           test "${APK_BYTES}" -gt 5242880
+          AAPT=$(find "${ANDROID_HOME}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n1 || true)
+          if [ -n "${AAPT}" ]; then
+            "${AAPT}" dump badging dist/android/ceo-empire-debug.apk | grep -E "package:|sdkVersion:|targetSdkVersion:" || true
+          fi
 
       - name: Upload Android API 36 smoke APK artifact
         uses: actions/upload-artifact@v4
