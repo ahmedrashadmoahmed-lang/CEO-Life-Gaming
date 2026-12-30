@@ -24,6 +24,35 @@ jobs:
           mv "Godot_v${GODOT_VER}_linux.x86_64" ./godot-bin
           ./godot-bin --version
 
+      - name: Static hygiene scan (secrets, local paths, colloquial Arabic, dead copy)
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path("godot")
+          bad_patterns = [
+              r"C:/Users/",
+              r"\bD:/",
+              r"AIza[0-9A-Za-z_\-]{20,}",
+              r"ghp_[0-9A-Za-z]{20,}",
+              r"BEGIN PRIVATE KEY",
+              r"O&M Showroom",
+              r"عايز|دلوقتي|كدا|عشان|مفيش|ازاي|ميعادها|معانا|فاتح لك|كبّر",
+          ]
+          rx = re.compile("|".join(bad_patterns))
+          hits = []
+          for p in list((root / "scripts").glob("*.gd")) + [root / "data" / "strings_i18n.json"]:
+              txt = p.read_text(encoding="utf-8")
+              for i, line in enumerate(txt.splitlines(), 1):
+                  m = rx.search(line)
+                  if m:
+                      hits.append(f"{p}:{i}: {m.group(0)}")
+          if hits:
+              print("HYGIENE_FAIL:")
+              print("\n".join(hits))
+              sys.exit(1)
+          print("STATIC_HYGIENE_PASS=true")
+          PY
+
       - name: Import Godot project assets & global script classes (clean clone)
         run: |
           ./godot-bin --headless --path godot --import
@@ -34,8 +63,70 @@ jobs:
           ./godot-bin --headless --path godot -s res://tests/ui_action_audit.gd | tee ui_audit.log
           grep -q "UI_ACTION_AUDIT_PASS=true" ui_audit.log
 
-      - name: Run 2,400-Run Monte Carlo Balance & Unit Gate (bot_runner.gd)
+      - name: Run 3,200-Run Monte Carlo Balance & Anti-Exploit Gate (bot_runner.gd)
         run: |
           set -o pipefail
           ./godot-bin --headless --path godot -s res://tests/bot_runner.gd | tee bot_gate.log
           grep -q "ALL_G2_GATES_PASS=true" bot_gate.log
+
+  android-api36-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Android targetSdk 36 in export_presets.cfg
+        run: |
+          grep -q "gradle_build/target_sdk=36" godot/export_presets.cfg
+
+      - name: Download Godot 4.8 binary & export templates
+        run: |
+          GODOT_VER="4.8-stable"
+          ZIP="Godot_v${GODOT_VER}_linux.x86_64.zip"
+          TPZ="Godot_v${GODOT_VER}_export_templates.tpz"
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VER}/${ZIP}" -o "${ZIP}"
+          unzip -q "${ZIP}"
+          chmod +x "Godot_v${GODOT_VER}_linux.x86_64"
+          mv "Godot_v${GODOT_VER}_linux.x86_64" ./godot-bin
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VER}/${TPZ}" -o "${TPZ}"
+          TDIR="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$TDIR"
+          unzip -q "${TPZ}" -d /tmp/godot_tpl
+          mv /tmp/godot_tpl/templates/* "$TDIR/"
+          rm -rf /tmp/godot_tpl "${TPZ}" "${ZIP}"
+
+      - name: Configure ephemeral debug keystore & editor settings
+        run: |
+          keytool -genkeypair -v -keystore /tmp/debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 365 \
+            -dname "CN=Android Debug,O=CEO Empire,C=EG"
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.8.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/debug_keystore = "/tmp/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Import assets & export Web + Android API 36 debug APK
+        run: |
+          mkdir -p dist/godot-web dist/android
+          ./godot-bin --headless --path godot --import
+          ./godot-bin --headless --path godot --export-release "Web" ../dist/godot-web/index.html
+          test -s dist/godot-web/index.html && test -s dist/godot-web/index.wasm && test -s dist/godot-web/index.pck
+          ./godot-bin --headless --path godot --export-debug "Android" ../dist/android/ceo-empire-debug.apk
+          APK_BYTES=$(stat -c%s dist/android/ceo-empire-debug.apk)
+          echo "ANDROID_APK_BYTES=${APK_BYTES}"
+          test "${APK_BYTES}" -gt 5242880
+
+      - name: Upload Android API 36 smoke APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ceo-empire-android-api36-debug
+          path: dist/android/ceo-empire-debug.apk
+          retention-days: 7
