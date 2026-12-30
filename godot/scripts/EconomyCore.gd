@@ -74,6 +74,7 @@ var bank_loans: Array = []
 # M1.2 Supplier Trade Credit & Quick Direct Jobs
 var suppliers: Dictionary = {}
 var supplier_payables: Array = []
+var sub_retentions: Array = []
 var quick_job_done_this_q: bool = false
 
 # G2.1 Phased procurement (IAS 2 weighted-average yard stock + IFRS 16.5 prepaid short-term hire)
@@ -228,6 +229,7 @@ func new_game(explicit_seed: int = 424242) -> void:
 	bank_loans.clear()
 	suppliers = _default_suppliers()
 	supplier_payables.clear()
+	sub_retentions.clear()
 	quick_job_done_this_q = false
 	inventory = {"structure": {"qty": 0, "cost": 0}, "finishing": {"qty": 0, "cost": 0}, "elv_systems": {"qty": 0, "cost": 0}}
 	equip_booked = {"qty": 0, "cost": 0}
@@ -632,17 +634,8 @@ func preview_adjacency(b_id: String, level: int, x: int, y: int) -> Array:
 		elif z == "C":
 			notes.append({"text_ar": "وصول عملاء أضعف بمنطقة C (−10%)", "text_en": "Lower client access in C (-10%)", "good": false, "tx": x, "ty": y})
 		for ot in tiles:
-			if str(ot["building"]) == "showroom" and manhattan(x, y, int(ot["x"]), int(ot["y"])) <= 2:
-				notes.append({"text_ar": "تكامل مع معرض الصيانة: +10% إغلاق صفقات", "text_en": "Showroom synergy: +10% closing", "good": true, "tx": int(ot["x"]), "ty": int(ot["y"])})
-				break
-	elif b_id == "showroom":
-		if min_dist_to_zone(x, y, "R") == 1:
-			notes.append({"text_ar": "واجهة رئيسية: +8% عقود صيانة", "text_en": "Road frontage: +8% SLA yield", "good": true, "tx": x, "ty": y})
-		if min_dist_to_zone(x, y, "G") <= 2 or min_dist_to_zone(x, y, "W") <= 2:
-			notes.append({"text_ar": "محيط جذاب: +6% عائد صيانة", "text_en": "Scenic area: +6% SLA yield", "good": true, "tx": x, "ty": y})
-		for ot in tiles:
-			if str(ot["building"]) == "sales_office" and manhattan(x, y, int(ot["x"]), int(ot["y"])) <= 2:
-				notes.append({"text_ar": "تكامل مع مكتب المبيعات: +10% صفقات", "text_en": "Sales Office synergy: +10% deals", "good": true, "tx": int(ot["x"]), "ty": int(ot["y"])})
+			if str(ot["owner"]) == "player" and str(ot["building"]) in ["res_building", "comm_tower"] and manhattan(x, y, int(ot["x"]), int(ot["y"])) <= 2:
+				notes.append({"text_ar": "تكامل مع مشاريع التطوير: +10% إغلاق صفقات", "text_en": "Dev property synergy: +10% closing", "good": true, "tx": int(ot["x"]), "ty": int(ot["y"])})
 				break
 	elif b_id == "hq":
 		for td in config.get("tenders", []):
@@ -674,6 +667,12 @@ func can_place_building(b_id: String, x: int, y: int) -> Dictionary:
 		return {"ok": false, "reason_ar": "أرض غير مملوكة", "reason_en": "Not owned"}
 	if str(t["building"]) != "":
 		return {"ok": false, "reason_ar": "المربع مشغول", "reason_en": "Tile occupied"}
+	var min_lt := int(bdefs[b_id].get("min_land_tier", 1))
+	if int(t.get("land_tier", 1)) < min_lt:
+		return {"ok": false, "reason_ar": "يتطلب أرضًا متوسطة (T%d) فأعلى" % min_lt, "reason_en": "Requires Mid (T%d+) land" % min_lt}
+	if bool(bdefs[b_id].get("is_dev_property", false)):
+		if get_stock_of("structure") < 1 or get_stock_of("finishing") < 1:
+			return {"ok": false, "reason_ar": "يتطلب 1 حديد/أسمنت و1 تشطيبات في المخزن", "reason_en": "Requires 1 structure & 1 finishing in yard"}
 	var ap_cost := int(bdefs[b_id]["ap"][0])
 	var cost := get_building_cost(b_id, 1, x, y)
 	var wallet := str(bdefs[b_id]["wallet"])
@@ -791,18 +790,23 @@ func get_property_sale_quote(tx: int, ty: int) -> Dictionary:
 		is_dev = bool(bdef.get("is_dev_property", false))
 		if is_dev:
 			if int(t.get("build_turns_left", 0)) == 0:
-				mult = float(bdef.get("dev_sell_mult", 1.32))
+				mult = float(bdef.get("dev_sell_mult", 1.18))
 				if min_dist_to_zone(tx, ty, "R") <= 1 or min_dist_to_zone(tx, ty, "G") <= 1 or min_dist_to_zone(tx, ty, "W") <= 1:
-					mult += 0.05
+					mult += 0.03
 				var so_lv := get_building_level("sales_office", true)
 				if so_lv >= 1:
-					var bonuses: Array = bdefs.get("sales_office", {}).get("bid_bonus", [0.06, 0.10, 0.14])
+					var bonuses: Array = [0.02, 0.04, 0.06]
 					mult += float(bonuses[clampi(so_lv - 1, 0, bonuses.size() - 1)])
+				mult = minf(mult, 1.28)
+				if has_active_shock("gfc_2008"):
+					mult *= 0.82
+				elif has_active_shock("regional_slowdown_2011") or has_active_shock("covid_2020"):
+					mult *= 0.90
 			else:
 				mult = 0.80
 	elif b_id == "":
 		mult = 0.75
-	var basis := int(t.get("purchase_price", 0)) + b_cost
+	var basis := int(t.get("purchase_price", 0)) + b_cost + int(t.get("dev_mat_cost", 0))
 	if basis <= 0:
 		basis = 500000
 	var sale_price := int(round(float(basis) * mult / 1000.0)) * 1000
@@ -835,6 +839,7 @@ func sell_property(tx: int, ty: int) -> Dictionary:
 	t["owner"] = "sold"
 	t["build_turns_left"] = 0
 	t["purchase_price"] = 0
+	t["dev_mat_cost"] = 0
 	stats["lands_sold"] = int(stats["lands_sold"]) + 1
 	stats["properties_sold"] = int(stats.get("properties_sold", 0)) + 1
 	if bool(q["is_dev"]) and profit > 0:
@@ -946,6 +951,12 @@ func build_on_tile(b_id: String, x: int, y: int) -> Dictionary:
 	t["building"] = b_id
 	t["level"] = 1
 	t["build_turns_left"] = int(bdefs[b_id]["build_turns"][0])
+	if bool(bdefs[b_id].get("is_dev_property", false)):
+		var c1 := _consume_stock("structure", 1)
+		var c2 := _consume_stock("finishing", 1)
+		var mat_cost := int(c1[1]) + int(c2[1])
+		t["dev_mat_cost"] = mat_cost
+		post_ledger_entry("company", "dev_mat_cap", 0, "رسملة خامات تطوير (1 حديد + 1 تشطيبات = %s)" % fmt_money(mat_cost), "Capitalized dev materials (1 struct + 1 finish = %s)" % fmt_money(mat_cost), x, y, false)
 	stats["buildings_built"] = int(stats["buildings_built"]) + 1
 	actions_this_turn += 1
 	var good_adj := 0
@@ -1196,7 +1207,10 @@ func units_required(s: Dictionary) -> int:
 	var q := mini(int(s.get("direct_cost_remaining", 0)), int(s.get("weekly_cost_base", 0)))
 	if q <= 0:
 		return 0
-	var u := int(_proc().get("units_per_tier", {}).get(str(s.get("tier", "small")), 1))
+	var u_base := int(_proc().get("units_per_tier", {}).get(str(s.get("tier", "small")), 1))
+	var v_ref_base := maxi(1, int(_get_tender_def(str(s.get("id", ""))).get("v_ref", 1200000)))
+	var scale_f := maxf(1.0, float(s.get("contract_value", v_ref_base)) / float(v_ref_base))
+	var u := clampi(int(round(float(u_base) * scale_f)), 1, 5)
 	var p := maxi(1, get_base_price(get_site_phase(s)))
 	return clampi(int(ceil(float(q) / float(p))), 0, u)
 
@@ -1353,7 +1367,7 @@ func buy_material(res: String, qty: int = 1, allow_direct_site: bool = true) -> 
 
 
 func sell_material(res: String, qty: int = 1) -> Dictionary:
-	## IAS 2 liquidation: sells unneeded yard stock at 85% of current market price to free space & cash.
+	## IAS 2 liquidation: sells unneeded yard stock at 72% of current market price to free space & cash.
 	if game_over:
 		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
 	if not PROC_STORED.has(res):
@@ -1362,7 +1376,7 @@ func sell_material(res: String, qty: int = 1) -> Dictionary:
 	if avail <= 0:
 		return {"ok": false, "msg_ar": "لا يوجد مخزون لبيعه", "msg_en": "No stock to sell"}
 	qty = clampi(qty, 1, avail)
-	var unit_sale := int(round(float(get_market_price(res)) * 0.85 / 1000.0)) * 1000
+	var unit_sale := int(round(float(get_market_price(res)) * 0.72 / 1000.0)) * 1000
 	var proceeds := qty * unit_sale
 	var consumed := _consume_stock(res, qty)
 	var cogs := int(consumed[1])
@@ -1437,6 +1451,15 @@ func get_total_supplier_payables() -> int:
 	return tot
 
 
+func get_total_sub_retentions() -> int:
+	var tot := 0
+	for sr in sub_retentions:
+		tot += int(sr.get("amount", 0))
+	for s in sites:
+		tot += int(s.get("sub_ret_held", 0))
+	return tot
+
+
 func negotiate_supplier_credit(res: String) -> Dictionary:
 	if game_over:
 		return {"ok": false, "msg_ar": "انتهت الجولة", "msg_en": "Run ended"}
@@ -1462,7 +1485,7 @@ func negotiate_supplier_credit(res: String) -> Dictionary:
 		sup["last_reply_en"] = r_en2
 		return {"ok": false, "reason": "low_vol", "msg_ar": r_ar2, "msg_en": r_en2}
 	if reputation < 40 or (late_d > 0 and on_t < late_d * 2):
-		var r_ar3 := "التاجر غير موافق: سجل السداد أو السمعة مقلق — سدد التزاماتك في ميعادها الأول."
+		var r_ar3 := "المورد غير موافق: سجل السداد أو السمعة مقلق — سدد التزاماتك في موعدها أولًا."
 		var r_en3 := "Merchant declined: payment history or reputation risk — pay on time first."
 		sup["last_reply_ar"] = r_ar3
 		sup["last_reply_en"] = r_en3
@@ -1471,13 +1494,13 @@ func negotiate_supplier_credit(res: String) -> Dictionary:
 	var target := int(round(float(cum_v) * ratio / 50000.0)) * 50000
 	if target <= lim_cur:
 		var pct := int(round(ratio * 100.0))
-		var r_ar4 := "التاجر: فاتح لك بالفعل حد آجل %s (%d%% من حجم تعاملاتك %s). كبّر مشترياتك معانا نرفع لك الحد." % [fmt_money(lim_cur), pct, fmt_money(cum_v)]
+		var r_ar4 := "المورد: حد الآجل مفتوح لك بالفعل %s (%d%% من حجم تعاملاتك %s). ارفع حجم مشترياتك معنا لزيادة الحد." % [fmt_money(lim_cur), pct, fmt_money(cum_v)]
 		var r_en4 := "Merchant: credit limit is already %s (%d%% of your %s volume). Grow volume to raise it." % [fmt_money(lim_cur), pct, fmt_money(cum_v)]
 		sup["last_reply_ar"] = r_ar4
 		sup["last_reply_en"] = r_en4
 		return {"ok": false, "reason": "at_cap", "msg_ar": r_ar4, "msg_en": r_en4}
 	sup["credit_limit"] = target
-	var ok_ar := "التاجر وافق! حد الآجل المفتوح الآن %s مقابل حجم تعاملاتك %s." % [fmt_money(target), fmt_money(cum_v)]
+	var ok_ar := "وافق المورد! حد الآجل المفتوح الآن %s مقابل حجم تعاملاتك %s." % [fmt_money(target), fmt_money(cum_v)]
 	var ok_en := "Approved! Your trade credit limit is now %s (based on %s volume)." % [fmt_money(target), fmt_money(cum_v)]
 	sup["last_reply_ar"] = ok_ar
 	sup["last_reply_en"] = ok_en
@@ -1855,9 +1878,13 @@ func _estimate_tender_cash_needed(td: Dictionary, v_ref_eff: int, bid_tier: Stri
 	var lg_total := int(round(float(v_bid) * float(td.get("lg_rate", 0.08))))
 	var prep := int(td.get("bid_prep_cost", 0))
 	var bid_bond := int(round(float(v_bid) * float(td.get("bid_bond_rate", 0.015))))
-	# Real working capital peak: upfront net cash (prep + LG + mob - advance) + execution quarters before IPC cash lands
+	# Real working capital peak: upfront net cash (prep + LG + mob - advance) + execution quarters before IPC #1 cash lands
+	var ipc_n := maxi(1, int(td.get("ipc_count", 2)))
+	var first_th := int(round(100.0 / float(ipc_n)))
+	var base_step := int(ceil(100.0 / float(dur_q)))
+	var q_to_ipc1 := int(ceil(float(first_th) / float(maxi(1, base_step))))
 	var open_out := prep + lg_total + mob - adv
-	var q_before_cash := mini(dur_q, 1 + get_collect_delay())
+	var q_before_cash := mini(dur_q, q_to_ipc1 + get_collect_delay())
 	var peak_wc := open_out + q_cost * q_before_cash
 	return maxi(bid_bond + prep, peak_wc)
 
@@ -2278,7 +2305,7 @@ func advance_era() -> Dictionary:
 		"مبروك الانتقال إلى العصر %d!" % era,
 		"Welcome to Era %d!" % era,
 		"فُتحت لك سعة مشاريع أكبر وتحصيل أسرع ومباني ترقية أعلى." if era == 2 else "فُتحت لك المشاريع العملاقة (S4/S5) وتصريح الواجهة المائية A+ وبرج المقر م3!",
-		"Unlocked 2 parallel sites, O&M Showroom & faster collections." if era == 2 else "Unlocked Mega tenders (S4/S5), Tier 4 Waterfront & HQ Tower!",
+		"Unlocked 2 parallel sites, Commercial Plaza & faster collections." if era == 2 else "Unlocked Mega tenders (S4/S5), Tier 4 Waterfront & HQ Tower!",
 		"النمو المؤسسي يعتمد على التفويض والهياكل التنظيمية لا على مجهود المؤسس وحده.",
 		"Scaling a company requires delegation and organizational systems, not solo founder hustle.",
 		"delegation" if era == 2 else "succession"
@@ -2393,6 +2420,10 @@ func end_quarter() -> Dictionary:
 
 		if bool(bdefs[b_id].get("is_dev_property", false)) and int(t.get("build_turns_left", 0)) == 0:
 			var r_inc := int(bdefs[b_id].get("rental_income", [0, 0, 0])[lv_idx])
+			if has_active_shock("gfc_2008") or has_active_shock("covid_2020"):
+				r_inc = int(round(float(r_inc) * 0.75))
+			elif has_active_shock("regional_slowdown_2011"):
+				r_inc = int(round(float(r_inc) * 0.85))
 			if r_inc > 0:
 				company_cash += r_inc
 				post_ledger_entry("company", "rental_income", r_inc, "إيجار %s (%d,%d)" % [str(bdefs[b_id]["name_ar"]), int(t["x"]), int(t["y"])], "Rent %s (%d,%d)" % [str(bdefs[b_id]["name_en"]), int(t["x"]), int(t["y"])], int(t["x"]), int(t["y"]), true)
@@ -2473,6 +2504,18 @@ func end_quarter() -> Dictionary:
 		else:
 			rem_payables.append(sp_item)
 	supplier_payables = rem_payables
+
+	# M2-A: Release maturing MEP/ELV subcontractor retentions (non-P&L liability settlement)
+	var rem_sub_ret: Array = []
+	for sr_item in sub_retentions:
+		if int(sr_item.get("due_turn", 0)) <= turn_index:
+			var sr_amt := int(sr_item.get("amount", 0))
+			if sr_amt > 0:
+				company_cash -= sr_amt
+				post_ledger_entry("company", "sub_ret_release", -sr_amt, "رد محتجز مقاول باطن MEP (%s)" % str(sr_item.get("site_id", "")), "Released MEP subcontractor retention (%s)" % str(sr_item.get("site_id", "")), -1, -1, false)
+		else:
+			rem_sub_ret.append(sr_item)
+	sub_retentions = rem_sub_ret
 
 	company_cash -= total_opex
 	post_ledger_entry("company", "opex", -total_opex, "مصروفات تشغيل ربع سنوية", "Quarterly OpEx", -1, -1, true)
@@ -2582,10 +2625,26 @@ func end_quarter() -> Dictionary:
 		var sub_cost_m := 0.96 if sub_tier == "budget" else (1.03 if sub_tier == "premium" else 1.0)
 		if q_cost_planned > 0:
 			s["direct_cost_remaining"] = int(s["direct_cost_remaining"]) - q_cost_planned
-			var non_mat_actual := int(round(float(non_mat) * (1.0 - wh_disc) * labor_m * over_mul * sub_cost_m))
-			if non_mat_actual > 0:
-				company_cash -= non_mat_actual
-				post_ledger_entry("company", "site_cost", -non_mat_actual, "عمالة وتنفيذ %s" % str(s["id"]), "Labour & execution %s" % str(s["id"]), int(s["x"]), int(s["y"]), true)
+			var civil_non_mat := int(round(float(non_mat) * 0.70))
+			var mep_non_mat := non_mat - civil_non_mat
+			var mat_freight_part := int(round(float(civil_non_mat) * 0.35))
+			var labor_part := civil_non_mat - mat_freight_part
+			var civil_actual := int(round(float(mat_freight_part) * (1.0 - wh_disc) * labor_m * over_mul + float(labor_part) * labor_m * over_mul))
+			var mep_actual := int(round(float(mep_non_mat) * labor_m * over_mul * sub_cost_m))
+			if civil_actual > 0:
+				company_cash -= civil_actual
+				post_ledger_entry("company", "site_cost", -civil_actual, "عمالة وتنفيذ %s" % str(s["id"]), "Labour & execution %s" % str(s["id"]), int(s["x"]), int(s["y"]), true)
+			if mep_actual > 0:
+				var sub_ret_add := int(round(float(mep_actual) * 0.10))
+				var mep_paid_now := mep_actual - sub_ret_add
+				company_cash -= mep_paid_now
+				s["sub_ret_held"] = int(s.get("sub_ret_held", 0)) + sub_ret_add
+				post_ledger_entry("company", "mep_subcontract", -mep_actual, "مقاول باطن MEP/ELV %s (محتجز 10%%)" % str(s["id"]), "MEP/ELV subcontractor %s (10%% ret)" % str(s["id"]), int(s["x"]), int(s["y"]), true)
+			if sub_tier == "budget" and rng.randf() < 0.15:
+				var rework_c := int(round(float(q_cost_planned) * 0.04))
+				company_cash -= rework_c
+				reputation = clampi(reputation - 3, 0, 100)
+				post_ledger_entry("company", "sub_rework", -rework_c, "إصلاح عيوب مقاول باطن اقتصادي %s" % str(s["id"]), "Budget subcontractor rework %s" % str(s["id"]), int(s["x"]), int(s["y"]), true)
 			if u_req > 0:
 				var u_alloc := 0
 				var cogs_alloc := 0
@@ -2708,6 +2767,10 @@ func end_quarter() -> Dictionary:
 			var ret2 := int(s["total_retention"]) - ret1
 			receivables.append({"kind": "retention", "label_ar": "رد محتجز 1 (%s)" % sid, "label_en": "Retention 1 (%s)" % sid, "amount": ret1, "due_turn": turn_index + 1, "x": int(s["x"]), "y": int(s["y"])})
 			receivables.append({"kind": "retention", "label_ar": "رد محتجز 2 DLP (%s)" % sid, "label_en": "Retention 2 DLP (%s)" % sid, "amount": ret2, "due_turn": turn_index + 2, "x": int(s["x"]), "y": int(s["y"])})
+			var sr_held := int(s.get("sub_ret_held", 0))
+			if sr_held > 0:
+				s["sub_ret_held"] = 0
+				sub_retentions.append({"site_id": sid, "amount": sr_held, "due_turn": turn_index + 2})
 			stats["sites_completed"] = int(stats["sites_completed"]) + 1
 			if str(s["tier"]) == "mega":
 				stats["mega_completed"] = int(stats["mega_completed"]) + 1
@@ -2915,17 +2978,18 @@ func compute_net_equity() -> int:
 				var costs: Array = bdefs[b_id]["costs"]
 				for i in range(lv):
 					bld_val += int(costs[i])
+				bld_val += int(t.get("dev_mat_cost", 0))
 	var rec_sum := 0
 	for r in receivables:
 		rec_sum += int(r["amount"])
-	return company_cash + lg_restricted_cash + land_val + bld_val + rec_sum + get_inventory_value() - get_total_bank_debt() - get_total_supplier_payables()
+	return company_cash + lg_restricted_cash + land_val + bld_val + rec_sum + get_inventory_value() - get_total_bank_debt() - get_total_supplier_payables() - get_total_sub_retentions()
 
 
 func _evaluate_rank() -> void:
 	var survived_both := shocks_survived.has("gfc_2008") and shocks_survived.has("covid_2020")
 	if (
 		era == 3 and
-		final_equity >= 130000000 and
+		final_equity >= 93000000 and
 		int(stats["sites_completed"]) >= 8 and
 		survived_both and
 		owns_tier4() and
@@ -2933,7 +2997,7 @@ func _evaluate_rank() -> void:
 		governance_violations == 0
 	):
 		rank = "legendary"
-	elif era >= 2 and final_equity >= 8000000 and int(stats["sites_completed"]) >= 4 and burnout < 85:
+	elif era >= 2 and final_equity >= 10000000 and int(stats["sites_completed"]) >= 4 and burnout < 85:
 		rank = "thriving"
 	elif final_equity >= 3000000 and company_cash >= 0:
 		rank = "stable"
@@ -2993,6 +3057,7 @@ func save_to_dict() -> Dictionary:
 		"bank_loans": bank_loans,
 		"suppliers": suppliers,
 		"supplier_payables": supplier_payables,
+		"sub_retentions": sub_retentions,
 		"quick_job_done_this_q": quick_job_done_this_q,
 		"inventory": inventory,
 		"equip_booked": equip_booked,
@@ -3061,7 +3126,8 @@ func load_from_dict(d: Dictionary) -> bool:
 			"building": sanitize_text(str(rt.get("building", "")), 20),
 			"level": clampi(int(rt.get("level", 0)), 0, 3),
 			"build_turns_left": clampi(int(rt.get("build_turns_left", 0)), 0, 5),
-			"purchase_price": maxi(0, int(rt.get("purchase_price", 0))) * smul
+			"purchase_price": maxi(0, int(rt.get("purchase_price", 0))) * smul,
+			"dev_mat_cost": maxi(0, int(rt.get("dev_mat_cost", 0))) * smul
 		})
 	sites = d.get("sites", []).duplicate(true)
 	delivered_sites = d.get("delivered_sites", []).duplicate(true)
@@ -3143,11 +3209,12 @@ func load_from_dict(d: Dictionary) -> bool:
 				suppliers[k]["last_reply_ar"] = sanitize_text(str(sd.get("last_reply_ar", "")), 180)
 				suppliers[k]["last_reply_en"] = sanitize_text(str(sd.get("last_reply_en", "")), 180)
 	supplier_payables = d.get("supplier_payables", []).duplicate(true) if d.get("supplier_payables") is Array else []
+	sub_retentions = d.get("sub_retentions", []).duplicate(true) if d.get("sub_retentions") is Array else []
 	quick_job_done_this_q = bool(d.get("quick_job_done_this_q", false))
 	if smul > 1:
 		final_equity *= smul
 		for s in sites:
-			for mk in ["contract_value", "direct_cost_total", "direct_cost_remaining", "weekly_cost_base", "advance_received", "advance_deducted", "advance_deduct_per", "ipc_gross_per", "ipc_gross_booked", "total_retention", "retention_booked", "ret_deduct_per", "lg_locked", "vo_value", "ld_total"]:
+			for mk in ["contract_value", "direct_cost_total", "direct_cost_remaining", "weekly_cost_base", "advance_received", "advance_deducted", "advance_deduct_per", "ipc_gross_per", "ipc_gross_booked", "total_retention", "retention_booked", "ret_deduct_per", "lg_locked", "vo_value", "ld_total", "sub_ret_held"]:
 				if s.has(mk):
 					s[mk] = int(s[mk]) * smul
 		for ds_item in delivered_sites:
@@ -3163,6 +3230,9 @@ func load_from_dict(d: Dictionary) -> bool:
 		for sp_item in supplier_payables:
 			if sp_item is Dictionary and sp_item.has("amount"):
 				sp_item["amount"] = int(sp_item["amount"]) * smul
+		for sr_item in sub_retentions:
+			if sr_item is Dictionary and sr_item.has("amount"):
+				sr_item["amount"] = int(sr_item["amount"]) * smul
 		for r in receivables:
 			if r.has("amount"):
 				r["amount"] = int(r["amount"]) * smul

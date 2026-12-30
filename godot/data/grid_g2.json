@@ -11,8 +11,8 @@
   "start_company_cash": 2400000,
   "start_personal_cash": 250000,
   "ceo_salary_by_era": [
-    35000,
-    55000,
+    40000,
+    60000,
     85000
   ],
   "personal_living_base": 30000,
@@ -230,7 +230,7 @@
       "name_en": "Residential Building (Sell)",
       "wallet": "company",
       "is_dev_property": true,
-      "dev_sell_mult": 1.32,
+      "dev_sell_mult": 1.18,
       "costs": [
         650000,
         950000,
@@ -247,14 +247,14 @@
         1
       ],
       "opex": [
-        0,
-        0,
-        0
+        6000,
+        10000,
+        16000
       ],
       "rental_income": [
-        85000,
-        130000,
-        190000
+        24000,
+        42000,
+        68000
       ],
       "theory_id": "npv"
     },
@@ -263,8 +263,9 @@
       "name_en": "Commercial Plaza (Sell)",
       "wallet": "company",
       "is_dev_property": true,
-      "dev_sell_mult": 1.38,
+      "dev_sell_mult": 1.22,
       "min_era": 2,
+      "min_land_tier": 2,
       "costs": [
         1200000,
         1800000,
@@ -281,14 +282,14 @@
         1
       ],
       "opex": [
-        0,
-        0,
-        0
+        12000,
+        20000,
+        32000
       ],
       "rental_income": [
-        160000,
-        240000,
-        350000
+        48000,
+        82000,
+        130000
       ],
       "theory_id": "npv"
     },
@@ -492,7 +493,7 @@
       "name_en": "Balanced"
     },
     "premium": {
-      "mult": 1.11,
+      "mult": 1.07,
       "base_prob": 0.22,
       "min_era": 2,
       "min_rep": 60,
@@ -557,7 +558,7 @@
       12,
       20
     ],
-    "equipment_cap": 6,
+    "equipment_cap": 16,
     "spot_premium": 1.18,
     "bottleneck_slowdown": 0.35,
     "labor_shock_share": 0.25,

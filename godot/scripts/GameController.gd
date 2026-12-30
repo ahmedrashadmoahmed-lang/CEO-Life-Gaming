@@ -1091,7 +1091,10 @@ func _refresh_build_palette_bar() -> void:
 		var locked: bool = (b_id == "comm_tower" and core.era < 2 and int(core.get_contractor_grade()["grade"]) > 4)
 		var sel: bool = (b_id == active_build_id)
 		var cost_lbl := EconomyCore.fmt_money(int(bdef["costs"][0]))
-		var txt := "%s\n%s" % [i18n.pick(bdef, "name"), ("A2/G4" if locked else cost_lbl)]
+		var tag := ("A2/G4·T2+" if locked else ("T2+" if b_id == "comm_tower" else cost_lbl))
+		if not locked and b_id == "res_building":
+			tag = cost_lbl + "·1+1"
+		var txt := "%s\n%s" % [i18n.pick(bdef, "name"), tag]
 		var b := _make_button(txt, AMBER_BG if sel else SURFACE_INSET, AMBER_INK if sel else (INK_MUTED if locked else INK_DARK), 48, 10)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func():
@@ -1766,7 +1769,7 @@ func _open_supply_sheet() -> void:
 		ctrl_v.add_child(bbuy)
 
 		if r != "equipment" and have > 0:
-			var sale_p := int(round(float(price) * 0.85 / 100.0)) * 100
+			var sale_p := int(round(float(price) * 0.72 / 1000.0)) * 1000
 			var sell_lbl := ("بيع 1 (+%s)" if i18n.is_rtl() else "Sell 1 (+%s)") % EconomyCore.fmt_money(sale_p)
 			var bsell := _make_button(sell_lbl, Color("#FEE2E2"), BAD_RED, 34, 11)
 			bsell.custom_minimum_size = Vector2(96, 34)
