@@ -526,13 +526,20 @@ func _run_audit() -> void:
 	cn.era = 3
 	if int(cn.get_map_bounds()["size"]) != 12 or not cn.is_tile_unlocked(0, 0):
 		errors.append("Test N failed: Era 3 must expand to 12x12")
-	# Build residential dev property -> finish -> sell for profit -> remains PERMANENTLY standing as owner="sold"
+	# Build residential dev property -> MUST fail without 1+1 materials -> buy 1+1 -> succeeds with delta_equity == 0 -> sell for profit -> remains PERMANENTLY standing as owner="sold"
 	cn.era = 1
 	cn.company_cash = 5000000
 	cn.buy_land(8, 6)
+	if bool(cn.build_on_tile("res_building", 8, 6)["ok"]):
+		errors.append("Test N failed: res_building must require 1 structure & 1 finishing in yard")
+	var pre_buy_eq: int = cn.compute_net_equity()
+	cn.buy_material("structure", 1, true)
+	cn.buy_material("finishing", 1, true)
 	var bres: Dictionary = cn.build_on_tile("res_building", 8, 6)
 	if not bool(bres["ok"]):
-		errors.append("Test N failed: could not build res_building on (8,6): " + str(bres))
+		errors.append("Test N failed: could not build res_building on (8,6) with 1+1 materials: " + str(bres))
+	if cn.compute_net_equity() != pre_buy_eq:
+		errors.append("Test N failed: building res_building drifted equity (%d vs %d)" % [cn.compute_net_equity(), pre_buy_eq])
 	cn.get_tile(8, 6)["build_turns_left"] = 0
 	var quote: Dictionary = cn.get_property_sale_quote(8, 6)
 	if not bool(quote["is_dev"]) or int(quote["profit"]) <= 0:
@@ -606,6 +613,133 @@ func _run_audit() -> void:
 		ch.end_quarter()
 	if ch.game_over or int(ch.stats["sites_completed"]) < 2 or ch.compute_net_equity() <= eq_start_h:
 		errors.append("Test O failed: normal starter player lost money/collapsed! over=%s done=%d eq=%d (start=%d) cash=%d" % [str(ch.game_over), int(ch.stats["sites_completed"]), ch.compute_net_equity(), eq_start_h, ch.company_cash])
+
+	# Test P: M2-A Exploit, Solvency, Crisis & Subcontractor Retention Audit
+	var cp = load("res://scripts/EconomyCore.gd").new()
+	cp.new_game(424242)
+	cp.era = 2
+	cp.company_cash = 9000000
+	# P1. comm_tower rejected on T1 land, accepted on T2 land (with 1+1 materials) and delta_equity == 0
+	cp.buy_land(8, 6) # T1
+	cp.buy_material("structure", 1, true)
+	cp.buy_material("finishing", 1, true)
+	if bool(cp.build_on_tile("comm_tower", 8, 6)["ok"]):
+		errors.append("Test P failed: comm_tower must be rejected on T1 land")
+	var t2_pos := Vector2i(-1, -1)
+	for t in cp.tiles:
+		if int(t.get("land_tier", 0)) == 2 and str(t["owner"]) == "none" and bool(cp.get_land_price(int(t["x"]), int(t["y"]))["ok"]):
+			t2_pos = Vector2i(int(t["x"]), int(t["y"]))
+			break
+	if t2_pos.x < 0:
+		errors.append("Test P failed: could not find buyable T2 tile")
+	else:
+		cp.buy_land(t2_pos.x, t2_pos.y)
+		var eq_p0: int = cp.compute_net_equity()
+		var bct: Dictionary = cp.build_on_tile("comm_tower", t2_pos.x, t2_pos.y)
+		if not bool(bct["ok"]) or cp.compute_net_equity() != eq_p0:
+			errors.append("Test P failed: comm_tower on T2 failed or drifted equity: " + str(bct))
+		# P2. gfc_2008 reduces get_property_sale_quote sale price vs calm market
+		cp.get_tile(t2_pos.x, t2_pos.y)["build_turns_left"] = 0
+		var q_calm: Dictionary = cp.get_property_sale_quote(t2_pos.x, t2_pos.y)
+		cp.active_shocks = [{"id": "gfc_2008"}]
+		var q_gfc: Dictionary = cp.get_property_sale_quote(t2_pos.x, t2_pos.y)
+		cp.active_shocks = []
+		if int(q_gfc["sale_price"]) >= int(q_calm["sale_price"]):
+			errors.append("Test P failed: gfc_2008 did not discount dev sale price (%d vs %d)" % [int(q_gfc["sale_price"]), int(q_calm["sale_price"])])
+	# P3. S4 & S5 peak WC accounts for Q1 emitting 0 IPCs
+	for sid_p in ["S4", "S5"]:
+		var td_p: Dictionary = cp._get_tender_def(sid_p)
+		var vr_p := int(td_p["v_ref"])
+		var d_tot := int(round(float(vr_p) * 0.81))
+		var mob_p := int(round(float(d_tot) * float(td_p.get("mob_ratio", 0.10))))
+		var dur_p := int(td_p.get("duration_q", 5))
+		var qc_p := int(round(float(maxi(0, d_tot - mob_p)) / float(dur_p)))
+		var open_p := int(td_p.get("bid_prep_cost", 0)) + int(round(float(vr_p) * float(td_p.get("lg_rate", 0.08)))) + mob_p - int(round(float(vr_p) * 0.15))
+		var min_peak := open_p + qc_p * mini(dur_p, 2 + cp.get_collect_delay())
+		var got_peak: int = cp._estimate_tender_cash_needed(td_p, vr_p, "balanced")
+		if got_peak < min_peak:
+			errors.append("Test P failed: %s peak WC %d < %d (missing Q1 non-IPC quarter)" % [sid_p, got_peak, min_peak])
+	# P4. Era 1 married salary >= married personal living
+	var cm_p = load("res://scripts/EconomyCore.gd").new()
+	cm_p.new_game(424242)
+	cm_p.marital_status = "married"
+	if cm_p.get_ceo_salary() < cm_p.get_personal_living():
+		errors.append("Test P failed: Era 1 married salary (%d) < living (%d)" % [cm_p.get_ceo_salary(), cm_p.get_personal_living()])
+	# P5. sell_material() liquidates at 72% (closes 0.75x clearance resale arbitrage)
+	var mp_s: int = cm_p.get_market_price("finishing")
+	cm_p.buy_material("finishing", 1, true)
+	var sm_p: Dictionary = cm_p.sell_material("finishing", 1)
+	var max_sale_p := int(round(float(mp_s) * 0.72 / 1000.0)) * 1000
+	if int(sm_p.get("proceeds", 0)) > max_sale_p:
+		errors.append("Test P failed: sell_material proceeds %d > 72%% cap %d" % [int(sm_p.get("proceeds", 0)), max_sale_p])
+	# P6. Subcontractor 10% retention keeps delta_equity == delta_re (net of IPC advance/retention timing) and settles after DLP
+	var csr = load("res://scripts/EconomyCore.gd").new()
+	csr.new_game(424242)
+	csr.company_cash = 4000000
+	var s_sr: Dictionary = csr._create_site_from_award({"id": "S1", "bid_tier": "balanced", "v_bid": 1200000, "v_ref": 1200000, "bid_bond": 0})
+	csr.sites = [s_sr]
+	csr.secure_quarter_needs()
+	var eq_sr0: int = csr.compute_net_equity()
+	var re_sr0: int = csr.retained_earnings
+	var adv_d0: int = int(s_sr.get("advance_deducted", 0))
+	var ret_b0: int = int(s_sr.get("retention_booked", 0))
+	csr.actions_this_turn = 1
+	csr.end_quarter()
+	var held_after_q1: int = csr.get_total_sub_retentions()
+	var adv_d1: int = int(csr.sites[0].get("advance_deducted", 0)) if not csr.sites.is_empty() else int(s_sr["advance_received"])
+	var ret_b1: int = int(csr.sites[0].get("retention_booked", 0)) if not csr.sites.is_empty() else int(s_sr["total_retention"])
+	var expected_d_eq: int = (csr.retained_earnings - re_sr0) - (adv_d1 - adv_d0) - (ret_b1 - ret_b0)
+	if held_after_q1 <= 0:
+		errors.append("Test P failed: MEP subcontractor retention was not held during execution")
+	if (csr.compute_net_equity() - eq_sr0) != expected_d_eq:
+		errors.append("Test P failed: MEP retention broke equity identity (d_eq=%d expected=%d d_re=%d)" % [csr.compute_net_equity() - eq_sr0, expected_d_eq, csr.retained_earnings - re_sr0])
+	# Fast-forward handover and DLP settlement
+	for _fq in range(5):
+		if csr.get_total_sub_retentions() == 0:
+			break
+		csr.secure_quarter_needs()
+		csr.actions_this_turn = 1
+		csr.end_quarter()
+	if csr.get_total_sub_retentions() != 0:
+		errors.append("Test P failed: MEP subcontractor retention did not settle after DLP (rem=%d)" % csr.get_total_sub_retentions())
+
+	# Test Q: Automated Lock-2 Hygiene (Touch Targets, BiDi, Colloquial Arabic, Dead Copy, Secrets & Local Paths)
+	game.i18n.set_lang("ar")
+	for btn_dock in [game.btn_dock_land, game.btn_dock_build, game.btn_dock_tenders, game.btn_dock_supply, game.btn_dock_era, game.btn_dock_next]:
+		if btn_dock != null and btn_dock.custom_minimum_size.y < 40:
+			errors.append("Test Q failed: dock button height < 40 (%s: %s)" % [btn_dock.name, str(btn_dock.custom_minimum_size.y)])
+	for k in game.i18n.strings.keys():
+		var ar_v := str(game.i18n.strings[k].get("ar", ""))
+		if ar_v.find(">=") >= 0 or ar_v.find("<=") >= 0:
+			errors.append("Test Q failed: raw >=/<= in Arabic i18n key " + str(k))
+	var bad_colloquial := ["عايز", "دلوقتي", "كدا", "عشان", "مفيش", "ازاي", "ميعادها", "معانا", "فاتح لك", "كبّر"]
+	var bad_hygiene := ["O&M Showroom", "C:/Users/", "D:/", "AIza", "ghp_", "BEGIN PRIVATE KEY"]
+	var script_dir := DirAccess.open("res://scripts")
+	if script_dir != null:
+		script_dir.list_dir_begin()
+		var fname := script_dir.get_next()
+		while fname != "":
+			if fname.ends_with(".gd"):
+				var sf := FileAccess.open("res://scripts/" + fname, FileAccess.READ)
+				if sf != null:
+					var stxt := sf.get_as_text()
+					for tok in bad_colloquial:
+						if stxt.find(tok) >= 0:
+							errors.append("Test Q failed: colloquial token '%s' in scripts/%s" % [tok, fname])
+					for htok in bad_hygiene:
+						if stxt.find(htok) >= 0:
+							errors.append("Test Q failed: hygiene token '%s' in scripts/%s" % [htok, fname])
+			fname = script_dir.get_next()
+		script_dir.list_dir_end()
+	var i18n_f := FileAccess.open("res://data/strings_i18n.json", FileAccess.READ)
+	if i18n_f != null:
+		var itxt := i18n_f.get_as_text()
+		for tok in bad_colloquial:
+			if itxt.find(tok) >= 0:
+				errors.append("Test Q failed: colloquial token '%s' in data/strings_i18n.json" % tok)
+		for htok in bad_hygiene:
+			if itxt.find(htok) >= 0:
+				errors.append("Test Q failed: hygiene token '%s' in data/strings_i18n.json" % htok)
 
 	if errors.is_empty():
 		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])

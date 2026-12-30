@@ -8,6 +8,8 @@ const I18nScript := preload("res://scripts/I18n.gd")
 const STRATEGIES := [
 	"empire_builder",
 	"conservative_small",
+	"casual_mixed",
+	"dev_rent_exploiter",
 	"overtrader",
 	"passive_hoarder",
 	"random_bidder",
@@ -22,17 +24,17 @@ func _init() -> void:
 	_run_unit_checks(errors)
 	_run_determinism_check(errors)
 
-	print("\n--- GATE SEEDS (200/strategy = 1,200 runs x 108Q) ---")
+	print("\n--- GATE SEEDS (200/strategy = 1,600 runs x 108Q) ---")
 	var gate_res := _run_batch(1000, 200)
 	_print_and_check_batch("GATE", gate_res, errors)
 
-	print("\n--- INDEPENDENT SEEDS (200/strategy = 1,200 runs x 108Q) ---")
+	print("\n--- INDEPENDENT SEEDS (200/strategy = 1,600 runs x 108Q) ---")
 	var ind_res := _run_batch(90000, 200)
 	_print_and_check_batch("INDEPENDENT", ind_res, errors)
 
 	print("\n=== SUMMARY ===")
 	if errors.is_empty():
-		print("ALL_G2_GATES_PASS=true (total_runs=2400, errors=0)")
+		print("ALL_G2_GATES_PASS=true (total_runs=" + str(STRATEGIES.size() * 400) + ", errors=0)")
 		quit(0)
 	else:
 		for e in errors:
@@ -560,10 +562,16 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 					_build_on_owned(c, "sales_office", [2, 3, 1], 1400000)
 				if not dev_done and c.era >= 2 and c.company_cash >= 3600000:
 					_buy_closest(c, 6, 7, 2, 1900000)
+					if c.get_stock_of("structure") < 1:
+						c.buy_material("structure", 1, true)
+					if c.get_stock_of("finishing") < 1:
+						c.buy_material("finishing", 1, true)
 					_build_on_owned(c, "res_building", [2, 3, 1], 1400000)
 				if c.era >= 2:
 					_upgrade_if_ready(c, "warehouse", 2, 1800000)
 					_upgrade_if_ready(c, "sales_office", 2, 2200000)
+				if c.era >= 3:
+					_upgrade_if_ready(c, "warehouse", 3, 2500000)
 				if c.get_hq_level() < 2 and int(c.stats["sites_completed"]) >= 1 and c.company_cash >= 2000000:
 					_upgrade_if_ready(c, "hq", 2, 1400000)
 				if c.era >= 2 and c.get_hq_level() < 3 and c.company_cash >= 4200000:
@@ -578,11 +586,15 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 				for sid in pref_order:
 					if slots_open <= 0:
 						break
+					var bt := "balanced" if c.turn_index < 8 else ("premium" if c.reputation >= 66 and c.era >= 2 and not c.sites.is_empty() else "balanced")
 					var base_buf := 3800000 if sid == "S5" else (2600000 if sid == "S4" else (1600000 if sid == "S3" else (900000 if sid == "S0" else 200000)))
 					var min_buf := int(round(float(base_buf) * (minf(1.35, g_mul) if sid in ["S1", "S2"] else g_mul)))
+					if sid in ["S4", "S5"]:
+						var td_e: Dictionary = c._get_tender_def(sid)
+						var rwc_e: int = c._estimate_tender_cash_needed(td_e, c.get_effective_tender_value(td_e), bt)
+						min_buf = maxi(min_buf, int(round(float(rwc_e) * 1.45)))
 					if c.company_cash < min_buf:
 						continue
-					var bt := "balanced" if c.turn_index < 8 else ("premium" if c.reputation >= 66 and c.era >= 2 and not c.sites.is_empty() else "balanced")
 					var r: Dictionary = c.submit_bid(sid, bt)
 					if bool(r["ok"]):
 						slots_open -= 1
@@ -590,8 +602,9 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 				c.inspect_site_action(str(c.sites[0]["id"]))
 			_procure_smart(c)
 			if c.company_cash < 0:
-				if c.get_total_bank_debt() == 0 and c.get_bank_credit_limit() >= 500000:
-					c.take_bank_loan(500000, c.get_bridge_tenor_q())
+				var avail_cr: int = c.get_bank_credit_limit() - c.get_total_bank_debt()
+				if avail_cr >= 500000:
+					c.take_bank_loan(mini(1500000, avail_cr), c.get_bridge_tenor_q())
 				elif c.personal_cash >= 200000:
 					c.inject_owner_equity(200000)
 			elif c.get_total_bank_debt() > 0 and c.company_cash >= 2500000:
@@ -611,6 +624,50 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 				c.inspect_site_action(str(c.sites[0]["id"]))
 			c.secure_quarter_needs() # pure JIT
 			if c.burnout >= 40 and c.ap >= 1:
+				c.rest_action()
+
+		elif strategy == "casual_mixed":
+			if c.can_advance_era():
+				c.advance_era()
+			if c.get_building_level("warehouse", false) == 0 and c.company_cash >= 2000000:
+				_buy_closest(c, 7, 6, 1, 1600000)
+				_build_on_owned(c, "warehouse", [1, 2], 1300000)
+			if c.get_hq_level() < 2 and int(c.stats["sites_completed"]) >= 1 and c.company_cash >= 1900000:
+				_upgrade_if_ready(c, "hq", 2, 1200000)
+			if c.get_effective_occupied_slots() < c.get_max_parallel_sites():
+				var pref_c := ["S2", "S1", "S0"] if c.era == 1 else ["S3", "S0", "S2", "S1"]
+				for sid in pref_c:
+					if c.get_effective_occupied_slots() >= c.get_max_parallel_sites():
+						break
+					if c.company_cash < 650000 and sid in ["S0", "S3"]:
+						continue
+					c.submit_bid(sid, "balanced")
+			if not c.sites.is_empty():
+				c.inspect_site_action(str(c.sites[0]["id"]))
+			c.secure_quarter_needs()
+			if (c.burnout >= 45 or c.energy < 45) and c.ap >= 1:
+				c.rest_action()
+
+		elif strategy == "dev_rent_exploiter":
+			# Anti-exploit bot: ZERO contracting tenders, tries to farm real-estate rent/flips forever!
+			if c.company_cash >= 1600000 and c.ap >= 2:
+				var bought := _buy_closest(c, 7, 6, 1, 1000000)
+				if bought.x < 0:
+					_buy_closest(c, 6, 7, 2, 1200000)
+			if c.get_stock_of("structure") < 1 and c.company_cash >= 300000:
+				c.buy_material("structure", 1, true)
+			if c.get_stock_of("finishing") < 1 and c.company_cash >= 250000:
+				c.buy_material("finishing", 1, true)
+			if c.get_stock_of("structure") >= 1 and c.get_stock_of("finishing") >= 1:
+				if not _build_on_owned(c, "comm_tower", [2, 3], 600000):
+					_build_on_owned(c, "res_building", [1, 2, 3], 500000)
+			# Also flip ready dev properties during non-crisis quarters if cash runs low
+			if c.company_cash < 500000:
+				for t in c.tiles:
+					if str(t["owner"]) == "player" and str(t["building"]) in ["res_building", "comm_tower"] and int(t.get("build_turns_left", 0)) == 0:
+						c.sell_property(int(t["x"]), int(t["y"]))
+						break
+			if c.burnout >= 50 and c.ap >= 1:
 				c.rest_action()
 
 		elif strategy == "overtrader":
@@ -733,6 +790,8 @@ func _print_and_check_batch(label: String, res: Dictionary, errors: Array[String
 
 	var emp: Dictionary = res["empire_builder"]
 	var con: Dictionary = res["conservative_small"]
+	var cas: Dictionary = res["casual_mixed"]
+	var dev: Dictionary = res["dev_rent_exploiter"]
 	var ovt: Dictionary = res["overtrader"]
 	var pas: Dictionary = res["passive_hoarder"]
 	var rnd: Dictionary = res["random_bidder"]
@@ -740,6 +799,10 @@ func _print_and_check_batch(label: String, res: Dictionary, errors: Array[String
 
 	if float(con["fail_pct"]) > 40.0:
 		errors.append(label + ": conservative_small survival < 60% (fail=" + str(con["fail_pct"]) + "%)")
+	if float(cas["fail_pct"]) > 55.0:
+		errors.append(label + ": casual_mixed survival < 45% (fail=" + str(cas["fail_pct"]) + "%)")
+	if float(dev["leg_pct"]) > 0.0 or int(dev["avg_eq"]) >= int(round(float(emp["avg_eq"]) * 0.50)):
+		errors.append(label + ": dev_rent_exploiter beat/approached contracting! (eq=" + str(dev["avg_eq"]) + " vs emp=" + str(emp["avg_eq"]) + ", leg=" + str(dev["leg_pct"]) + "%)")
 	if float(emp["leg_pct"]) < 15.0 or float(emp["leg_pct"]) > 40.0 or float(emp["thriv_plus_pct"]) < 70.0 or float(emp["era3_pct"]) < 75.0:
 		errors.append(label + ": empire_builder out of band (leg=" + str(emp["leg_pct"]) + "%, thriv+=" + str(emp["thriv_plus_pct"]) + "%, E3=" + str(emp["era3_pct"]) + "%)")
 	for other in STRATEGIES:
