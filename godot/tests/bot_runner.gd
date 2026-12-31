@@ -23,6 +23,7 @@ func _init() -> void:
 
 	_run_unit_checks(errors)
 	_run_determinism_check(errors)
+	_run_advisor_myopia_check(errors)
 
 	print("\n--- GATE SEEDS (200/strategy = 1,600 runs x 108Q) ---")
 	var gate_res := _run_batch(1000, 200)
@@ -452,6 +453,16 @@ func _run_procurement_checks(errors: Array[String]) -> void:
 	if not bool(pm.dispatch_to_site("S2", 1)["ok"]):
 		errors.append("M1_H failed: S2 commercial block should reuse carry-over structure stock")
 
+	# M2-B: Live negotiation (advance_pct 15 vs 22 vs 30) lowers peak WC and win_prob while preserving cashflow identity
+	var neg_c = EconomyCoreScript.new()
+	neg_c.new_game(424242)
+	var td_s1: Dictionary = neg_c._get_tender_def("S1")
+	var wc_15: int = neg_c._estimate_tender_cash_needed(td_s1, 1200000, "balanced", 15)
+	var wc_30: int = neg_c._estimate_tender_cash_needed(td_s1, 1200000, "balanced", 30)
+	var wp_15: float = neg_c.estimate_win_prob("S1", "balanced", 15)
+	var wp_30: float = neg_c.estimate_win_prob("S1", "balanced", 30)
+	if wc_30 >= wc_15 or wp_30 >= wp_15:
+		errors.append("M2-B negotiation trade-off failed: wc=%d->%d wp=%.2f->%.2f" % [wc_15, wc_30, wp_15, wp_30])
 	print("PROCUREMENT_CHECKS_DONE p4=" + JSON.stringify(runs) + " m1_s0=" + str(v_g5) + "->" + str(v_g4) + "->" + str(v_g1) + " errors=" + str(errors.size() - n0))
 
 
@@ -462,6 +473,66 @@ func _run_determinism_check(errors: Array[String]) -> void:
 		if r1["equity"] != r2["equity"] or r1["era"] != r2["era"] or r1["rng_state"] != r2["rng_state"] or r1["outcome"] != r2["outcome"]:
 			errors.append("Determinism FAILED for " + strat)
 	print("DETERMINISM_CHECK_DONE")
+
+
+func _run_advisor_myopia_check(errors: Array[String]) -> void:
+	# Prove empirically (20 seeds x 40Q) that selectively vetting siloed advisors outperforms blindly approving them!
+	var blind_sum := 0
+	var sel_sum := 0
+	var n := 20
+	for i in range(n):
+		var sv := 5000 + i * 31
+		# A) Blindly obey every advisor proposal (Sales pushes thin 0.92x bids, CFO liquidates stock @ 72%, CPO buys irrelevant deals)
+		var cb = EconomyCoreScript.new()
+		cb.new_game(sv)
+		for _q in range(40):
+			if cb.game_over:
+				break
+			cb.claim_all_ipcs()
+			if cb.marriage_pending:
+				cb.marry_action(false)
+			if not cb.vo_pending.is_empty():
+				cb.resolve_vo_decision(true)
+			for p in cb.advisor_proposals.duplicate():
+				cb.respond_advisor_proposal(str(p.get("id", "")), true)
+			if cb.burnout >= 65 and cb.ap >= 1:
+				cb.rest_action()
+			cb.end_quarter()
+		blind_sum += cb.compute_net_equity()
+
+		# B) Selective CEO (rejects thin sales push / unnecessary liquidation, accepts real shortage cover, bids balanced)
+		var cs = EconomyCoreScript.new()
+		cs.new_game(sv)
+		for _q in range(40):
+			if cs.game_over:
+				break
+			cs.claim_all_ipcs()
+			if cs.marriage_pending:
+				cs.marry_action(false)
+			if not cs.vo_pending.is_empty():
+				cs.resolve_vo_decision(true)
+			if cs.can_advance_era():
+				cs.advance_era()
+			for p in cs.advisor_proposals.duplicate():
+				var pid := str(p.get("id", ""))
+				var ok_sel := (pid == "cpo_cover_needs" or pid == "cfo_repay_debt")
+				cs.respond_advisor_proposal(pid, ok_sel)
+			if cs.get_effective_occupied_slots() < cs.get_max_parallel_sites():
+				var rb := cs.submit_bid("S2", "balanced")
+				if not bool(rb["ok"]):
+					cs.submit_bid("S1", "balanced")
+			if not cs.sites.is_empty():
+				cs.inspect_site_action(str(cs.sites[0]["id"]))
+			cs.secure_quarter_needs()
+			if cs.burnout >= 45 and cs.ap >= 1:
+				cs.rest_action()
+			cs.end_quarter()
+		sel_sum += cs.compute_net_equity()
+	var blind_avg := int(blind_sum / n)
+	var sel_avg := int(sel_sum / n)
+	print("ADVISOR_MYOPIA_CHECK selective_avg_eq=%d blind_avg_eq=%d" % [sel_avg, blind_avg])
+	if sel_avg <= blind_avg:
+		errors.append("ADVISOR_MYOPIA_FAIL: selective CEO (%d) did not beat blind obey (%d)" % [sel_avg, blind_avg])
 
 
 func _buy_closest(c, tx: int, ty: int, target_tier: int, min_cash: int) -> Vector2i:
@@ -536,6 +607,7 @@ func _play_one(strategy: String, seed_val: int) -> Dictionary:
 	bot_rng.seed = seed_val * 37 + 19
 
 	while not c.game_over and c.turn_index < c.max_turns:
+		c.claim_all_ipcs()
 		if c.marriage_pending:
 			c.marry_action(strategy == "empire_builder" and c.personal_cash >= 650000)
 		if not c.vo_pending.is_empty():

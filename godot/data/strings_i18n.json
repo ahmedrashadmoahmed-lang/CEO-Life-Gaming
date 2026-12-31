@@ -464,7 +464,7 @@
     "en": "Goal"
   },
   "lbl_fit_good": {
-    "ar": "مناسب لكاشك",
+    "ar": "مناسب لسيولتك",
     "en": "Fits Cash"
   },
   "lbl_fit_tight": {
@@ -472,7 +472,7 @@
     "en": "Tight Cash"
   },
   "lbl_fit_high": {
-    "ar": "أكبر من كاشك",
+    "ar": "أكبر من سيولتك",
     "en": "Above Cash"
   },
   "lbl_req_cash": {
@@ -564,7 +564,7 @@
     "en": "Direct-to-Site (+6%)"
   },
   "btn_need_cash_help": {
-    "ar": "نقص كاش؟ اضخ أو اقترض",
+    "ar": "نقص سيولة؟ ضخ أو اقترض",
     "en": "Need Cash? Inject / Bank"
   },
   "btn_expand_yard": {
@@ -746,5 +746,65 @@
   "lbl_fixed_opex": {
     "ar": "مصاريف ثابتة/ربع",
     "en": "Fixed OpEx/Q"
+  },
+  "lbl_wealth_equity": {
+    "ar": "حقوق",
+    "en": "Equity"
+  },
+  "lbl_wealth_pending": {
+    "ar": "مستحقات",
+    "en": "Pending"
+  },
+  "btn_claim_hud": {
+    "ar": "صرف مستخلص",
+    "en": "Claim IPC"
+  },
+  "btn_team": {
+    "ar": "الفريق",
+    "en": "Team"
+  },
+  "advisors_title": {
+    "ar": "مجلس الأقسام (توصيات غير معصومة)",
+    "en": "Department Heads (Siloed Views)"
+  },
+  "lbl_qbr_title": {
+    "ar": "تقييم المبيعات السنوي (QBR)",
+    "en": "Annual Sales Target (QBR)"
+  },
+  "lbl_blindspot": {
+    "ar": "زاوية عمياء",
+    "en": "Blindspot"
+  },
+  "lbl_status_approved": {
+    "ar": "تم الاعتماد",
+    "en": "Approved"
+  },
+  "lbl_status_rejected": {
+    "ar": "مرفوض",
+    "en": "Rejected"
+  },
+  "lbl_adv_negotiate": {
+    "ar": "تفاوض الدفعة المقدمة",
+    "en": "Advance Payment Terms"
+  },
+  "lbl_client_rating": {
+    "ar": "ملاءة العميل",
+    "en": "Client Rating"
+  },
+  "lbl_dev_sell_group": {
+    "ar": "مشاريع تطوير جاهزة للبيع (بمكسب)",
+    "en": "Development Properties (Build-to-Sell)"
+  },
+  "lbl_liq_group": {
+    "ar": "تصفية أصول تشغيلية وأراضٍ",
+    "en": "Operational Assets & Land Liquidation"
+  },
+  "btn_sfx_on": {
+    "ar": "الصوت: تشغيل",
+    "en": "SFX: ON"
+  },
+  "btn_sfx_off": {
+    "ar": "الصوت: صامت",
+    "en": "SFX: OFF"
   }
 }

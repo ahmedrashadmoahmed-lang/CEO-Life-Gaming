@@ -328,6 +328,7 @@
   "tenders": [
     {
       "id": "S1",
+      "client_rating": "B",
       "x": 6,
       "y": 2,
       "tier": "small",
@@ -352,6 +353,7 @@
     },
     {
       "id": "S2",
+      "client_rating": "B",
       "x": 4,
       "y": 7,
       "tier": "small",
@@ -376,6 +378,7 @@
     },
     {
       "id": "S0",
+      "client_rating": "A",
       "x": 7,
       "y": 6,
       "tier": "medium",
@@ -401,6 +404,7 @@
     },
     {
       "id": "S3",
+      "client_rating": "C",
       "x": 8,
       "y": 4,
       "tier": "medium",
@@ -426,6 +430,7 @@
     },
     {
       "id": "S4",
+      "client_rating": "A",
       "x": 6,
       "y": 10,
       "tier": "mega",
@@ -451,6 +456,7 @@
     },
     {
       "id": "S5",
+      "client_rating": "A",
       "x": 10,
       "y": 6,
       "tier": "mega",

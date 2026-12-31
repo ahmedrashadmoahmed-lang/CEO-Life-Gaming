@@ -36,6 +36,7 @@ var _anim_t: float = 0.0
 var is_rtl_ui: bool = true
 var _build_fx_tile := Vector2i(-1, -1)
 var _build_fx_timer: float = 0.0
+var _float_fx: Array = []
 
 const COL_A := Color(0.91, 0.85, 0.72)
 const COL_A_OWN := Color(0.76, 0.86, 0.65)
@@ -68,6 +69,12 @@ func _process(delta: float) -> void:
 	_anim_t += delta
 	if _build_fx_timer > 0.0:
 		_build_fx_timer = maxf(0.0, _build_fx_timer - delta)
+	var alive_fx: Array = []
+	for fx in _float_fx:
+		fx["timer"] = float(fx["timer"]) - delta
+		if float(fx["timer"]) > 0.0:
+			alive_fx.append(fx)
+	_float_fx = alive_fx
 	if core != null:
 		queue_redraw()
 
@@ -78,11 +85,22 @@ func trigger_build_fx(tx: int, ty: int) -> void:
 	queue_redraw()
 
 
+func spawn_floating_text(tx: float, ty: float, text: String, col: Color = Color("#15803D")) -> void:
+	_float_fx.append({
+		"pos": tile_to_iso(tx, ty) + Vector2(0, -34.0),
+		"text": text,
+		"col": col,
+		"timer": 1.8,
+		"dur": 1.8
+	})
+	queue_redraw()
+
+
 func _load_textures() -> void:
 	var keys: Array[String] = [
 		"hq_lv1", "hq", "hq_lv3", "warehouse", "site",
 		"mega_site", "showroom", "sales_office", "empty_plot", "apartment",
-		"rival_tower", "landmark_done", "palm_grove"
+		"rival_tower", "landmark_done", "palm_grove", "res_building", "comm_tower"
 	]
 	for k in keys:
 		var path: String = "res://assets/tiles/" + k + ".png"
@@ -105,7 +123,7 @@ func reset_default_view() -> void:
 	var vp := get_viewport().get_visible_rect().size if get_viewport() else Vector2(390, 844)
 	var bsize := int(core.get_map_bounds()["size"]) if core else 8
 	if vp.x < 520.0:
-		var zm := 0.50 if bsize <= 8 else (0.46 if bsize <= 10 else 0.44)
+		var zm := 0.56 if bsize <= 8 else (0.50 if bsize <= 10 else 0.45)
 		center_on_tile(5.5, 6.1, zm)
 	elif vp.y < 500.0:
 		center_on_tile(5.6, 6.2, 0.62 if bsize <= 8 else 0.56)
@@ -479,13 +497,17 @@ func _draw() -> void:
 					else:
 						tex_k = "hq"
 				elif b_id == "res_building":
-					tex_k = "landmark_done" if textures.has("landmark_done") else "apartment"
+					tex_k = "res_building" if textures.has("res_building") else ("landmark_done" if textures.has("landmark_done") else "apartment")
 				elif b_id == "comm_tower":
-					tex_k = "hq_lv3" if textures.has("hq_lv3") else "landmark_done"
+					tex_k = "comm_tower" if textures.has("comm_tower") else ("hq_lv3" if textures.has("hq_lv3") else "landmark_done")
 				if textures.has(tex_k):
 					var scale_sz := 114.0 + float(lv - 1) * 14.0
 					if tex_k == "hq_lv3":
 						scale_sz = 152.0 if b_id == "hq" else 138.0
+					elif tex_k == "comm_tower":
+						scale_sz = 136.0 + float(lv - 1) * 12.0
+					elif tex_k == "res_building":
+						scale_sz = 122.0 + float(lv - 1) * 12.0
 					_draw_shadow_ellipse(center + Vector2(0, 4), scale_sz * 0.40, scale_sz * 0.17, 0.24)
 					var rect := Rect2(center.x - scale_sz * 0.5, center.y - scale_sz * 0.78, scale_sz, scale_sz)
 					var under_build := int(t.get("build_turns_left", 0)) > 0 and not is_sold
@@ -591,6 +613,26 @@ func _draw() -> void:
 		var alpha_f := clampf(_build_fx_timer / 1.4, 0.0, 1.0)
 		draw_polyline(f_pts + PackedVector2Array([f_pts[0]]), Color(0.98, 0.75, 0.14, alpha_f), 4.5)
 
+	# Golden pulsing badges for Claimable IPCs ready on the map!
+	if core != null:
+		var bob := sin(_anim_t * 5.0) * 4.0
+		for ci in core.claimable_ipcs:
+			var cp_i := tile_to_iso(float(ci.get("x", 6)), float(ci.get("y", 6))) + Vector2(0, -56.0 + bob)
+			var c_lbl := ("مستخلص +" if is_rtl_ui else "Claim +") + EconomyCore.fmt_money(int(ci.get("amount", 0)))
+			var box_r := Rect2(cp_i + Vector2(-46, -13), Vector2(92, 24))
+			draw_rect(box_r, Color("#F59E0B"), true)
+			draw_rect(box_r, Color("#0F172A"), false, 2.0)
+			draw_string(font, box_r.position + Vector2(0, 16), c_lbl, HORIZONTAL_ALIGNMENT_CENTER, 92.0, 11, Color("#0F172A"))
+
+	# Rising floating number FX (+cash / build feedback)
+	for fx in _float_fx:
+		var prog := 1.0 - clampf(float(fx["timer"]) / maxf(0.1, float(fx["dur"])), 0.0, 1.0)
+		var fp: Vector2 = fx["pos"] + Vector2(0, -52.0 * prog)
+		var fc: Color = fx["col"]
+		fc.a = clampf(1.0 - prog * prog, 0.0, 1.0)
+		draw_string(font, fp + Vector2(-50, 1), str(fx["text"]), HORIZONTAL_ALIGNMENT_CENTER, 100.0, 15, Color(0, 0, 0, fc.a * 0.55))
+		draw_string(font, fp + Vector2(-50, 0), str(fx["text"]), HORIZONTAL_ALIGNMENT_CENTER, 100.0, 15, fc)
+
 	# Pass 4: GhostPreview on Build mode
 	if mode == "build" and ghost_building_id != "" and ghost_tile.x >= 0 and ghost_tile.y >= 0:
 		var chk := core.can_place_building(ghost_building_id, ghost_tile.x, ghost_tile.y)
@@ -598,7 +640,7 @@ func _draw() -> void:
 		var ok := bool(chk["ok"])
 		draw_colored_polygon(g_pts, Color(0.08, 0.50, 0.24, 0.42) if ok else Color(0.73, 0.11, 0.11, 0.45))
 		draw_polyline(g_pts + PackedVector2Array([g_pts[0]]), Color("#15803D") if ok else Color("#B91C1C"), 3.2)
-		var tex_k := "hq_lv1" if (ghost_building_id == "hq" and textures.has("hq_lv1")) else ("landmark_done" if (ghost_building_id == "res_building" and textures.has("landmark_done")) else ("hq_lv3" if (ghost_building_id == "comm_tower" and textures.has("hq_lv3")) else ghost_building_id))
+		var tex_k := "hq_lv1" if (ghost_building_id == "hq" and textures.has("hq_lv1")) else ("res_building" if (ghost_building_id == "res_building" and textures.has("res_building")) else ("comm_tower" if (ghost_building_id == "comm_tower" and textures.has("comm_tower")) else ghost_building_id))
 		if textures.has(tex_k):
 			var gc := tile_to_iso(float(ghost_tile.x), float(ghost_tile.y)) + Vector2(0, HALF_H)
 			draw_texture_rect(textures[tex_k], Rect2(gc.x - 56, gc.y - 88, 112, 112), false, Color(0.55, 1.0, 0.65, 0.80) if ok else Color(1.0, 0.45, 0.45, 0.72))

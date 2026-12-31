@@ -32,7 +32,9 @@ const REQUIRED_ACTIONS := [
 	"end_quarter",
 	"enable_endless_mode",
 	"take_bank_loan",
-	"repay_bank_loan"
+	"repay_bank_loan",
+	"claim_ipc",
+	"respond_advisor_proposal"
 ]
 
 
@@ -443,8 +445,8 @@ func _run_audit() -> void:
 	game.core.load_from_dict(lm_save)
 	if not game.core.completed_landmarks.has("S1"):
 		errors.append("Test L failed: completed_landmarks lost across save/load")
-	if game.world.textures.size() < 13:
-		errors.append("Test L failed: expected >=13 world textures, got %d" % game.world.textures.size())
+	if game.world.textures.size() < 15 or not game.world.textures.has("res_building") or not game.world.textures.has("comm_tower"):
+		errors.append("Test L failed: expected >=15 world textures incl res_building & comm_tower, got %d" % game.world.textures.size())
 
 	# Test M: Tender Financial Sanity (peak WC >= 25% of v_ref, P&L 12-30%) + Full S1 Cash Solvency + Subcontractor UI click
 	var core_m = load("res://scripts/EconomyCore.gd").new()
@@ -477,7 +479,8 @@ func _run_audit() -> void:
 	c_run.end_quarter()
 	c_idle.end_quarter()
 	for _q in range(8):
-		if c_run.sites.is_empty() and c_run.receivables.is_empty():
+		c_run.claim_all_ipcs()
+		if c_run.sites.is_empty() and c_run.receivables.is_empty() and c_run.claimable_ipcs.is_empty():
 			break
 		if not c_run.sites.is_empty():
 			var ph_m: String = c_run.get_site_phase(c_run.sites[0])
@@ -491,8 +494,8 @@ func _run_audit() -> void:
 		c_idle.end_quarter()
 	var s1_cash_delta: int = (c_run.company_cash - c0_run) - (c_idle.company_cash - c0_idle)
 	var s1_re_delta: int = c_run.retained_earnings - c_idle.retained_earnings
-	if not c_run.sites.is_empty() or not c_run.receivables.is_empty() or c_run.lg_restricted_cash != 0:
-		errors.append("Test M failed: S1 lifecycle did not fully settle (sites=%d rec=%d lg=%d)" % [c_run.sites.size(), c_run.receivables.size(), c_run.lg_restricted_cash])
+	if not c_run.sites.is_empty() or not c_run.receivables.is_empty() or not c_run.claimable_ipcs.is_empty() or c_run.lg_restricted_cash != 0:
+		errors.append("Test M failed: S1 lifecycle did not fully settle (sites=%d rec=%d claim=%d lg=%d)" % [c_run.sites.size(), c_run.receivables.size(), c_run.claimable_ipcs.size(), c_run.lg_restricted_cash])
 	if s1_cash_delta <= 0:
 		errors.append("Test M failed: S1 net cash delta <= 0 (%d, re=%d)" % [s1_cash_delta, s1_re_delta])
 	# Verify live subcontractor button click inside tenders_sheet Active tab
@@ -672,7 +675,7 @@ func _run_audit() -> void:
 	var max_sale_p := int(round(float(mp_s) * 0.72 / 1000.0)) * 1000
 	if int(sm_p.get("proceeds", 0)) > max_sale_p:
 		errors.append("Test P failed: sell_material proceeds %d > 72%% cap %d" % [int(sm_p.get("proceeds", 0)), max_sale_p])
-	# P6. Subcontractor 10% retention keeps delta_equity == delta_re (net of IPC advance/retention timing) and settles after DLP
+	# P6. Subcontractor 10% retention keeps pure delta_equity == delta_re (IFRS 15.105 contract liability/asset!) and settles after DLP
 	var csr = load("res://scripts/EconomyCore.gd").new()
 	csr.new_game(424242)
 	csr.company_cash = 4000000
@@ -681,18 +684,14 @@ func _run_audit() -> void:
 	csr.secure_quarter_needs()
 	var eq_sr0: int = csr.compute_net_equity()
 	var re_sr0: int = csr.retained_earnings
-	var adv_d0: int = int(s_sr.get("advance_deducted", 0))
-	var ret_b0: int = int(s_sr.get("retention_booked", 0))
 	csr.actions_this_turn = 1
 	csr.end_quarter()
 	var held_after_q1: int = csr.get_total_sub_retentions()
-	var adv_d1: int = int(csr.sites[0].get("advance_deducted", 0)) if not csr.sites.is_empty() else int(s_sr["advance_received"])
-	var ret_b1: int = int(csr.sites[0].get("retention_booked", 0)) if not csr.sites.is_empty() else int(s_sr["total_retention"])
-	var expected_d_eq: int = (csr.retained_earnings - re_sr0) - (adv_d1 - adv_d0) - (ret_b1 - ret_b0)
+	var expected_d_eq: int = csr.retained_earnings - re_sr0
 	if held_after_q1 <= 0:
 		errors.append("Test P failed: MEP subcontractor retention was not held during execution")
 	if (csr.compute_net_equity() - eq_sr0) != expected_d_eq:
-		errors.append("Test P failed: MEP retention broke equity identity (d_eq=%d expected=%d d_re=%d)" % [csr.compute_net_equity() - eq_sr0, expected_d_eq, csr.retained_earnings - re_sr0])
+		errors.append("Test P failed: MEP retention broke pure IFRS 15 equity identity (d_eq=%d expected=%d)" % [csr.compute_net_equity() - eq_sr0, expected_d_eq])
 	# Fast-forward handover and DLP settlement
 	for _fq in range(5):
 		if csr.get_total_sub_retentions() == 0:
@@ -712,7 +711,7 @@ func _run_audit() -> void:
 		var ar_v := str(game.i18n.strings[k].get("ar", ""))
 		if ar_v.find(">=") >= 0 or ar_v.find("<=") >= 0:
 			errors.append("Test Q failed: raw >=/<= in Arabic i18n key " + str(k))
-	var bad_colloquial := ["عايز", "دلوقتي", "كدا", "عشان", "مفيش", "ازاي", "ميعادها", "معانا", "فاتح لك", "كبّر"]
+	var bad_colloquial := ["عايز", "دلوقتي", "كدا", "عشان", "مفيش", "ازاي", "ميعادها", "معانا", "فاتح لك", "كبّر", "كاشك", "اضخ"]
 	var bad_hygiene := ["O&M Showroom", "C:/Users/", "D:/", "AIza", "ghp_", "BEGIN PRIVATE KEY"]
 	var script_dir := DirAccess.open("res://scripts")
 	if script_dir != null:
@@ -740,6 +739,200 @@ func _run_audit() -> void:
 		for htok in bad_hygiene:
 			if itxt.find(htok) >= 0:
 				errors.append("Test Q failed: hygiene token '%s' in data/strings_i18n.json" % htok)
+
+	# Test R: M2-B Siloed Advisors UI, Live Bid Negotiation (15/22/30%), Client Solvency & Interactive IPC Claiming
+	game.core.new_game(424242)
+	game.core.company_cash = 3000000
+	game.i18n.set_lang("en")
+	game._refresh_hud()
+	await process_frame
+	# R1. Advisors button opens advisors_sheet and clicking Reject updates status
+	if game.btn_advisors == null or game.core.get_pending_advisor_count() < 1:
+		errors.append("Test R failed: btn_advisors missing or zero initial proposals")
+	else:
+		game.btn_advisors.emit_signal("pressed")
+		await process_frame
+		await process_frame
+		if not game.advisors_sheet.visible:
+			errors.append("Test R failed: btn_advisors did not open advisors_sheet")
+		var btn_rej_adv := _find_button_by_text(game.advisors_sheet, "Reject")
+		if btn_rej_adv == null:
+			errors.append("Test R failed: Reject button missing in advisors_sheet")
+		else:
+			var p_before := int(game.core.get_pending_advisor_count())
+			btn_rej_adv.emit_signal("pressed")
+			await process_frame
+			await process_frame
+			if game.core.get_pending_advisor_count() != p_before - 1:
+				errors.append("Test R failed: rejecting advisor proposal did not decrement pending count")
+	# R2. Live 30% advance negotiation in tenders_sheet reduces peak cash needed and awards 30% advance
+	game.tenders_tab = "available"
+	game.selected_adv_pct = 15
+	game._open_tenders_sheet()
+	await process_frame
+	await process_frame
+	var btn_adv30 := _find_button_by_text(game.tenders_sheet, "30%")
+	if btn_adv30 == null:
+		errors.append("Test R failed: 30% advance negotiation button missing in tenders_sheet")
+	else:
+		btn_adv30.emit_signal("pressed")
+		await process_frame
+		await process_frame
+		if game.selected_adv_pct != 30:
+			errors.append("Test R failed: clicking 30% pill did not set selected_adv_pct=30")
+	var bid_30: Dictionary = game.core.submit_bid("S1", "balanced", false, 30)
+	if not bool(bid_30["ok"]) or int(game.core.pending_bids[0].get("advance_pct", 0)) != 30:
+		errors.append("Test R failed: submit_bid with advance_pct=30 failed")
+	game.core.pending_bids[0]["win_prob"] = 1.0
+	game.core.end_quarter()
+	if game.core.sites.is_empty() or int(game.core.sites[0].get("advance_received", 0)) != 360000:
+		errors.append("Test R failed: expected 30% advance (360K) on S1 award")
+	# R3. Interactive IPC Claim via live btn_claim_hud keeps delta_equity == 0
+	game.core.claimable_ipcs = [{
+		"id": 99, "site_id": "S1", "label_ar": "صرف مستخلص تجريبي", "label_en": "Test IPC Claim",
+		"gross": 600000, "adv_cut": 90000, "ret_cut": 60000, "amount": 450000,
+		"x": 6, "y": 2, "auto_collect_turn": game.core.turn_index + 1
+	}]
+	game._refresh_hud()
+	await process_frame
+	if not game.btn_claim_hud.visible:
+		errors.append("Test R failed: btn_claim_hud should be visible when claimable_ipcs is non-empty")
+	else:
+		var c_pre_clm: int = game.core.company_cash
+		var eq_pre_clm: int = game.core.compute_net_equity()
+		game.btn_claim_hud.emit_signal("pressed")
+		await process_frame
+		if game.core.company_cash != c_pre_clm + 450000 or game.core.compute_net_equity() != eq_pre_clm or not game.core.claimable_ipcs.is_empty():
+			errors.append("Test R failed: Claim IPC broke cash/equity neutrality")
+
+	# Test S: M2-B P0 Remediation Regression Locks (ERR-004, ERR-008, ERR-013, ERR-018, ERR-019, ERR-020, ERR-022b)
+	# S1. Site inspection spam cap (1/site/Q) + energy >= 10 + subcontractor locked when progress > 0
+	var cs1 = load("res://scripts/EconomyCore.gd").new()
+	cs1.new_game(424242)
+	cs1.company_cash = 3000000
+	cs1.sites = [cs1._create_site_from_award({"id": "S0", "bid_tier": "balanced", "v_bid": 800000, "v_ref": 800000, "bid_bond": 0, "advance_pct": 15})]
+	if not bool(cs1.inspect_site_action("S0")["ok"]):
+		errors.append("Test S1 failed: 1st inspect_site_action(S0) should succeed")
+	if bool(cs1.inspect_site_action("S0")["ok"]):
+		errors.append("Test S1 failed: 2nd inspect_site_action(S0) in same quarter must be blocked")
+	if bool(cs1.set_site_subcontractor("S0", "premium")["ok"]):
+		errors.append("Test S1 failed: set_site_subcontractor must lock when progress > 0")
+	cs1.end_quarter()
+	cs1.energy = 5
+	if not cs1.sites.is_empty() and bool(cs1.inspect_site_action("S0")["ok"]):
+		errors.append("Test S1 failed: inspect_site_action must fail when energy < 10")
+
+	# S2. Exact IFRS 15.105 balance-sheet identity across S1 (15%), S3 (30%), S5 (30%) awards, IPC, and handover
+	var cs2 = load("res://scripts/EconomyCore.gd").new()
+	cs2.new_game(424242)
+	cs2.company_cash = 15000000
+	var start_eq_s2: int = cs2.compute_net_equity()
+	for pair_s2 in [["S1", 1200000, 15], ["S3", 2800000, 30], ["S5", 10800000, 30]]:
+		cs2.sites.append(cs2._create_site_from_award({"id": pair_s2[0], "bid_tier": "balanced", "v_bid": pair_s2[1], "v_ref": pair_s2[1], "bid_bond": 0, "advance_pct": pair_s2[2]}))
+		var exp_eq_a: int = start_eq_s2 + cs2.retained_earnings + int(cs2.stats["owner_injected"]) - int(cs2.stats["dividends_paid"])
+		if cs2.compute_net_equity() != exp_eq_a:
+			errors.append("Test S2 failed: equity drift on award %s (%d vs %d)" % [pair_s2[0], cs2.compute_net_equity(), exp_eq_a])
+	for _sq2 in range(6):
+		cs2.secure_quarter_needs()
+		cs2.actions_this_turn = 1
+		cs2.end_quarter()
+		var exp_eq_q: int = start_eq_s2 + cs2.retained_earnings + int(cs2.stats["owner_injected"]) - int(cs2.stats["dividends_paid"])
+		if cs2.compute_net_equity() != exp_eq_q:
+			errors.append("Test S2 failed: equity drift at turn %d (%d vs %d)" % [cs2.turn_index, cs2.compute_net_equity(), exp_eq_q])
+			break
+
+	# S3. IAS 16.16 actual build_cost_paid tracking (Zone C -15% warehouse & HQ upgrade)
+	var cs3 = load("res://scripts/EconomyCore.gd").new()
+	cs3.new_game(424242)
+	cs3.company_cash = 6000000
+	var zc_pos := Vector2i(-1, -1)
+	for t in cs3.tiles:
+		if str(t["zone"]) == "C" and str(t["owner"]) == "none" and bool(cs3.get_land_price(int(t["x"]), int(t["y"]))["ok"]):
+			zc_pos = Vector2i(int(t["x"]), int(t["y"]))
+			break
+	if zc_pos.x < 0:
+		errors.append("Test S3 failed: no buyable Zone C tile found")
+	else:
+		cs3.buy_land(zc_pos.x, zc_pos.y)
+		var pp_zc: int = int(cs3.get_tile(zc_pos.x, zc_pos.y)["purchase_price"])
+		var eq_zc0: int = cs3.compute_net_equity()
+		var b_zc: Dictionary = cs3.build_on_tile("warehouse", zc_pos.x, zc_pos.y)
+		if not bool(b_zc["ok"]) or cs3.compute_net_equity() != eq_zc0:
+			errors.append("Test S3 failed: Zone C warehouse phantom equity! d_eq=%d" % (cs3.compute_net_equity() - eq_zc0))
+		var expected_basis := pp_zc + 272000
+		var q_zc: Dictionary = cs3.get_property_sale_quote(zc_pos.x, zc_pos.y)
+		if int(q_zc["basis"]) != expected_basis:
+			errors.append("Test S3 failed: Zone C warehouse sale basis %d != %d" % [int(q_zc["basis"]), expected_basis])
+	# HQ upgrade preserves Lv1 500K + Lv2 cost basis (zero phantom equity loss/gain)
+	var eq_hq0: int = cs3.compute_net_equity()
+	var up_hq: Dictionary = cs3.upgrade_tile(6, 6)
+	if not bool(up_hq["ok"]) or cs3.compute_net_equity() != eq_hq0:
+		errors.append("Test S3 failed: HQ upgrade drifted equity (%d)" % (cs3.compute_net_equity() - eq_hq0))
+
+	# S4. Hardened legacy save migration (missing sales_qbr + strict scale_v == 1)
+	var cs4 = load("res://scripts/EconomyCore.gd").new()
+	cs4.new_game(424242)
+	var raw_v1: Dictionary = JSON.parse_string(JSON.stringify(cs4.save_to_dict()))
+	raw_v1["money_scale_v"] = 1
+	raw_v1["company_cash"] = 240000
+	raw_v1.erase("sales_qbr")
+	var cs4_l = load("res://scripts/EconomyCore.gd").new()
+	cs4_l.load_from_dict(raw_v1)
+	if int(cs4_l.sales_qbr.get("annual_target", 0)) != 3600000:
+		errors.append("Test S4 failed: missing sales_qbr inflated on v1 migration (%d != 3600000)" % int(cs4_l.sales_qbr.get("annual_target", 0)))
+	for bad_sv in [0, 9]:
+		var raw_bad: Dictionary = JSON.parse_string(JSON.stringify(cs4.save_to_dict()))
+		raw_bad["money_scale_v"] = bad_sv
+		raw_bad["company_cash"] = 2400000
+		var cs4_b = load("res://scripts/EconomyCore.gd").new()
+		cs4_b.load_from_dict(raw_bad)
+		if cs4_b.company_cash != 2400000:
+			errors.append("Test S4 failed: money_scale_v=%d wrongly scaled cash to %d" % [bad_sv, cs4_b.company_cash])
+
+	# S5. Incomplete building sale guard + HUD overlay anchoring + 2x2 Build Palette + Supply Sell Net P&L
+	var cs5 = load("res://scripts/EconomyCore.gd").new()
+	cs5.new_game(424242)
+	cs5.company_cash = 6000000
+	cs5.buy_land(8, 6)
+	cs5.buy_material("structure", 1, true)
+	cs5.buy_material("finishing", 1, true)
+	cs5.build_on_tile("res_building", 8, 6)
+	if int(cs5.get_tile(8, 6)["build_turns_left"]) <= 0:
+		errors.append("Test S5 failed: expected res_building to start incomplete")
+	var ps_before: int = int(cs5.stats.get("properties_sold", 0))
+	cs5.sell_property(8, 6)
+	if int(cs5.stats.get("properties_sold", 0)) != ps_before:
+		errors.append("Test S5 failed: selling incomplete res_building must not increment properties_sold")
+
+	game.core.new_game(424242)
+	game.core.company_cash = 3000000
+	game.core.buy_material("structure", 1, true)
+	game.i18n.set_lang("ar")
+	game._refresh_hud()
+	await process_frame
+	await process_frame
+	if game.world.mode != "buy_land":
+		game._enter_mode("buy_land")
+	await process_frame
+	var hud_bot: float = game._get_top_hud_bottom()
+	if game.land_legend.position.y < hud_bot:
+		errors.append("Test S5 failed: land_legend y=%.1f overlaps top HUD bottom=%.1f" % [game.land_legend.position.y, hud_bot])
+	game._open_build_palette()
+	await process_frame
+	var bpg: GridContainer = game.build_palette.find_child("BuildPaletteGrid", true, false) as GridContainer
+	if bpg == null or bpg.columns != 2:
+		errors.append("Test S5 failed: BuildPaletteGrid missing or not 2 columns")
+	game._open_supply_sheet()
+	await process_frame
+	await process_frame
+	var b_sell_s5 := _find_button_by_text(game.supply_sheet, "صافي")
+	if b_sell_s5 == null:
+		errors.append("Test S5 failed: Supply Sell 1 button missing honest Net P&L ('صافي')")
+	else:
+		if b_sell_s5.text.find("+") >= 0:
+			errors.append("Test S5 failed: Supply Sell 1 button must not show '+' on loss (%s)" % b_sell_s5.text)
+		if b_sell_s5.custom_minimum_size.y < 40:
+			errors.append("Test S5 failed: Supply Sell 1 button height < 40 (%.1f)" % b_sell_s5.custom_minimum_size.y)
 
 	if errors.is_empty():
 		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])
