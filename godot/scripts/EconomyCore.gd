@@ -3476,7 +3476,7 @@ func _evaluate_rank() -> void:
 	var survived_both := shocks_survived.has("gfc_2008") and shocks_survived.has("covid_2020")
 	if (
 		era == 3 and
-		final_equity >= 84000000 and
+		final_equity >= 86500000 and
 		int(stats["sites_completed"]) >= 8 and
 		survived_both and
 		owns_tier4() and
