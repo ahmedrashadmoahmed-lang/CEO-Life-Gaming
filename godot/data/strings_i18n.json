@@ -806,5 +806,25 @@
   "btn_sfx_off": {
     "ar": "الصوت: صامت",
     "en": "SFX: OFF"
+  },
+  "btn_chase_cam": {
+    "ar": "متابعة",
+    "en": "Chase"
+  },
+  "toast_chase_on": {
+    "ar": "تم تفعيل كاميرا المتابعة الحية للرئيس التنفيذي",
+    "en": "Live CEO Chase Camera ON"
+  },
+  "toast_chase_off": {
+    "ar": "تم العودة للتحكم الحر بالكاميرا",
+    "en": "Free camera control"
+  },
+  "btn_pfx_on": {
+    "ar": "إضاءة: نعم",
+    "en": "FX: ON"
+  },
+  "btn_pfx_off": {
+    "ar": "إضاءة: لا",
+    "en": "FX: OFF"
   }
 }

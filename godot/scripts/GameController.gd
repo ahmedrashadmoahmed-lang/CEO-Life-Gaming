@@ -9,6 +9,9 @@ var world: WorldController
 var i18n: I18n
 var sfx: SoundFX
 var custom_font: Font = null
+var post_layer: CanvasLayer = null
+var post_rect: ColorRect = null
+var post_fx_enabled: bool = true
 
 # Roots for instant RTL <-> LTR switching
 var ui_root: Control
@@ -29,6 +32,7 @@ var energy_bar: ColorRect
 var quarter_bar: ColorRect
 var btn_objective: Button
 var btn_advisors: Button
+var btn_chase_cam: Button
 var btn_claim_hud: Button
 var lbl_wealth: Label
 var spd_buttons: Dictionary = {}
@@ -250,6 +254,25 @@ func _build_scene_tree() -> void:
 	world.tile_tapped.connect(_on_tile_tapped)
 	add_child(world)
 
+	# M2-C Pillar 5: Post-Processing Layer STRICTLY below hud_layer (layer 5 < 10) & click-through!
+	post_layer = CanvasLayer.new()
+	post_layer.name = "PostProcessLayer"
+	post_layer.layer = 5
+	post_layer.visible = post_fx_enabled
+	add_child(post_layer)
+
+	post_rect = ColorRect.new()
+	post_rect.name = "GoldenHourPostFX"
+	post_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	post_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists("res://shaders/golden_hour_post.gdshader"):
+		var sh := load("res://shaders/golden_hour_post.gdshader") as Shader
+		if sh != null:
+			var sm := ShaderMaterial.new()
+			sm.shader = sh
+			post_rect.material = sm
+	post_layer.add_child(post_rect)
+
 	var hud_layer := CanvasLayer.new()
 	hud_layer.layer = 10
 	add_child(hud_layer)
@@ -378,6 +401,11 @@ func _build_scene_tree() -> void:
 	btn_advisors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_advisors.pressed.connect(_open_advisors_sheet)
 	obj_h.add_child(btn_advisors)
+
+	btn_chase_cam = _make_button("متابعة", SURFACE_INSET, INK_DARK, 30, 11)
+	btn_chase_cam.custom_minimum_size = Vector2(68, 30)
+	btn_chase_cam.pressed.connect(_on_toggle_chase_cam)
+	obj_h.add_child(btn_chase_cam)
 
 	spd_buttons.clear()
 	for sp_item in [{"v": 0, "t": "||"}, {"v": 1, "t": "1x"}, {"v": 2, "t": "2x"}, {"v": 4, "t": "4x"}]:
@@ -876,6 +904,11 @@ func _refresh_hud() -> void:
 		btn_advisors.text = "%s (%d)" % [i18n.t("btn_team"), ap_cnt] if ap_cnt > 0 else i18n.t("btn_team")
 		btn_advisors.add_theme_stylebox_override("normal", _make_style(AMBER_BG if ap_cnt > 0 else SURFACE_INSET, AMBER_BORDER if ap_cnt > 0 else BORDER_WARM, 6, 1, 2))
 		btn_advisors.add_theme_color_override("font_color", AMBER_INK if ap_cnt > 0 else INK_DARK)
+	if btn_chase_cam:
+		var chasing := (world != null and world.chase_camera_enabled)
+		btn_chase_cam.text = i18n.t("btn_chase_cam")
+		btn_chase_cam.add_theme_stylebox_override("normal", _make_style(PRIMARY_TEAL if chasing else SURFACE_INSET, PRIMARY_TEAL if chasing else BORDER_WARM, 6, 1, 2))
+		btn_chase_cam.add_theme_color_override("font_color", Color.WHITE if chasing else INK_DARK)
 	if lbl_wealth:
 		var eq_w := core.compute_net_equity()
 		var pend_w := core.get_pending_receivables_total()
@@ -895,13 +928,26 @@ func _refresh_hud() -> void:
 	_reposition_hud_overlays()
 
 
+func _on_toggle_chase_cam() -> void:
+	if world == null:
+		return
+	var on := world.toggle_chase_camera()
+	if sfx:
+		sfx.play_click()
+	_show_toast(i18n.t("toast_chase_on" if on else "toast_chase_off"))
+	_refresh_hud()
+
+
 func _on_claim_ipc(ipc_id: int = -1) -> void:
 	var res := core.claim_ipc(ipc_id)
 	if bool(res.get("ok", false)):
 		if sfx:
 			sfx.play_coin()
 		if world:
-			world.spawn_floating_text(float(res.get("x", 6)), float(res.get("y", 6)), "+" + EconomyCore.fmt_money(int(res.get("amount", 0))), GOOD_GREEN)
+			var cx := float(res.get("x", 6))
+			var cy := float(res.get("y", 6))
+			world.trigger_coin_fx(cx, cy)
+			world.spawn_floating_text(cx, cy, "+" + EconomyCore.fmt_money(int(res.get("amount", 0))), GOOD_GREEN)
 			world.queue_redraw()
 		_show_toast(i18n.pick(res, "msg"))
 		core.save_game_file()
@@ -1097,6 +1143,10 @@ func _open_tile_inspector(tx: int, ty: int) -> void:
 			core.save_game_file()
 			_refresh_hud()
 			_hide_sheets()
+			if bool(res.get("ok", false)) and world:
+				if sfx:
+					sfx.play_build()
+				world.trigger_build_fx(tx, ty)
 			world.queue_redraw()
 		)
 		vb.add_child(btn_u)
@@ -1139,6 +1189,10 @@ func _open_tile_inspector(tx: int, ty: int) -> void:
 			var btn_sp := _make_button(btn_sp_txt, GOOD_GREEN if (is_dev and sp_prof > 0) else SURFACE_INSET, Color.WHITE if (is_dev and sp_prof > 0) else BAD_RED, 46, 12)
 			btn_sp.pressed.connect(func():
 				var rs := core.sell_property(tx, ty)
+				if bool(rs.get("ok", false)) and world:
+					if sfx:
+						sfx.play_coin()
+					world.trigger_coin_fx(float(tx), float(ty))
 				_show_toast(i18n.pick(rs, "msg"))
 				core.save_game_file()
 				_refresh_hud()
@@ -1571,6 +1625,8 @@ func _open_tenders_sheet() -> void:
 			bi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			bi.pressed.connect(func():
 				var r := core.inspect_site_action(str(s["id"]))
+				if bool(r.get("ok", false)) and world:
+					world.focus_on_tile(float(s["x"]), float(s["y"]), 2.0, 0.14)
 				_show_toast(i18n.pick(r, "msg"))
 				core.save_game_file()
 				_refresh_hud()
@@ -2225,8 +2281,11 @@ func _open_treasury_sheet() -> void:
 			bs.custom_minimum_size = Vector2(72, 44)
 			bs.pressed.connect(func():
 				var rs := core.sell_property(tx, ty)
-				if sfx and bool(rs.get("ok", false)):
-					sfx.play_coin()
+				if bool(rs.get("ok", false)):
+					if sfx:
+						sfx.play_coin()
+					if world:
+						world.trigger_coin_fx(float(tx), float(ty))
 				_show_toast(i18n.pick(rs, "msg"))
 				core.save_game_file()
 				_refresh_hud()
@@ -2681,7 +2740,7 @@ func _open_notebook() -> void:
 		tb.pressed.connect(func(): nb_tab = tk[0]; _open_notebook())
 		tabs.add_child(tb)
 	var b_sfx := _make_button(i18n.t("btn_sfx_on" if (sfx and sfx.enabled) else "btn_sfx_off"), SURFACE_INSET, INK_DARK, 44, 10)
-	b_sfx.custom_minimum_size = Vector2(78, 44)
+	b_sfx.custom_minimum_size = Vector2(68, 44)
 	b_sfx.pressed.connect(func():
 		if sfx:
 			sfx.enabled = not sfx.enabled
@@ -2689,6 +2748,15 @@ func _open_notebook() -> void:
 		_open_notebook()
 	)
 	tabs.add_child(b_sfx)
+	var b_pfx := _make_button(i18n.t("btn_pfx_on" if post_fx_enabled else "btn_pfx_off"), AMBER_BG if post_fx_enabled else SURFACE_INSET, AMBER_INK if post_fx_enabled else INK_DARK, 44, 10)
+	b_pfx.custom_minimum_size = Vector2(66, 44)
+	b_pfx.pressed.connect(func():
+		post_fx_enabled = not post_fx_enabled
+		if post_layer:
+			post_layer.visible = post_fx_enabled
+		_open_notebook()
+	)
+	tabs.add_child(b_pfx)
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 230)

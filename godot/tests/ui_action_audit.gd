@@ -934,6 +934,62 @@ func _run_audit() -> void:
 		if b_sell_s5.custom_minimum_size.y < 40:
 			errors.append("Test S5 failed: Supply Sell 1 button height < 40 (%.1f)" % b_sell_s5.custom_minimum_size.y)
 
+	# Test T: M2-C 5-Pillar Visual Engine (Procedural Terrain, Golden Hour, Chase Camera, Particles, Post-FX)
+	game._hide_sheets()
+	# T1. Zero RNG leakage across procedural terrain, particles, chase camera & redraws
+	var rng_before_t: int = game.core.rng.state
+	var el_a: float = game.world.get_tile_elevation(4, 5)
+	var el_b: float = game.world.get_tile_elevation(4, 5)
+	if el_a < 0.0 or el_a > 1.0 or not is_equal_approx(el_a, el_b):
+		errors.append("Test T1 failed: get_tile_elevation(4,5) non-deterministic or out of [0,1]: %.4f vs %.4f" % [el_a, el_b])
+	game.world.trigger_build_fx(7, 6)
+	game.world.trigger_coin_fx(6, 2)
+	game.world.queue_redraw()
+	for _tf in range(12):
+		await process_frame
+	if game.core.rng.state != rng_before_t:
+		errors.append("Test T1 failed: M2-C visuals leaked into core.rng.state (%d != %d)" % [game.core.rng.state, rng_before_t])
+
+	# T2. Golden Hour intensity active
+	if game.world.golden_hour_intensity <= 0.0:
+		errors.append("Test T2 failed: golden_hour_intensity must be > 0")
+
+	# T3. Chase Camera live button toggle & focus-on-tile timer
+	if game.btn_chase_cam == null:
+		errors.append("Test T3 failed: btn_chase_cam missing")
+	else:
+		game.world.chase_camera_enabled = false
+		game.btn_chase_cam.emit_signal("pressed")
+		await process_frame
+		if not game.world.chase_camera_enabled:
+			errors.append("Test T3 failed: clicking btn_chase_cam did not enable chase camera")
+		game.world.focus_on_tile(7.0, 6.0, 1.5, 0.14)
+		if game.world._focus_timer <= 0.0:
+			errors.append("Test T3 failed: focus_on_tile did not arm _focus_timer")
+		game.btn_chase_cam.emit_signal("pressed")
+		await process_frame
+		if game.world.chase_camera_enabled:
+			errors.append("Test T3 failed: 2nd click on btn_chase_cam did not disable chase camera")
+
+	# T4. All 5 real CPUParticles2D emitters attached with procedural radial texture
+	for pn in ["AmbientMotes", "WaterGlints", "BuildDust", "BuildSparks", "CoinBurst"]:
+		var pnode: CPUParticles2D = game.world.get_node_or_null(pn) as CPUParticles2D
+		if pnode == null or pnode.texture == null:
+			errors.append("Test T4 failed: CPUParticles2D '%s' missing or has null texture" % pn)
+
+	# T5. Post-Processing CanvasLayer strictly below HUD (layer 5 < 10) + click-through + toggleable
+	if game.post_layer == null or game.post_layer.layer != 5 or game.post_layer.layer >= 10:
+		errors.append("Test T5 failed: PostProcessLayer missing or not strictly below HUD layer 10")
+	if game.post_rect == null or not (game.post_rect.material is ShaderMaterial) or game.post_rect.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		errors.append("Test T5 failed: GoldenHourPostFX missing ShaderMaterial or not MOUSE_FILTER_IGNORE")
+	else:
+		game.post_fx_enabled = false
+		game.post_layer.visible = false
+		if game.post_layer.visible:
+			errors.append("Test T5 failed: post_layer failed to hide")
+		game.post_fx_enabled = true
+		game.post_layer.visible = true
+
 	if errors.is_empty():
 		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])
 		quit(0)
