@@ -688,8 +688,8 @@
     "en": "Est. Cost"
   },
   "lbl_net_profit": {
-    "ar": "صافي الربح",
-    "en": "Net Profit"
+    "ar": "مجمل الربح (قبل الثابت)",
+    "en": "Gross Profit (Pre-OpEx)"
   },
   "lbl_mep_sub": {
     "ar": "أعمال MEP/ELV (كهرباء، تكييف، سباكة، فاير، كاميرات): عبر مقاول باطن",
@@ -826,5 +826,21 @@
   "btn_pfx_off": {
     "ar": "إضاءة: لا",
     "en": "FX: OFF"
+  },
+  "lbl_bs_strip": {
+    "ar": "بنود الميزانية (IFRS 15)",
+    "en": "Balance Sheet (IFRS 15)"
+  },
+  "lbl_adv_risk": {
+    "ar": "تحذير: يتجاوز السيولة أو الطاقة المتاحة!",
+    "en": "Risk: Exceeds safe cash or slot capacity!"
+  },
+  "lbl_adv_blocked": {
+    "ar": "تعذّر التنفيذ",
+    "en": "Blocked"
+  },
+  "lbl_bid_prep": {
+    "ar": "دراسة عطاء",
+    "en": "Bid Study"
   }
 }

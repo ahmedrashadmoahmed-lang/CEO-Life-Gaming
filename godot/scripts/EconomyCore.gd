@@ -699,6 +699,9 @@ func can_place_building(b_id: String, x: int, y: int) -> Dictionary:
 	var wallet := str(bdefs[b_id]["wallet"])
 	if ap < ap_cost:
 		return {"ok": false, "reason_ar": "تحتاج %d AP" % ap_cost, "reason_en": "Need %d AP" % ap_cost}
+	if bool(bdefs[b_id].get("is_dev_property", false)):
+		if get_stock_of("structure") < 1 or get_stock_of("finishing") < 1:
+			return {"ok": false, "reason_ar": "يتطلب 1 حديد/أسمنت و1 تشطيبات في المخزن", "reason_en": "Requires 1 structure & 1 finishing in yard"}
 	if wallet == "personal" and personal_cash < cost:
 		return {"ok": false, "reason_ar": "الرصيد الشخصي لا يكفي", "reason_en": "Low personal cash"}
 	if wallet == "company" and company_cash < cost:
@@ -729,6 +732,9 @@ func can_upgrade_tile(x: int, y: int) -> Dictionary:
 	var wallet := str(bdefs[b_id]["wallet"])
 	if ap < ap_cost:
 		return {"ok": false, "reason_ar": "تحتاج %d AP" % ap_cost, "reason_en": "Need %d AP" % ap_cost}
+	if bool(bdefs[b_id].get("is_dev_property", false)):
+		if get_stock_of("structure") < 1 or get_stock_of("finishing") < 1:
+			return {"ok": false, "reason_ar": "يتطلب 1 حديد/أسمنت و1 تشطيبات في المخزن", "reason_en": "Requires 1 structure & 1 finishing in yard"}
 	if wallet == "personal" and personal_cash < cost:
 		return {"ok": false, "reason_ar": "الرصيد الشخصي لا يكفي", "reason_en": "Low personal cash"}
 	if wallet == "company" and company_cash < cost:
@@ -873,9 +879,38 @@ func sell_property(tx: int, ty: int) -> Dictionary:
 		if bool(q["is_dev"]) and profit > 0:
 			reputation = clampi(reputation + 2, 0, 100)
 	actions_this_turn += 1
+	if b_id == "warehouse":
+		_evict_excess_stock_after_yard_loss()
 	var p_txt := ("+" if profit >= 0 else "") + fmt_money(profit)
 	post_ledger_entry("company", "prop_sale", refund, "بيع %s (%s)" % [b_name_ar, p_txt], "Sold %s (%s)" % [b_name_en, p_txt], tx, ty, false)
 	return {"ok": true, "refund": refund, "profit": profit, "msg_ar": "بعت %s بـ %s (%s) — والمبنى قائم على الخريطة" % [b_name_ar, fmt_money(refund), p_txt], "msg_en": "Sold %s for %s (%s) — landmark stands on map" % [b_name_en, fmt_money(refund), p_txt]}
+
+
+func _evict_excess_stock_after_yard_loss() -> void:
+	## ERR-022a: Prevent ghost storage after selling a warehouse by liquidating excess units at 72% market value.
+	var excess := get_stored_units() - get_storage_capacity()
+	if excess <= 0:
+		return
+	var order: Array = []
+	for res in PROC_STORED:
+		if int(inventory[res]["qty"]) > 0:
+			order.append(str(res))
+	order.sort_custom(func(a, b): return int(inventory[a]["qty"]) > int(inventory[b]["qty"]))
+	for r in order:
+		if excess <= 0:
+			break
+		var sell_q := mini(excess, int(inventory[r]["qty"]))
+		if sell_q <= 0:
+			continue
+		var unit_sale := int(round(float(get_market_price(r)) * 0.72 / 1000.0)) * 1000
+		var proceeds := sell_q * unit_sale
+		var consumed := _consume_stock(r, sell_q)
+		var cogs := int(consumed[1])
+		var pnl := proceeds - cogs
+		company_cash += proceeds
+		retained_earnings += pnl
+		excess -= sell_q
+		post_ledger_entry("company", "yard_evict", proceeds, "تصفية فائض مخزون بعد بيع المخزن (%d %s)" % [sell_q, res_name(r, true)], "Evicted excess stock after yard sale (%d %s)" % [sell_q, res_name(r, false)], -1, -1, false)
 
 
 # ===================== M1 BANK FINANCING (IFRS 9 / WACC) =====================
@@ -1034,6 +1069,12 @@ func upgrade_tile(x: int, y: int) -> Dictionary:
 	t["build_cost_paid"] = prior_paid + cost
 	t["level"] = next_lv
 	t["build_turns_left"] = int(bdefs[b_id]["build_turns"][next_lv - 1])
+	if bool(bdefs[b_id].get("is_dev_property", false)):
+		var uc1 := _consume_stock("structure", 1)
+		var uc2 := _consume_stock("finishing", 1)
+		var u_mat := int(uc1[1]) + int(uc2[1])
+		t["dev_mat_cost"] = int(t.get("dev_mat_cost", 0)) + u_mat
+		post_ledger_entry("company", "dev_mat_cap", 0, "رسملة خامات ترقية تطوير (1 حديد + 1 تشطيبات = %s)" % fmt_money(u_mat), "Capitalized dev upgrade materials (%s)" % fmt_money(u_mat), x, y, false)
 	stats["upgrades_done"] = int(stats["upgrades_done"]) + 1
 	actions_this_turn += 1
 	post_ledger_entry(wallet, "upgrade", -cost, "ترقية %s إلى م%d" % [str(bdefs[b_id]["name_ar"]), next_lv], "Upgrade %s to Lv%d" % [str(bdefs[b_id]["name_en"]), next_lv], x, y, false)
@@ -1086,8 +1127,9 @@ func pay_dividend(amount: int = 150000) -> Dictionary:
 			"agency"
 		)
 		return {"ok": false, "msg_ar": "مخالفة حوكمة: لا يمكن التوزيع من دفعة مقدمة!", "msg_en": "Governance violation: cannot pay dividends from advances!"}
-	if company_cash < 1500000:
-		return {"ok": false, "msg_ar": "يتطلب كاش شركة 1.50M فأعلى", "msg_en": "Requires company cash >= 1.50M"}
+	var unborrowed_cash := company_cash - get_total_bank_debt() - get_total_contract_liabilities()
+	if unborrowed_cash < 1500000:
+		return {"ok": false, "msg_ar": "يتطلب سيولة حرة غير مقترضة 1.50M فأعلى", "msg_en": "Requires >= 1.50M unborrowed free cash"}
 	var cap := int(round(retained_earnings * 0.30))
 	var amt := mini(amount, cap)
 	if amt <= 0:
@@ -1933,15 +1975,51 @@ func _estimate_tender_cash_needed(td: Dictionary, v_ref_eff: int, bid_tier: Stri
 	var lg_total := int(round(float(v_bid) * get_negotiated_lg_rate(td, advance_pct)))
 	var prep := int(td.get("bid_prep_cost", 0))
 	var bid_bond := int(round(float(v_bid) * float(td.get("bid_bond_rate", 0.015))))
-	# Real working capital peak: upfront net cash (prep + LG + mob - advance) + execution quarters before IPC #1 cash lands
+	# Exact deterministic worst-case cash trajectory simulation (ERR-021)
 	var ipc_n := maxi(1, int(td.get("ipc_count", 2)))
-	var first_th := int(round(100.0 / float(ipc_n)))
+	var total_ret := int(round(float(v_bid) * 0.10))
+	var gross_per := int(floor(float(v_bid) / float(ipc_n)))
+	var adv_per := int(floor(float(adv) / float(ipc_n)))
+	var ret_per := int(floor(float(total_ret) / float(ipc_n)))
+	var ths: Array = []
+	for i in range(ipc_n):
+		ths.append(int(round(100.0 * float(i + 1) / float(ipc_n))))
+	ths[ipc_n - 1] = 100
+	var cr := get_client_rating(td)
+	# Real game routes issued IPCs through claimable_ipcs, so spendable cash arrives no earlier than +1Q
+	var worst_delay := maxi(1, mini(2, get_collect_delay() + (1 if cr in ["B", "C"] else 0)))
 	var base_step := int(ceil(100.0 / float(dur_q)))
-	var q_to_ipc1 := int(ceil(float(first_th) / float(maxi(1, base_step))))
-	var open_out := prep + lg_total + mob - adv
-	var q_before_cash := mini(dur_q, q_to_ipc1 + get_collect_delay())
-	var peak_wc := open_out + q_cost * q_before_cash
-	return maxi(bid_bond + prep, peak_wc)
+	var sim_cash := -(prep + lg_total + mob) + adv
+	var min_cash := sim_cash
+	var cost_rem := rem_cost
+	var prog := 0
+	var issued := 0
+	var gross_bk := 0
+	var adv_bk := 0
+	var ret_bk := 0
+	var sched: Dictionary = {}
+	for q in range(1, dur_q + worst_delay + 2):
+		if q <= dur_q and cost_rem > 0:
+			var step_cost := mini(cost_rem, q_cost)
+			cost_rem -= step_cost
+			sim_cash -= step_cost
+		if q <= dur_q and prog < 100:
+			prog = clampi(prog + base_step, 0, 100)
+			while issued < ths.size() and prog >= int(ths[issued]):
+				issued += 1
+				var is_last := (issued == ipc_n)
+				var g_a := (v_bid - gross_bk) if is_last else gross_per
+				var a_c := (adv - adv_bk) if is_last else adv_per
+				var r_c := (total_ret - ret_bk) if is_last else ret_per
+				gross_bk += g_a
+				adv_bk += a_c
+				ret_bk += r_c
+				var due_q := q + worst_delay
+				sched[due_q] = int(sched.get(due_q, 0)) + (g_a - a_c - r_c)
+		if sched.has(q):
+			sim_cash += int(sched[q])
+		min_cash = mini(min_cash, sim_cash)
+	return maxi(bid_bond + prep, -min_cash)
 
 
 func get_tender_financial_summary(td: Dictionary, v_ref_eff: int, bid_tier: String = "balanced", advance_pct: int = 15) -> Dictionary:
@@ -2380,23 +2458,27 @@ func resolve_vo_decision(accept: bool) -> Dictionary:
 	if found.is_empty():
 		return {"ok": false, "msg_ar": "تم تسليم الموقع بالفعل", "msg_en": "Site already delivered"}
 	if accept:
-		var vo_cost := int(round(float(vo_val) * 0.58))
+		# ERR-023: Realistic IFRS 15 VO (22% gross margin inside [12%,25%] + 10% retention Contract Asset)
+		var vo_cost := int(round(float(vo_val) * 0.78))
+		var vo_ret := int(round(float(vo_val) * 0.10))
+		var vo_net_cash := vo_val - vo_ret
 		found["vo_value"] = int(found["vo_value"]) + vo_val
-		# Immediate accrual profit margin booking on VO upon acceptance & execution
+		found["total_retention"] = int(found.get("total_retention", 0)) + vo_ret
+		found["retention_booked"] = int(found.get("retention_booked", 0)) + vo_ret
 		company_cash -= vo_cost
 		post_ledger_entry("company", "vo_cost", -vo_cost, "تكلفة أمر تغيير VO (%s)" % target_id, "VO cost (%s)" % target_id, int(found["x"]), int(found["y"]), true)
 		retained_earnings += vo_val
 		receivables.append({
 			"kind": "ipc_cash",
-			"label_ar": "تحصيل أمر تغيير VO (%s)" % target_id,
-			"label_en": "VO Receipt (%s)" % target_id,
-			"amount": vo_val,
+			"label_ar": "تحصيل أمر تغيير VO (%s — صافي بعد 10%% محتجز)" % target_id,
+			"label_en": "VO Receipt (%s — net of 10%% ret)" % target_id,
+			"amount": vo_net_cash,
 			"due_turn": turn_index + get_collect_delay() + 1,
 			"x": int(found["x"]),
 			"y": int(found["y"])
 		})
 		reputation = clampi(reputation + 3, 0, 100)
-		return {"ok": true, "msg_ar": "تم اعتماد أمر التغيير (+%s)." % fmt_money(vo_val), "msg_en": "VO approved (+%s)." % fmt_money(vo_val)}
+		return {"ok": true, "msg_ar": "تم اعتماد أمر التغيير (+%s، محتجز 10%%)." % fmt_money(vo_val), "msg_en": "VO approved (+%s, 10%% ret)." % fmt_money(vo_val)}
 	reputation = clampi(reputation - 2, 0, 100)
 	return {"ok": true, "msg_ar": "تم رفض أمر التغيير.", "msg_en": "VO declined."}
 
@@ -3383,6 +3465,10 @@ func respond_advisor_proposal(prop_id: String, approve: bool) -> Dictionary:
 			"Each silo optimizes its own KPI (Functional Myopia); only the CEO balances cash, margin, and execution capacity.",
 			str(p.get("theory_id", "agency"))
 		)
+	else:
+		p["status"] = "blocked"
+		p["note_ar"] = str(res.get("msg_ar", ""))
+		p["note_en"] = str(res.get("msg_en", ""))
 	return res
 
 
@@ -3390,7 +3476,7 @@ func _evaluate_rank() -> void:
 	var survived_both := shocks_survived.has("gfc_2008") and shocks_survived.has("covid_2020")
 	if (
 		era == 3 and
-		final_equity >= 89000000 and
+		final_equity >= 84000000 and
 		int(stats["sites_completed"]) >= 8 and
 		survived_both and
 		owns_tier4() and

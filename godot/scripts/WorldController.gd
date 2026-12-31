@@ -421,7 +421,7 @@ func reset_default_view() -> void:
 	chase_camera_enabled = false
 	_focus_timer = 0.0
 	if vp.x < 520.0:
-		var zm := 0.56 if bsize <= 8 else (0.50 if bsize <= 10 else 0.45)
+		var zm := 0.52 if bsize <= 8 else (0.48 if bsize <= 10 else 0.44)
 		center_on_tile(5.5, 6.1, zm, true)
 	elif vp.y < 500.0:
 		center_on_tile(5.6, 6.2, 0.62 if bsize <= 8 else 0.56, true)

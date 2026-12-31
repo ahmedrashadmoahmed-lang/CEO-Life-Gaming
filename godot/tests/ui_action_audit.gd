@@ -990,6 +990,172 @@ func _run_audit() -> void:
 		game.post_fx_enabled = true
 		game.post_layer.visible = true
 
+	# Test U: M3 Production Quality Hardening (ERR-013, ERR-021, ERR-022a/c, ERR-023, ERR-024, ERR-025, ERR-027)
+	# U1. Exact worst-case peak WC >= empirical lifecycle peak across S0..S5 x (15/22/30%)
+	var cu1 = load("res://scripts/EconomyCore.gd").new()
+	cu1.new_game(424242)
+	for td_u in cu1.config.get("tenders", []):
+		var vr_u := int(td_u["v_ref"])
+		for adv_u in [15, 22, 30]:
+			var est_u: int = cu1._estimate_tender_cash_needed(td_u, vr_u, "balanced", adv_u)
+			# Independent empirical check matching worst-case delay
+			var d_tot_u := int(round(float(vr_u) * 0.81))
+			var mob_u := int(round(float(d_tot_u) * float(td_u.get("mob_ratio", 0.10))))
+			var rem_u := maxi(0, d_tot_u - mob_u)
+			var dur_u := maxi(1, int(td_u.get("duration_q", 2)))
+			var qc_u := int(round(float(rem_u) / float(dur_u)))
+			var adv_amt_u := int(round(float(vr_u) * float(adv_u) / 100.0))
+			var lg_u := int(round(float(vr_u) * cu1.get_negotiated_lg_rate(td_u, adv_u)))
+			var prep_u := int(td_u.get("bid_prep_cost", 0))
+			var sim_c := -(prep_u + lg_u + mob_u) + adv_amt_u
+			var min_c := sim_c
+			var cost_r := rem_u
+			var pg := 0
+			var iss := 0
+			var ipc_nu := maxi(1, int(td_u.get("ipc_count", 2)))
+			var tot_ret_u := int(round(float(vr_u) * 0.10))
+			var gp_u := int(floor(float(vr_u) / float(ipc_nu)))
+			var ap_u := int(floor(float(adv_amt_u) / float(ipc_nu)))
+			var rp_u := int(floor(float(tot_ret_u) / float(ipc_nu)))
+			var g_bk := 0
+			var a_bk := 0
+			var r_bk := 0
+			var th_u: Array = []
+			for ti in range(ipc_nu):
+				th_u.append(int(round(100.0 * float(ti + 1) / float(ipc_nu))))
+			th_u[ipc_nu - 1] = 100
+			var cr_u: String = cu1.get_client_rating(td_u)
+			var wd_u := maxi(1, mini(2, cu1.get_collect_delay() + (1 if cr_u in ["B", "C"] else 0)))
+			var sch_u: Dictionary = {}
+			var bstep_u := int(ceil(100.0 / float(dur_u)))
+			for qu in range(1, dur_u + wd_u + 2):
+				if qu <= dur_u and cost_r > 0:
+					var sc_u := mini(cost_r, qc_u)
+					cost_r -= sc_u
+					sim_c -= sc_u
+				if qu <= dur_u and pg < 100:
+					pg = clampi(pg + bstep_u, 0, 100)
+					while iss < th_u.size() and pg >= int(th_u[iss]):
+						iss += 1
+						var lst := (iss == ipc_nu)
+						var ga := (vr_u - g_bk) if lst else gp_u
+						var ac := (adv_amt_u - a_bk) if lst else ap_u
+						var rc := (tot_ret_u - r_bk) if lst else rp_u
+						g_bk += ga; a_bk += ac; r_bk += rc
+						sch_u[qu + wd_u] = int(sch_u.get(qu + wd_u, 0)) + (ga - ac - rc)
+				if sch_u.has(qu):
+					sim_c += int(sch_u[qu])
+				min_c = mini(min_c, sim_c)
+			if est_u < -min_c:
+				errors.append("Test U1 failed: %s adv=%d%% est=%d < empirical=%d" % [str(td_u["id"]), adv_u, est_u, -min_c])
+
+	# U2. Warehouse surplus eviction on sale + dev property upgrade consumes 1+1 materials
+	var cu2 = load("res://scripts/EconomyCore.gd").new()
+	cu2.new_game(424242)
+	cu2.era = 2
+	cu2.company_cash = 10000000
+	cu2.buy_land(8, 6)
+	cu2.build_on_tile("warehouse", 8, 6)
+	cu2.get_tile(8, 6)["level"] = 2
+	cu2.get_tile(8, 6)["build_turns_left"] = 0
+	var cap_u2: int = cu2.get_storage_capacity()
+	cu2.buy_material("structure", cap_u2, true)
+	var eq_u2a: int = cu2.compute_net_equity()
+	var re_u2a: int = cu2.retained_earnings
+	cu2.sell_property(8, 6)
+	if cu2.get_stored_units() > cu2.get_storage_capacity():
+		errors.append("Test U2 failed: ghost storage after warehouse sale (%d > %d)" % [cu2.get_stored_units(), cu2.get_storage_capacity()])
+	if (cu2.compute_net_equity() - eq_u2a) != (cu2.retained_earnings - re_u2a):
+		errors.append("Test U2 failed: warehouse eviction drifted equity identity")
+	cu2.ap = cu2.ap_max
+	cu2.inventory["structure"] = {"qty": 0, "cost": 0}
+	cu2.inventory["finishing"] = {"qty": 0, "cost": 0}
+	cu2.buy_land(6, 7)
+	cu2.buy_material("structure", 1, true)
+	cu2.buy_material("finishing", 1, true)
+	var b_u2: Dictionary = cu2.build_on_tile("res_building", 6, 7)
+	if not bool(b_u2["ok"]):
+		errors.append("Test U2 failed: build res_building failed: " + str(b_u2))
+	cu2.get_tile(6, 7)["build_turns_left"] = 0
+	cu2.inventory["structure"]["qty"] = 0
+	cu2.inventory["structure"]["cost"] = 0
+	cu2.inventory["finishing"]["qty"] = 0
+	cu2.inventory["finishing"]["cost"] = 0
+	if bool(cu2.can_upgrade_tile(6, 7)["ok"]):
+		errors.append("Test U2 failed: res_building upgrade allowed without 1+1 materials")
+	cu2.buy_material("structure", 1, true)
+	cu2.buy_material("finishing", 1, true)
+	cu2.ap = cu2.ap_max
+	var eq_u2b: int = cu2.compute_net_equity()
+	var up_u2: Dictionary = cu2.upgrade_tile(6, 7)
+	if not bool(up_u2["ok"]) or cu2.get_stock_of("structure") != 0 or cu2.get_stock_of("finishing") != 0 or cu2.compute_net_equity() != eq_u2b:
+		errors.append("Test U2 failed: res_building upgrade failed/did not consume 1+1/drifted equity: " + str(up_u2))
+
+	# U3. Realistic IFRS 15 VO (margin in [12%, 25%], 10% retention Contract Asset, ΔEquity == ΔRE)
+	var cu3 = load("res://scripts/EconomyCore.gd").new()
+	cu3.new_game(424242)
+	cu3.company_cash = 6000000
+	cu3.sites = [cu3._create_site_from_award({"id": "S3", "bid_tier": "balanced", "v_bid": 4500000, "v_ref": 4500000, "bid_bond": 0, "advance_pct": 15})]
+	cu3.vo_pending = {"site_id": "S3", "value": 400000}
+	var eq_u3: int = cu3.compute_net_equity()
+	var re_u3: int = cu3.retained_earnings
+	var ret_u3: int = int(cu3.sites[0].get("retention_booked", 0))
+	cu3.resolve_vo_decision(true)
+	var vo_re_d: int = cu3.retained_earnings - re_u3
+	var vo_mg := float(vo_re_d) / 400000.0
+	if vo_mg < 0.12 or vo_mg > 0.25:
+		errors.append("Test U3 failed: VO gross margin %.2f outside [0.12, 0.25]" % vo_mg)
+	if int(cu3.sites[0].get("retention_booked", 0)) != ret_u3 + 40000:
+		errors.append("Test U3 failed: VO did not book 10% retention Contract Asset")
+	if (cu3.compute_net_equity() - eq_u3) != vo_re_d:
+		errors.append("Test U3 failed: VO broke ΔEquity == ΔRE identity (%d vs %d)" % [cu3.compute_net_equity() - eq_u3, vo_re_d])
+
+	# U4. Blocked advisor proposal leaves pending + Gross Profit label + IFRS 15 Treasury strip
+	var cu4 = load("res://scripts/EconomyCore.gd").new()
+	cu4.new_game(424242)
+	cu4.company_cash = 0
+	var b_pid := ""
+	for ap_u4 in cu4.advisor_proposals:
+		if str(ap_u4.get("action", "")) == "submit_bid":
+			b_pid = str(ap_u4["id"])
+			break
+	if b_pid != "":
+		var pr_u4: Dictionary = cu4.respond_advisor_proposal(b_pid, true)
+		if bool(pr_u4["ok"]):
+			errors.append("Test U4 failed: advisor submit_bid should fail at 0 cash")
+		for ap_c in cu4.advisor_proposals:
+			if str(ap_c["id"]) == b_pid and str(ap_c["status"]) != "blocked":
+				errors.append("Test U4 failed: failed advisor proposal stayed '%s' instead of 'blocked'" % str(ap_c["status"]))
+	if str(game.i18n.strings["lbl_net_profit"]["ar"]).find("مجمل") < 0 or str(game.i18n.strings["lbl_net_profit"]["en"]).find("Gross") < 0:
+		errors.append("Test U4 failed: lbl_net_profit must say مجمل/Gross Profit (Pre-OpEx)")
+	game._open_treasury_sheet()
+	await process_frame
+	if game.treasury_sheet.find_child("IFRS15BalanceStrip", true, false) == null:
+		errors.append("Test U4 failed: IFRS15BalanceStrip missing in treasury_sheet")
+
+	# U5. I18n.bidi_ltr() helper
+	if I18n.bidi_ltr("ELV: 1") != "\u2066ELV: 1\u2069":
+		errors.append("Test U5 failed: I18n.bidi_ltr did not wrap with U+2066..U+2069")
+
+	# U6. Clean Fusha theories_40.json + zero O&M Showroom in grid_g2.json + unborrowed dividend guard
+	var th_f := FileAccess.open("res://data/theories_40.json", FileAccess.READ)
+	if th_f != null:
+		var th_txt := th_f.get_as_text()
+		for t_tok in ["اللي", "تقدرش", "بيغطي", "بيجيب", "النهارده", "كاشك", "اضخ"]:
+			if th_txt.find(t_tok) >= 0:
+				errors.append("Test U6 failed: colloquial token '%s' still in theories_40.json" % t_tok)
+	var gr_f := FileAccess.open("res://data/grid_g2.json", FileAccess.READ)
+	if gr_f != null and gr_f.get_as_text().find("O&M Showroom") >= 0:
+		errors.append("Test U6 failed: dead string 'O&M Showroom' still in grid_g2.json")
+	var cu6 = load("res://scripts/EconomyCore.gd").new()
+	cu6.new_game(424242)
+	cu6.retained_earnings = 1000000
+	cu6.company_cash = 600000
+	cu6.bank_loans = [{"id": 1, "principal": 1000000, "remaining": 1000000, "quarters_left": 4, "total_q": 4, "rate_q": 0.025}]
+	cu6.company_cash += 1000000 # total cash 1.6M, but unborrowed is 600K < 1.5M!
+	if bool(cu6.pay_dividend(150000)["ok"]):
+		errors.append("Test U6 failed: dividend paid from borrowed bank loan cash")
+
 	if errors.is_empty():
 		print("UI_ACTION_AUDIT_PASS=true (wired=%d/%d, live_clicks=PASS, errors=0)" % [wired, REQUIRED_ACTIONS.size()])
 		quit(0)

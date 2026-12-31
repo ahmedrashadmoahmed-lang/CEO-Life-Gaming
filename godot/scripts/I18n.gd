@@ -84,3 +84,8 @@ func fmt_quarter(year: int, q: int) -> String:
 	if lang == "ar":
 		return "%d \u2066Q%d\u2069" % [year, q]
 	return "%d Q%d" % [year, q]
+
+
+static func bidi_ltr(s: String) -> String:
+	## Isolates signed numbers, percentages, and Latin codes inside Arabic RTL strings.
+	return "\u2066" + s + "\u2069"

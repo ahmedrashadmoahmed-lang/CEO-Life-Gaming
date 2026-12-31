@@ -159,8 +159,8 @@
       "theory_id": "jit"
     },
     "showroom": {
-      "name_ar": "معرض أنظمة وصيانة",
-      "name_en": "O&M Showroom Hub",
+      "name_ar": "مركز خدمات فنية",
+      "name_en": "Technical Service Center",
       "wallet": "company",
       "costs": [
         480000,
@@ -265,6 +265,7 @@
       "is_dev_property": true,
       "dev_sell_mult": 1.22,
       "min_era": 2,
+      "unlock_grade": 4,
       "min_land_tier": 2,
       "costs": [
         1200000,

@@ -31,16 +31,33 @@ jobs:
           root = pathlib.Path("godot")
           bad_patterns = [
               r"C:/Users/",
+              r"C:\\Users\\",
               r"\bD:/",
+              r"\bD:\\",
               r"AIza[0-9A-Za-z_\-]{20,}",
               r"ghp_[0-9A-Za-z]{20,}",
+              r"github_pat_[0-9A-Za-z_]{20,}",
+              r"sk-[A-Za-z0-9]{20,}",
+              r"AKIA[0-9A-Z]{16}",
+              r"xox[baprs]-",
               r"BEGIN PRIVATE KEY",
               r"O&M Showroom",
-              r"عايز|دلوقتي|كدا|عشان|مفيش|ازاي|ميعادها|معانا|فاتح لك|كبّر",
+              r"اللي|تقدرش|بيغطي|بيجيب|كاشك|اضخ|عايز|دلوقتي|كدا|عشان|مفيش|ازاي|ميعادها|معانا|فاتح لك|كبّر",
           ]
           rx = re.compile("|".join(bad_patterns))
           hits = []
-          for p in list((root / "scripts").glob("*.gd")) + [root / "data" / "strings_i18n.json"]:
+          targets = (
+              list((root / "scripts").glob("*.gd"))
+              + [
+                  root / "data" / "strings_i18n.json",
+                  root / "data" / "theories_40.json",
+                  root / "data" / "grid_g2.json",
+                  root / "export_presets.cfg",
+              ]
+          )
+          for p in targets:
+              if not p.exists():
+                  continue
               txt = p.read_text(encoding="utf-8")
               for i, line in enumerate(txt.splitlines(), 1):
                   m = rx.search(line)
@@ -124,10 +141,11 @@ jobs:
           APK_BYTES=$(stat -c%s dist/android/ceo-empire-debug.apk)
           echo "ANDROID_APK_BYTES=${APK_BYTES}"
           test "${APK_BYTES}" -gt 5242880
-          AAPT=$(find "${ANDROID_HOME}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n1 || true)
-          if [ -n "${AAPT}" ]; then
-            "${AAPT}" dump badging dist/android/ceo-empire-debug.apk | grep -E "package:|sdkVersion:|targetSdkVersion:" || true
-          fi
+          AAPT=$(find "${ANDROID_HOME}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n1)
+          test -n "${AAPT}"
+          BADGING=$("${AAPT}" dump badging dist/android/ceo-empire-debug.apk)
+          echo "${BADGING}" | grep -E "package:|sdkVersion:|targetSdkVersion:"
+          echo "${BADGING}" | grep -q "targetSdkVersion:'36'"
 
       - name: Upload Android API 36 smoke APK artifact
         uses: actions/upload-artifact@v4

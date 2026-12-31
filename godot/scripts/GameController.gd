@@ -383,9 +383,9 @@ func _build_scene_tree() -> void:
 	btn_objective.pressed.connect(_on_objective_pressed)
 	obj_panel.add_child(btn_objective)
 
-	# M2-B: Row B — Team Advisors + Simulation Speed Strip (34px)
+	# M2-B: Row B — Team Advisors + Chase Camera + Simulation Speed Strip (38px)
 	var ctrl_panel := PanelContainer.new()
-	ctrl_panel.custom_minimum_size = Vector2(0, 34)
+	ctrl_panel.custom_minimum_size = Vector2(0, 38)
 	var ctrl_st := _make_style(Color("#F6F1E7"), BORDER_WARM, 0, 1, 4)
 	ctrl_st.content_margin_top = 2
 	ctrl_st.content_margin_bottom = 2
@@ -394,24 +394,24 @@ func _build_scene_tree() -> void:
 	main_v.add_child(ctrl_panel)
 
 	var obj_h := HBoxContainer.new()
-	obj_h.add_theme_constant_override("separation", 6)
+	obj_h.add_theme_constant_override("separation", 5)
 	ctrl_panel.add_child(obj_h)
 
-	btn_advisors = _make_button("الفريق", AMBER_BG, AMBER_INK, 30, 11)
+	btn_advisors = _make_button("الفريق", AMBER_BG, AMBER_INK, 34, 12)
 	btn_advisors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_advisors.pressed.connect(_open_advisors_sheet)
 	obj_h.add_child(btn_advisors)
 
-	btn_chase_cam = _make_button("متابعة", SURFACE_INSET, INK_DARK, 30, 11)
-	btn_chase_cam.custom_minimum_size = Vector2(68, 30)
+	btn_chase_cam = _make_button("متابعة", SURFACE_INSET, INK_DARK, 34, 12)
+	btn_chase_cam.custom_minimum_size = Vector2(68, 34)
 	btn_chase_cam.pressed.connect(_on_toggle_chase_cam)
 	obj_h.add_child(btn_chase_cam)
 
 	spd_buttons.clear()
 	for sp_item in [{"v": 0, "t": "||"}, {"v": 1, "t": "1x"}, {"v": 2, "t": "2x"}, {"v": 4, "t": "4x"}]:
 		var sv: int = int(sp_item["v"])
-		var sb := _make_button(str(sp_item["t"]), SURFACE_INSET, INK_DARK, 30, 11)
-		sb.custom_minimum_size = Vector2(36, 30)
+		var sb := _make_button(str(sp_item["t"]), SURFACE_INSET, INK_DARK, 34, 12)
+		sb.custom_minimum_size = Vector2(36, 34)
 		sb.pressed.connect(func(): _set_sim_speed(sv))
 		obj_h.add_child(sb)
 		spd_buttons[sv] = sb
@@ -803,7 +803,7 @@ func _apply_safe_area() -> void:
 
 
 func _get_top_hud_bottom() -> float:
-	var fallback := float(safe_margin.get_theme_constant("margin_top")) + 162.0 if safe_margin != null else 162.0
+	var fallback := float(safe_margin.get_theme_constant("margin_top")) + 166.0 if safe_margin != null else 166.0
 	if tick_panel != null and tick_panel.size.y > 0.0:
 		return maxf(fallback, tick_panel.global_position.y + tick_panel.size.y)
 	return fallback
@@ -884,9 +884,9 @@ func _refresh_hud() -> void:
 
 	btn_dock_land.text = i18n.t("dock_land")
 	btn_dock_build.text = i18n.t("dock_build")
-	btn_dock_tenders.text = i18n.t("dock_tenders") + (" !" if not core.vo_pending.is_empty() else "")
+	btn_dock_tenders.text = i18n.t("dock_tenders") + ("!" if not core.vo_pending.is_empty() else "")
 	var has_sh := _has_supply_shortage()
-	btn_dock_supply.text = i18n.t("dock_supply") + (" !" if has_sh else (" •" if core.market_deal_res != "" else ""))
+	btn_dock_supply.text = i18n.t("dock_supply") + ("!" if has_sh else (" •" if core.market_deal_res != "" else ""))
 	btn_dock_supply.add_theme_stylebox_override("normal", _make_style(Color("#B45309") if has_sh else Color("#1E293B"), Color("#FDE68A") if has_sh else Color("#334155"), 8, 1, 4))
 	btn_dock_era.text = i18n.t("dock_era") + (" •" if core.can_advance_era() else "")
 	btn_dock_next.text = i18n.t("dock_next_q") + " " + i18n.arrow_next()
@@ -914,11 +914,11 @@ func _refresh_hud() -> void:
 		var pend_w := core.get_pending_receivables_total()
 		var gr_w := int(core.get_contractor_grade()["grade"])
 		var gr_lbl := ("فئة %d" if i18n.is_rtl() else "G%d") % gr_w
-		lbl_wealth.text = "%s: %s · %s: %s · %s" % [i18n.t("lbl_wealth_equity"), EconomyCore.fmt_money(eq_w), i18n.t("lbl_wealth_pending"), EconomyCore.fmt_money(pend_w), gr_lbl]
+		lbl_wealth.text = "%s: %s · %s: %s · %s" % [i18n.t("lbl_wealth_equity"), I18n.bidi_ltr(EconomyCore.fmt_money(eq_w)), i18n.t("lbl_wealth_pending"), I18n.bidi_ltr(EconomyCore.fmt_money(pend_w)), gr_lbl]
 	if btn_claim_hud:
 		if not core.claimable_ipcs.is_empty():
 			var amt_c := int(core.claimable_ipcs[0].get("amount", 0))
-			btn_claim_hud.text = "%s +%s" % [i18n.t("btn_claim_hud"), EconomyCore.fmt_money(amt_c)]
+			btn_claim_hud.text = "%s %s" % [i18n.t("btn_claim_hud"), I18n.bidi_ltr("+" + EconomyCore.fmt_money(amt_c))]
 			btn_claim_hud.visible = true
 		else:
 			btn_claim_hud.visible = false
@@ -1427,7 +1427,9 @@ func _open_tenders_sheet() -> void:
 			cv.add_child(meta)
 
 			var pnl_l := Label.new()
-			pnl_l.text = "%s: %s · %s: \u2066+%s (+%d%%)\u2069" % [i18n.t("lbl_est_cost"), EconomyCore.fmt_money(est_cost), i18n.t("lbl_net_profit"), EconomyCore.fmt_money(net_prof), mg_pct]
+			var prep_c := int(td.get("bid_prep_cost", 0))
+			var prep_s := (" · %s: %s" % [i18n.t("lbl_bid_prep"), I18n.bidi_ltr(EconomyCore.fmt_money(prep_c))]) if prep_c > 0 else ""
+			pnl_l.text = "%s: %s · %s: %s%s" % [i18n.t("lbl_est_cost"), I18n.bidi_ltr(EconomyCore.fmt_money(est_cost)), i18n.t("lbl_net_profit"), I18n.bidi_ltr("+%s (+%d%%)" % [EconomyCore.fmt_money(net_prof), mg_pct]), prep_s]
 			pnl_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_style_label(pnl_l, 12, GOOD_GREEN)
 			cv.add_child(pnl_l)
@@ -1484,10 +1486,11 @@ func _open_tenders_sheet() -> void:
 				for bt in ["competitive", "balanced", "premium"]:
 					var st_def: Dictionary = core.config["bid_strategies"][bt]
 					var wp := int(round(core.estimate_win_prob(sid, bt, selected_adv_pct) * 100.0))
-					var mg := 12 if bt == "competitive" else (19 if bt == "balanced" else 24)
+					var bt_fin := core.get_tender_financial_summary(td, v_eff, bt, selected_adv_pct)
+					var mg := int(bt_fin["margin_pct"])
 					var locked_bt: bool = (core.era < int(st_def["min_era"]) and core.reputation < int(st_def["min_rep"]))
-					var btn_fmt := ("%s\nربح %d%% · فوز %d%%" if i18n.is_rtl() else "%s\nM %d%% · W %d%%") % [i18n.pick(st_def, "name"), mg, wp]
-					var bbtn := _make_button(btn_fmt, PRIMARY_TEAL if bt == "balanced" else SURFACE_INSET, Color.WHITE if bt == "balanced" else INK_DARK, 44, 11)
+					var btn_fmt := ("%s\nربح %s · فوز %s" if i18n.is_rtl() else "%s\nM %s · W %s") % [i18n.pick(st_def, "name"), I18n.bidi_ltr("%d%%" % mg), I18n.bidi_ltr("%d%%" % wp)]
+					var bbtn := _make_button(btn_fmt, PRIMARY_TEAL if bt == "balanced" else SURFACE_INSET, Color.WHITE if bt == "balanced" else INK_DARK, 44, 12)
 					bbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 					bbtn.disabled = locked_bt
 					bbtn.pressed.connect(func():
@@ -1873,7 +1876,7 @@ func _open_supply_sheet() -> void:
 	vb.add_child(cap)
 
 	var ysum := Label.new()
-	ysum.text = "%s — %s: %d · %s: %d · ELV: %d" % [i18n.t("lbl_yard_summary"), ("حديد" if i18n.is_rtl() else "Steel"), core.get_stock_of("structure"), ("دهانات" if i18n.is_rtl() else "Paint"), core.get_stock_of("finishing"), core.get_stock_of("elv_systems")]
+	ysum.text = "%s — %s: %s · %s: %s · %s" % [i18n.t("lbl_yard_summary"), ("حديد" if i18n.is_rtl() else "Steel"), I18n.bidi_ltr(str(core.get_stock_of("structure"))), ("دهانات" if i18n.is_rtl() else "Paint"), I18n.bidi_ltr(str(core.get_stock_of("finishing"))), I18n.bidi_ltr("ELV: %d" % core.get_stock_of("elv_systems"))]
 	ysum.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ysum.add_theme_stylebox_override("normal", _make_style(SURFACE_INSET, BORDER_WARM, 8, 1, 4))
 	_style_label(ysum, 11, INK_DARK, HORIZONTAL_ALIGNMENT_CENTER)
@@ -2081,21 +2084,40 @@ func _open_treasury_sheet() -> void:
 	var pers_net := core.get_ceo_salary() - core.get_personal_living()
 	var pers_net_s := ("+" if pers_net >= 0 else "") + EconomyCore.fmt_money(pers_net)
 	var pers_lbl := ("صافي الشخصي/ربع" if i18n.is_rtl() else "Pers Net/Q")
-	summary.text = "%s: %s · %s: %s · %s: %s\n%s: %s · %s: %s · %s: %s\n%s: %s · %s: %s\n%s: %s (%s − %s)" % [
-		i18n.t("hud_corp"), EconomyCore.fmt_money(core.company_cash),
-		i18n.t("hud_pers"), EconomyCore.fmt_money(core.personal_cash),
-		i18n.t("lbl_debt"), EconomyCore.fmt_money(debt),
-		i18n.t("lbl_lg"), EconomyCore.fmt_money(core.lg_restricted_cash),
-		i18n.t("lbl_re"), EconomyCore.fmt_money(core.retained_earnings),
-		i18n.t("lbl_eq"), EconomyCore.fmt_money(core.compute_net_equity()),
-		i18n.t("lbl_in_transit_cash"), EconomyCore.fmt_money(core.get_pending_receivables_total()),
-		i18n.t("lbl_fixed_opex"), EconomyCore.fmt_money(core.get_quarterly_fixed_overhead()),
-		pers_lbl, pers_net_s, EconomyCore.fmt_money(core.get_ceo_salary()), EconomyCore.fmt_money(core.get_personal_living())
+	summary.text = "%s: %s · %s: %s · %s: %s\n%s: %s · %s: %s · %s: %s\n%s: %s · %s: %s\n%s: %s" % [
+		i18n.t("hud_corp"), I18n.bidi_ltr(EconomyCore.fmt_money(core.company_cash)),
+		i18n.t("hud_pers"), I18n.bidi_ltr(EconomyCore.fmt_money(core.personal_cash)),
+		i18n.t("lbl_debt"), I18n.bidi_ltr(EconomyCore.fmt_money(debt)),
+		i18n.t("lbl_lg"), I18n.bidi_ltr(EconomyCore.fmt_money(core.lg_restricted_cash)),
+		i18n.t("lbl_re"), I18n.bidi_ltr(EconomyCore.fmt_money(core.retained_earnings)),
+		i18n.t("lbl_eq"), I18n.bidi_ltr(EconomyCore.fmt_money(core.compute_net_equity())),
+		i18n.t("lbl_in_transit_cash"), I18n.bidi_ltr(EconomyCore.fmt_money(core.get_pending_receivables_total())),
+		i18n.t("lbl_fixed_opex"), I18n.bidi_ltr(EconomyCore.fmt_money(core.get_quarterly_fixed_overhead())),
+		pers_lbl, I18n.bidi_ltr("%s (%s − %s)" % [pers_net_s, EconomyCore.fmt_money(core.get_ceo_salary()), EconomyCore.fmt_money(core.get_personal_living())])
 	]
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.add_theme_stylebox_override("normal", _make_style(SURFACE_INSET, BORDER_WARM, 10, 1, 8))
-	_style_label(summary, 11, INK_DARK)
+	_style_label(summary, 12, INK_DARK)
 	vb.add_child(summary)
+
+	# M3: IFRS 15 Balance Sheet Transparency Strip
+	var bs_lbl := Label.new()
+	bs_lbl.name = "IFRS15BalanceStrip"
+	var ca_ret := core.get_total_contract_assets()
+	var cl_adv := core.get_total_contract_liabilities()
+	var sup_pay := core.get_total_supplier_payables()
+	var sub_ret := core.get_total_sub_retentions()
+	bs_lbl.text = ("%s — أصل محتجز: %s · التزام مقدمات: %s · موردون: %s · محتجز باطن: %s" if i18n.is_rtl() else "%s — Ret Asset: %s · Adv Liab: %s · Suppliers: %s · Sub Ret: %s") % [
+		i18n.t("lbl_bs_strip"),
+		I18n.bidi_ltr(EconomyCore.fmt_money(ca_ret)),
+		I18n.bidi_ltr(EconomyCore.fmt_money(cl_adv)),
+		I18n.bidi_ltr(EconomyCore.fmt_money(sup_pay)),
+		I18n.bidi_ltr(EconomyCore.fmt_money(sub_ret))
+	]
+	bs_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bs_lbl.add_theme_stylebox_override("normal", _make_style(CARD_WHITE, BORDER_WARM, 8, 1, 6))
+	_style_label(bs_lbl, 11, INK_MUTED)
+	vb.add_child(bs_lbl)
 
 	if pers_net < 0 and core.personal_cash <= 4 * absi(pers_net):
 		var pw := Label.new()
@@ -2272,7 +2294,7 @@ func _open_treasury_sheet() -> void:
 			card.add_child(row)
 			var lbl := Label.new()
 			var net_sign := "+" if prof_t >= 0 else ""
-			var sub_p := (("بيع %s · صافي %s%s" if i18n.is_rtl() else "Sale %s · Net %s%s") % [EconomyCore.fmt_money(sale_val), net_sign, EconomyCore.fmt_money(prof_t)])
+			var sub_p := (("بيع %s · صافي %s" if i18n.is_rtl() else "Sale %s · Net %s") % [I18n.bidi_ltr(EconomyCore.fmt_money(sale_val)), I18n.bidi_ltr(net_sign + EconomyCore.fmt_money(prof_t))])
 			lbl.text = "%s\n%s" % [title_s, sub_p]
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_style_label(lbl, 12, GOOD_GREEN if prof_t >= 0 else BAD_RED)
@@ -2366,10 +2388,23 @@ func _open_advisors_sheet() -> void:
 		var bs := Label.new()
 		bs.text = "%s: %s" % [i18n.t("lbl_blindspot"), i18n.pick(p, "blindspot")]
 		bs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_style_label(bs, 11, AMBER_INK)
+		_style_label(bs, 12, AMBER_INK)
 		cv.add_child(bs)
 
 		if st == "pending":
+			var is_risky := false
+			if str(p.get("action", "")) == "submit_bid":
+				is_risky = (core.get_effective_occupied_slots() >= core.get_max_parallel_sites()) or (core.company_cash < 1000000)
+			elif str(p.get("action", "")) == "buy_material":
+				var est_b := core.get_market_price(str(p.get("res", "structure"))) * int(p.get("qty", 1))
+				is_risky = (core.company_cash - est_b < 500000)
+			if is_risky:
+				var rl_w := Label.new()
+				rl_w.text = i18n.t("lbl_adv_risk")
+				rl_w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				rl_w.add_theme_stylebox_override("normal", _make_style(Color("#FEE2E2"), BAD_RED, 6, 1, 4))
+				_style_label(rl_w, 11, BAD_RED)
+				cv.add_child(rl_w)
 			var br := HBoxContainer.new()
 			br.add_theme_constant_override("separation", 6)
 			cv.add_child(br)
@@ -2401,8 +2436,13 @@ func _open_advisors_sheet() -> void:
 			br.add_child(b_rej)
 		else:
 			var sl := Label.new()
-			sl.text = i18n.t("lbl_status_approved" if st == "approved" else "lbl_status_rejected")
-			_style_label(sl, 11, GOOD_GREEN if st == "approved" else INK_MUTED)
+			if st == "blocked":
+				sl.text = "%s: %s" % [i18n.t("lbl_adv_blocked"), i18n.pick(p, "note")]
+				sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				_style_label(sl, 11, BAD_RED)
+			else:
+				sl.text = i18n.t("lbl_status_approved" if st == "approved" else "lbl_status_rejected")
+				_style_label(sl, 11, GOOD_GREEN if st == "approved" else INK_MUTED)
 			cv.add_child(sl)
 
 
@@ -2739,7 +2779,7 @@ func _open_notebook() -> void:
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tb.pressed.connect(func(): nb_tab = tk[0]; _open_notebook())
 		tabs.add_child(tb)
-	var b_sfx := _make_button(i18n.t("btn_sfx_on" if (sfx and sfx.enabled) else "btn_sfx_off"), SURFACE_INSET, INK_DARK, 44, 10)
+	var b_sfx := _make_button(i18n.t("btn_sfx_on" if (sfx and sfx.enabled) else "btn_sfx_off"), SURFACE_INSET, INK_DARK, 44, 11)
 	b_sfx.custom_minimum_size = Vector2(68, 44)
 	b_sfx.pressed.connect(func():
 		if sfx:
@@ -2748,7 +2788,7 @@ func _open_notebook() -> void:
 		_open_notebook()
 	)
 	tabs.add_child(b_sfx)
-	var b_pfx := _make_button(i18n.t("btn_pfx_on" if post_fx_enabled else "btn_pfx_off"), AMBER_BG if post_fx_enabled else SURFACE_INSET, AMBER_INK if post_fx_enabled else INK_DARK, 44, 10)
+	var b_pfx := _make_button(i18n.t("btn_pfx_on" if post_fx_enabled else "btn_pfx_off"), AMBER_BG if post_fx_enabled else SURFACE_INSET, AMBER_INK if post_fx_enabled else INK_DARK, 44, 11)
 	b_pfx.custom_minimum_size = Vector2(66, 44)
 	b_pfx.pressed.connect(func():
 		post_fx_enabled = not post_fx_enabled
